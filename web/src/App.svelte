@@ -192,7 +192,10 @@
     if (!editSchema)
       getSchema().then(
         (s) => (editSchema = s),
-        (e) => (editError = e instanceof Error && e.message ? e.message : S4.loadFailed),
+        (e) => {
+          editTarget = null // no editor without a schema: never leave the tiles locked
+          editError = e instanceof Error && e.message ? e.message : S4.loadFailed
+        },
       )
   })
 
@@ -226,6 +229,10 @@
 
   function addTile() {
     editError = null
+    if (!editSchema) {
+      editError = S4.loadFailed
+      return
+    }
     if (!page || page.groups.length === 0) {
       editError = S4.noGroup
       return
@@ -334,7 +341,7 @@
         pageIndex={pageIdx}
         locked={!!editTarget}
         onopen={(id) => {
-          if (!canOpenTile(id, !!editTarget)) return
+          if (!editSchema || !canOpenTile(id, !!editTarget)) return
           editError = null
           preview = null
           editTarget = { id }
