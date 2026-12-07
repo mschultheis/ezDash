@@ -11,6 +11,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -51,25 +52,42 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 			c.secrets = append(c.secrets, pw)
 		}
 	}
-	if raw != cfg.URL { // URL itself contained secret references
-		c.secrets = append(c.secrets, raw)
-	}
+	c.secrets = append(c.secrets, secretValues(cfg.URL, r)...)
 	for k, v := range cfg.Headers {
 		ev, err := r.Expand(v)
 		if err != nil {
 			return nil, fmt.Errorf("source %q: header %s: %w", cfg.Name, k, err)
 		}
 		c.headers[k] = ev
-		if ev != v {
-			c.secrets = append(c.secrets, ev)
-		}
+		c.secrets = append(c.secrets, secretValues(v, r)...)
 	}
 	timeout := cfg.Timeout
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
-	c.http = &http.Client{Timeout: timeout}
+	c.http = &http.Client{
+		Timeout: timeout,
+		// Never follow redirects: custom headers (API keys) would be
+		// forwarded to the redirect target.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	return c, nil
+}
+
+var refPattern = regexp.MustCompile(`\$\{[^}]*\}`)
+
+// secretValues expands each reference in s individually and returns the
+// values plus their percent-encoded forms (url.Error re-encodes URLs).
+func secretValues(s string, r secrets.Resolver) []string {
+	var out []string
+	for _, ref := range refPattern.FindAllString(s, -1) {
+		v, err := r.Expand(ref)
+		if err != nil || v == "" {
+			continue
+		}
+		out = append(out, v, url.QueryEscape(v), url.PathEscape(v))
+	}
+	return out
 }
 
 func (c *Client) redact(err error) error {
@@ -89,7 +107,11 @@ func (c *Client) get(ctx context.Context, endpoint string, params url.Values) (*
 	u := *c.base
 	u.Path = strings.TrimRight(u.Path, "/") + endpoint
 	u.RawPath = ""
-	u.RawQuery = params.Encode()
+	q := u.Query()
+	for k, vs := range params {
+		q[k] = vs
+	}
+	u.RawQuery = q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, c.redact(err)

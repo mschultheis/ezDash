@@ -2,6 +2,8 @@ package prometheus
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -166,4 +168,43 @@ func TestTimeout(t *testing.T) {
 	_, err := c.Instant(context.Background(), "x")
 	testutil.Require(t, err != nil, "expected timeout error")
 	testutil.Require(t, time.Since(t0) < 150*time.Millisecond, time.Since(t0))
+}
+
+func TestNoRedirectLeak(t *testing.T) {
+	var leaked bool
+	b := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-API-Key") != "" {
+			leaked = true
+		}
+	}))
+	defer b.Close()
+	a := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, b.URL+"/x", http.StatusFound)
+	}))
+	defer a.Close()
+	c := newClient(t, a.URL, nil, map[string]string{"X-API-Key": "${EZDASH_SECRET_K}"}, time.Second, map[string]string{"EZDASH_SECRET_K": "abc"})
+	_, err := c.Instant(context.Background(), "x")
+	testutil.Require(t, err != nil && strings.Contains(err.Error(), "HTTP 302"), err)
+	testutil.Require(t, !leaked, "header leaked to redirect target")
+}
+
+func TestURLSecretRedactedEncoded(t *testing.T) {
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	c := newClient(t, fmt.Sprintf("http://127.0.0.1:%d/p?token=${EZDASH_SECRET_T}", port), nil, nil, time.Second, map[string]string{"EZDASH_SECRET_T": "a b/c"})
+	_, err := c.Instant(context.Background(), "x")
+	testutil.Require(t, err != nil, "expected error")
+	for _, bad := range []string{"a b/c", "a+b%2Fc", "a%20b%2Fc", "a%20b/c"} {
+		testutil.Require(t, !strings.Contains(err.Error(), bad), bad, " in ", err)
+	}
+}
+
+func TestBaseQueryPreserved(t *testing.T) {
+	srv, req := serve(t, `{"status":"success","data":{"resultType":"vector","result":[]}}`)
+	c := newClient(t, srv.URL+"/api?tenant=x", nil, nil, time.Second, nil)
+	_, err := c.Instant(context.Background(), "up")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, req.URL.Query().Get("tenant"), "x")
+	testutil.Eq(t, req.URL.Query().Get("query"), "up")
 }
