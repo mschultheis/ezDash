@@ -102,3 +102,16 @@ func TestUnknownTheme(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestBuiltinIgnoresOverride(t *testing.T) {
+	th, err := Builtin("graphite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Colors["page"] != "#16171a" {
+		t.Fatalf("page = %q", th.Colors["page"])
+	}
+	if _, err := Builtin("nope"); err == nil {
+		t.Fatal("want error for unknown builtin")
+	}
+}

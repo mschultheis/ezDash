@@ -48,11 +48,24 @@ func Load(name, configDir string) (Theme, error) {
 		if !errors.Is(err, fs.ErrNotExist) {
 			return Theme{}, fmt.Errorf("theme %q: %w", name, err)
 		}
-		data, err = builtin.ReadFile("themes/" + name + ".yaml")
-		if err != nil {
-			return Theme{}, fmt.Errorf("unknown theme %q", name)
-		}
+		return Builtin(name)
 	}
+	return parse(name, data)
+}
+
+// Builtin loads an embedded theme, ignoring any user override.
+func Builtin(name string) (Theme, error) {
+	if !nameRe.MatchString(name) || len(name) > 64 {
+		return Theme{}, fmt.Errorf("invalid theme name %q", name)
+	}
+	data, err := builtin.ReadFile("themes/" + name + ".yaml")
+	if err != nil {
+		return Theme{}, fmt.Errorf("unknown theme %q", name)
+	}
+	return parse(name, data)
+}
+
+func parse(name string, data []byte) (Theme, error) {
 	var t Theme
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
