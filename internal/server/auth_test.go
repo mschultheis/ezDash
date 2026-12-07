@@ -210,3 +210,30 @@ func TestNoAuthServiceUnchanged(t *testing.T) {
 	}
 	testutil.Eq(t, serve(h, "GET", "/api/auth/me", nil, "").Code, 404)
 }
+
+func TestDashboardNoAuthAcknowledged(t *testing.T) {
+	dash := func(h http.Handler) map[string]any {
+		w := serve(h, "GET", "/api/dashboard", nil, "")
+		testutil.Eq(t, w.Code, 200)
+		var d map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &d)
+		return d
+	}
+	svc := newAuthService(t, &authEnv{cfg: &config.AuthConfig{Mode: "none"}})
+	h := New(newFakeEngine(), fakeStore{cfg: testConfig()}, t.TempDir(), testStatic, WithAuth(svc))
+	d := dash(h)
+	testutil.Eq(t, d["noAuth"], true)
+	testutil.Eq(t, d["noAuthAcknowledged"], true)
+	// Editing stays locked.
+	edit := svc.Require(auth.RoleEditor, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) }))
+	testutil.Eq(t, serve(edit, "GET", "/api/editor/x", nil, "").Code, 403)
+	testutil.Eq(t, serve(edit, "PUT", "/api/editor/x", nil, "{}").Code, 403)
+
+	// Without the entry: not acknowledged (banner shows).
+	d = dash(newAuthServer(t, fakeStore{cfg: testConfig()}, &config.AuthConfig{}))
+	testutil.Eq(t, d["noAuth"], true)
+	testutil.Eq(t, d["noAuthAcknowledged"], false)
+	// Sign-in configured, or no auth service at all: false.
+	testutil.Eq(t, dash(newAuthServer(t, fakeStore{cfg: testConfig()}, loginAuth(true)))["noAuthAcknowledged"], false)
+	testutil.Eq(t, dash(New(newFakeEngine(), fakeStore{cfg: testConfig()}, t.TempDir(), testStatic))["noAuthAcknowledged"], false)
+}

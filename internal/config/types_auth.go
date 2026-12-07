@@ -7,13 +7,17 @@ import (
 
 // AuthConfig is the validated auth section of ezdash.yaml.
 type AuthConfig struct {
+	// Mode is "" or "none" (sign-in deliberately disabled; never combined
+	// with Proxy or Login).
+	Mode       string
 	Proxy      *ProxyAuth
 	Login      *LoginAuth
 	Editors    Editors
 	PublicView bool
 }
 
-// Configured reports whether any sign-in method is set up.
+// Configured reports whether any sign-in method is set up. Mode "none" never
+// has one.
 func (a AuthConfig) Configured() bool { return a.Proxy != nil || a.Login != nil }
 
 // ProxyAuth trusts identity headers from reverse proxies in Trusted.

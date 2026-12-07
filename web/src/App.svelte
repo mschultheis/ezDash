@@ -99,6 +99,7 @@
   <Header title={dashboard?.title || 'ezDash'} states={dashboardStates} {conn} {lastEvent} />
   <Banner
     noAuth={dashboard?.noAuth ?? false}
+    noAuthAcknowledged={dashboard?.noAuthAcknowledged ?? false}
     configError={dashboard?.configError ?? null}
     {loadError}
   />

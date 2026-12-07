@@ -155,6 +155,7 @@ type dashboard struct {
 	Title       string  `json:"title"`
 	Theme       string  `json:"theme"`
 	NoAuth      bool    `json:"noAuth"`
+	NoAuthAck   bool    `json:"noAuthAcknowledged"` // auth.mode: none – no banner
 	ConfigError *string `json:"configError"`
 	Pages       []dPage `json:"pages"`
 }

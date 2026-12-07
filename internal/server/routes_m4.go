@@ -75,7 +75,9 @@ func (s *Server) authGate(w http.ResponseWriter, r *http.Request) bool {
 // applyAuth sets the dashboard fields that depend on access control.
 func (s *Server) applyAuth(d *dashboard, r *http.Request) {
 	if s.auth == nil || !s.auth.Configured() {
-		return // NoAuth stays true; everybody sees config errors (pre-M4)
+		// NoAuth stays true; everybody sees config errors (pre-M4).
+		d.NoAuthAck = s.auth != nil && s.auth.NoAuthAcknowledged()
+		return
 	}
 	d.NoAuth = false
 	if d.ConfigError != nil && s.auth.Identify(r).User == "" {

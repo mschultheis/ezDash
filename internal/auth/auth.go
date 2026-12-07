@@ -103,6 +103,13 @@ func anonymous(cfg *config.AuthConfig) Principal {
 	return Principal{Role: RoleNone}
 }
 
+// NoAuthAcknowledged reports whether sign-in is deliberately disabled
+// (auth.mode: none).
+func (s *Service) NoAuthAcknowledged() bool {
+	cfg := s.config()
+	return cfg != nil && cfg.Mode == "none"
+}
+
 // CSRFToken returns the CSRF token for an authenticated principal, or "" for
 // anonymous ones.
 func (s *Service) CSRFToken(p Principal) string {

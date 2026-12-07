@@ -84,6 +84,9 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if authSvc.NoAuthAcknowledged() {
+		log.Info("authentication disabled on purpose (auth.mode: none); dashboard is viewable by anyone who can reach it, editing is disabled")
+	}
 	srv := server.New(eng, store, configDir, static, server.WithLogger(log), server.WithAuth(authSvc))
 
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {

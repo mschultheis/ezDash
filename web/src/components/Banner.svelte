@@ -3,11 +3,13 @@
 
   interface Props {
     noAuth: boolean
+    /** sign-in disabled on purpose (auth.mode: none): no banner */
+    noAuthAcknowledged?: boolean
     configError: string | null
     /** error loading the dashboard itself */
     loadError?: string | null
   }
-  let { noAuth, configError, loadError = null }: Props = $props()
+  let { noAuth, noAuthAcknowledged = false, configError, loadError = null }: Props = $props()
 </script>
 
 {#if loadError}
@@ -16,7 +18,7 @@
 {#if configError}
   <div class="banner bad" role="alert"><b>{S.configError}</b> <code>{configError}</code></div>
 {/if}
-{#if noAuth}
+{#if noAuth && !noAuthAcknowledged}
   <div class="banner info" role="note"><span class="ic" aria-hidden="true">!</span>{S.noAuth}</div>
 {/if}
 

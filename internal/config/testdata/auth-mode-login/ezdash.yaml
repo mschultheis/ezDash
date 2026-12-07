@@ -1,0 +1,3 @@
+auth:
+  mode: none
+  login: { password_hash: "${EZDASH_SECRET_H}" }

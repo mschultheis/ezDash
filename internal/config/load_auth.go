@@ -12,6 +12,7 @@ import (
 )
 
 type rawAuth struct {
+	Mode  string `yaml:"mode"`
 	Proxy *struct {
 		Trusted      []string `yaml:"trusted"`
 		UserHeader   string   `yaml:"user_header"`
@@ -35,6 +36,16 @@ var secretRef = regexp.MustCompile(`\$\{[^}]*\}`)
 // password_hash value.
 func buildAuth(raw rawAuth, r secrets.Resolver) (AuthConfig, error) {
 	a := AuthConfig{PublicView: raw.PublicView}
+	switch raw.Mode {
+	case "":
+	case "none":
+		if raw.Proxy != nil || raw.Login != nil {
+			return a, errors.New("ezdash.yaml: auth.mode: none cannot be combined with proxy or login")
+		}
+		a.Mode = "none"
+	default:
+		return a, fmt.Errorf("ezdash.yaml: auth.mode: unknown value %q (only \"none\" is allowed)", raw.Mode)
+	}
 	if p := raw.Proxy; p != nil {
 		if len(p.Trusted) == 0 {
 			return a, errors.New("ezdash.yaml: auth.proxy.trusted: at least one CIDR is required")

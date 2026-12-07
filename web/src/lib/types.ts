@@ -40,6 +40,8 @@ export interface Dashboard {
   title: string
   theme: string
   noAuth: boolean
+  /** auth.mode: none – no sign-in on purpose, hide the no-auth banner */
+  noAuthAcknowledged: boolean
   configError: string | null
   pages: Page[]
 }

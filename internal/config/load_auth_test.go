@@ -64,6 +64,30 @@ func TestAuthRejects(t *testing.T) {
 	}
 }
 
+func TestAuthModeNone(t *testing.T) {
+	s, err := LoadSettings("testdata/auth-mode-none", authResolver())
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, s.Auth.Mode, "none")
+	testutil.Require(t, !s.Auth.Configured(), "mode none must not count as configured")
+
+	s, err = LoadSettings("testdata/valid", authResolver())
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, s.Auth.Mode, "")
+}
+
+func TestAuthModeRejects(t *testing.T) {
+	cases := map[string]string{
+		"auth-mode-proxy": "ezdash.yaml: auth.mode: none cannot be combined with proxy or login",
+		"auth-mode-login": "ezdash.yaml: auth.mode: none cannot be combined with proxy or login",
+		"auth-mode-bad":   "ezdash.yaml: auth.mode: ",
+	}
+	for dir, want := range cases {
+		_, err := LoadSettings("testdata/"+dir, authResolver())
+		testutil.Require(t, err != nil, dir, ": expected error")
+		testutil.Require(t, strings.HasPrefix(err.Error(), want), dir, ": ", err)
+	}
+}
+
 func TestLoadSettingsOnly(t *testing.T) {
 	dir := newDir(t)
 	writeFile(t, dir+"/ezdash.yaml", "title: X\n")
