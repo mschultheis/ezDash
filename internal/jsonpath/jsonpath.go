@@ -565,14 +565,15 @@ func aggregate(agg string, cands []candidate) any {
 	if n == 0 {
 		return nil
 	}
-	if math.IsInf(sum, 0) {
-		return nil
-	}
 	switch agg {
-	case "sum":
+	case "sum", "avg":
+		if math.IsInf(sum, 0) {
+			return nil // overflow: not representable in JSON
+		}
+		if agg == "avg" {
+			return sum / float64(n)
+		}
 		return sum
-	case "avg":
-		return sum / float64(n)
 	case "min":
 		return lo
 	default:

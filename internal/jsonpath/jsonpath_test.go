@@ -189,3 +189,12 @@ func TestObjectOrderSorted(t *testing.T) {
 	}
 	testutil.Eq(t, vals, []any{"a", "b", "c", "d", "e", "f", "g"})
 }
+
+func TestMinMaxUnaffectedByOverflow(t *testing.T) {
+	doc := map[string]any{"a": []any{1e308, 1e308}}
+	for _, agg := range []string{"min", "max"} {
+		got, err := mustEval(t, "$.a[*] | "+agg, doc)
+		testutil.Require(t, err == nil, err)
+		testutil.Eq(t, got, []Match{{1e308, L()}})
+	}
+}
