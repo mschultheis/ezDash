@@ -7,6 +7,8 @@ ezDash keeps a small time-series history of the numbers it polls, so graphs work
 - Every numeric value a source returns on a poll, as one point per series at the poll time. A series is identified by source name, query and the full label set.
 - Points that a `script` source delivers in its `series` output (backfill). A point for a second that is already stored replaces the old value.
 - Only numbers. Raw responses, texts, messages and status are never stored. Values that are missing, `NaN` or infinite are skipped.
+- Points older than `retention` or more than `max(resolution, 1m)` in the future are dropped (for example a script that prints milliseconds instead of seconds).
+- A series whose name, query and labels together exceed 4 KiB is not recorded (logged once as a warning).
 - At most 5000 series. Further series are not recorded (logged once as a warning); existing series keep being recorded.
 
 ## File location

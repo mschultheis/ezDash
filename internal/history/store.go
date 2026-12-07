@@ -79,21 +79,26 @@ type series struct {
 	points     []pt // ascending by t, unique t
 }
 
-// put inserts (t, v) in order; an existing point at t is replaced.
-func (se *series) put(t int64, v float64) {
+// put inserts (t, v) in order; an existing point at t is replaced. It
+// reports whether the series changed.
+func (se *series) put(t int64, v float64) bool {
 	n := len(se.points)
 	if n == 0 || se.points[n-1].t < t {
 		se.points = append(se.points, pt{t, v})
-		return
+		return true
 	}
 	i := sort.Search(n, func(i int) bool { return se.points[i].t >= t })
 	if se.points[i].t == t {
+		if se.points[i].v == v {
+			return false
+		}
 		se.points[i].v = v
-		return
+		return true
 	}
 	se.points = append(se.points, pt{})
 	copy(se.points[i+1:], se.points[i:])
 	se.points[i] = pt{t, v}
+	return true
 }
 
 // Store is the history store. All methods are safe for concurrent use.
@@ -113,6 +118,7 @@ type Store struct {
 	closed  bool
 
 	limitLogged bool
+	keyLogged   bool
 	errLogged   map[string]bool
 }
 
@@ -175,7 +181,8 @@ func (s *Store) addSeries(key, src, query string, labels map[string]string) *ser
 
 // Record stores the numeric values of res as observed at time at: one point
 // per sample with a value, plus every point of res.Points[i] (attributed to
-// the labels of res.Samples[i]). Points outside the retention, nil and
+// the labels of res.Samples[i]). Points outside the retention, later than
+// now + max(Resolution, 1m) (e.g. milliseconds sent as seconds), nil and
 // non-finite values are dropped; a point for an existing second replaces it.
 func (s *Store) Record(src, query string, at time.Time, res source.Result) {
 	s.mu.Lock()
@@ -183,48 +190,66 @@ func (s *Store) Record(src, query string, at time.Time, res source.Result) {
 	if s.closed {
 		return
 	}
-	oldest := s.opts.Now().Add(-s.policy.Retention).Unix()
+	lo, hi := s.window(s.opts.Now().Unix())
 	for i, sm := range res.Samples {
 		var se *series
+		tried := false // the series lookup (and a rejection) is done once per sample
 		get := func() *series {
-			if se == nil {
+			if !tried {
+				tried = true
 				se = s.seriesFor(src, query, sm.Labels)
 			}
 			return se
 		}
 		if sm.Value != nil {
-			s.add(get, at.Unix(), *sm.Value, oldest)
+			s.add(get, at.Unix(), *sm.Value, lo, hi)
 		}
 		if i < len(res.Points) {
 			for _, p := range res.Points[i] {
 				if p.V != nil {
-					s.add(get, p.T, *p.V, oldest)
+					s.add(get, p.T, *p.V, lo, hi)
 				}
 			}
 		}
 	}
 }
 
-func (s *Store) add(get func() *series, t int64, v float64, oldest int64) {
-	if t < oldest || math.IsNaN(v) || math.IsInf(v, 0) {
+// window returns the accepted point range [lo, hi] at now: the retention
+// back, and max(Resolution, 1m) of clock skew ahead. Caller holds mu.
+func (s *Store) window(now int64) (lo, hi int64) {
+	return now - int64(s.policy.Retention/time.Second), now + int64(max(s.policy.Resolution, time.Minute)/time.Second)
+}
+
+func (s *Store) add(get func() *series, t int64, v float64, lo, hi int64) {
+	if t < lo || t > hi || math.IsNaN(v) || math.IsInf(v, 0) {
 		return
 	}
 	se := get()
-	if se == nil {
+	if se == nil || !se.put(t, v) {
 		return
 	}
-	se.put(t, v)
 	if s.file != nil {
 		s.pending = appendPointRecord(s.pending, se.id, t, v)
 	}
 }
 
-// seriesFor returns the series for the labels, creating it unless the
-// series limit is reached (then nil, logged once).
+// maxKeyLen bounds an encoded series key, far below the file's maxPayload,
+// so no single series can produce a record that a reload rejects.
+const maxKeyLen = 4 << 10
+
+// seriesFor returns the series for the labels, creating it unless the key
+// is too long or the series limit is reached (then nil, logged once each).
 func (s *Store) seriesFor(src, query string, labels map[string]string) *series {
 	key := seriesKey(src, query, labels)
 	if se := s.series[key]; se != nil {
 		return se
+	}
+	if len(key) > maxKeyLen {
+		if !s.keyLogged {
+			s.keyLogged = true
+			s.log.Warn("history: series key too long, series is not recorded", "limit_bytes", maxKeyLen)
+		}
+		return nil
 	}
 	if len(s.series) >= s.opts.MaxSeries {
 		if !s.limitLogged {
@@ -317,6 +342,12 @@ func (s *Store) Close() error {
 	}
 	s.closed = true
 	err := s.flush()
+	if s.file == nil { // an earlier write failed: last chance to persist memory
+		if rerr := s.rewrite(); rerr != nil {
+			s.logWriteErr(rerr)
+			err = errors.Join(err, rerr)
+		}
+	}
 	if s.file != nil {
 		err = errors.Join(err, s.file.Close())
 		s.file = nil

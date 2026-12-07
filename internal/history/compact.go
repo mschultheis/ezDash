@@ -3,7 +3,8 @@ package history
 // Compact downsamples and expires points and rewrites the file atomically.
 // With cutoff = floor((now−Raw)/Resolution)·Resolution, points before cutoff
 // become one mean per Resolution bucket, stamped at the bucket start; then
-// points before now−Retention and empty series are dropped. Compact is
+// points before now−Retention or after now+max(Resolution, 1m) and empty
+// series are dropped. Compact is
 // idempotent for a fixed now. On a write error the in-memory result is kept,
 // the error is logged (once per distinct error) and returned.
 func (s *Store) Compact() error {
@@ -15,10 +16,10 @@ func (s *Store) Compact() error {
 	now := s.opts.Now().Unix()
 	res := int64(s.policy.Resolution.Seconds())
 	cutoff := floorDiv(now-int64(s.policy.Raw.Seconds()), res) * res
-	oldest := now - int64(s.policy.Retention.Seconds())
+	lo, hi := s.window(now)
 
 	for key, se := range s.series {
-		se.points = expire(downsample(se.points, cutoff, res), oldest)
+		se.points = expire(downsample(se.points, cutoff, res), lo, hi)
 		if len(se.points) == 0 {
 			delete(s.series, key)
 		}
@@ -71,9 +72,15 @@ func downsample(pts []pt, cutoff, res int64) []pt {
 	return append(out, pts[i:]...)
 }
 
-func expire(pts []pt, oldest int64) []pt {
+// expire keeps the points of ascending pts within [lo, hi].
+func expire(pts []pt, lo, hi int64) []pt {
+	j := len(pts)
+	for j > 0 && pts[j-1].t > hi {
+		j--
+	}
+	pts = pts[:j]
 	i := 0
-	for i < len(pts) && pts[i].t < oldest {
+	for i < len(pts) && pts[i].t < lo {
 		i++
 	}
 	if i == 0 {

@@ -192,7 +192,9 @@ func (s *Store) load() error {
 	}
 	s.log.Warn("history: truncating damaged tail of history file", "bytes", st.Size()-good)
 	if err := os.Truncate(s.path, good); err != nil {
-		return fmt.Errorf("history: truncate: %w", err)
+		// Not fatal: the records before good are loaded and Open's
+		// compaction rewrites the whole file.
+		s.log.Error("history: truncate damaged tail failed", "err", err)
 	}
 	return nil
 }

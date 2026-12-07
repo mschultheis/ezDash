@@ -48,6 +48,7 @@ func TestGridMatchesPrometheus(t *testing.T) {
 	e := newEnv(t)
 	s := e.open(t)
 	now := t0.Add(2*time.Hour + 17*time.Second)
+	e.clock.Set(now)
 	for i := range 300 { // irregular 23 s spacing
 		at := now.Add(-time.Duration(i*23) * time.Second)
 		s.Record("p", "q", at, val(map[string]string{"a": "b"}, float64(i)))
@@ -70,4 +71,5 @@ func TestGridMatchesPrometheus(t *testing.T) {
 		testutil.Eq(t, got[0].Points[len(got[0].Points)-1].T, start.Unix()+(3600/sec)*sec)
 	}
 	testutil.Eq(t, len(s.Range("p", "q", t0, t0.Add(time.Hour), 0)), 0)
+	testutil.Require(t, s.Range("p", "q", t0, now, 1500*time.Millisecond) == nil, "fractional step must yield nil")
 }

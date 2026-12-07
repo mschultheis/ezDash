@@ -246,3 +246,24 @@ func (s *Store) snapshot() map[string][]pt {
 	}
 	return m
 }
+
+func TestFutureTimestampsDropped(t *testing.T) {
+	e := newEnv(t)
+	s := e.open(t)
+	lbl := map[string]string{"name": "x"}
+	s.Record("nas", "", t0, source.Result{
+		Samples: []source.Sample{{Labels: lbl}},
+		Points: [][]source.Point{{
+			{T: t0.Add(-time.Minute).UnixMilli(), V: f(1)}, // milliseconds by mistake
+			{T: t0.Add(-time.Minute).Unix(), V: f(2)},
+			{T: t0.Add(30 * time.Second).Unix(), V: f(3)},                 // small clock skew: kept
+			{T: t0.Add(5 * time.Minute).Add(time.Second).Unix(), V: f(4)}, // > now+max(5m,1m)
+		}},
+	})
+	testutil.Eq(t, len(s.snapshot()["nas\x00\x00name=x"]), 2)
+
+	// Points that became "future" (clock stepped back) are dropped by Compact.
+	e.clock.Set(t0.Add(-time.Hour))
+	testutil.Require(t, s.Compact() == nil, "compact")
+	testutil.Eq(t, len(s.snapshot()), 0)
+}

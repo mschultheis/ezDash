@@ -16,10 +16,11 @@ const minLookback = 5 * time.Minute
 // at t is the mean of the points in (t−step, t]; if there are none, the
 // latest point in (t−lookback, t] with lookback = max(5m, Resolution);
 // otherwise the grid point is omitted. Series without any grid value are
-// omitted. Labels are fresh non-nil maps; points are ascending.
+// omitted. Labels are fresh non-nil maps; points are ascending. A step that
+// is not a positive whole number of seconds, or end before start, yields nil.
 func (s *Store) Range(src, query string, start, end time.Time, step time.Duration) []source.Series {
 	stepSec := int64(step / time.Second)
-	if stepSec <= 0 || end.Before(start) {
+	if stepSec <= 0 || step%time.Second != 0 || end.Before(start) {
 		return nil
 	}
 	s.mu.RLock()

@@ -111,6 +111,9 @@ func TestKeyRoundTrip(t *testing.T) {
 }
 
 func TestWriteErrorKeepsMemory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
 	e := newEnv(t)
 	s := e.open(t)
 	recordMinutes(e, s, 0, 3)
@@ -123,8 +126,8 @@ func TestWriteErrorKeepsMemory(t *testing.T) {
 	recordMinutes(e, s, 3, 2)
 	testutil.Eq(t, len(s.snapshot()["p\x00q\x00"]), 5)
 
+	// Close rewrites the file because the append handle was lost.
 	testutil.Require(t, os.Chmod(dir, 0o700) == nil, "chmod")
-	testutil.Require(t, s.Compact() == nil, "compaction must succeed again")
 	testutil.Require(t, s.Close() == nil, "close")
 	s = e.open(t)
 	testutil.Eq(t, len(s.snapshot()["p\x00q\x00"]), 5)
@@ -136,4 +139,33 @@ func TestPolicyClamp(t *testing.T) {
 		Policy{Retention: time.Second, Raw: time.Second, Resolution: time.Second})
 	testutil.Eq(t, Policy{Retention: time.Hour, Raw: 2 * time.Hour, Resolution: 1500 * time.Millisecond}.clamp(),
 		Policy{Retention: 2 * time.Hour, Raw: 2 * time.Hour, Resolution: time.Second})
+}
+
+func TestUnchangedPointNotAppended(t *testing.T) {
+	e := newEnv(t)
+	s := e.open(t)
+	recordMinutes(e, s, 0, 3)
+	s.mu.Lock()
+	n := len(s.pending)
+	s.mu.Unlock()
+	recordMinutes(e, s, 0, 3) // same seconds, same values (backfill re-send)
+	s.mu.Lock()
+	testutil.Eq(t, len(s.pending), n)
+	s.mu.Unlock()
+	s.Record("p", "q", t0, val(nil, 42)) // changed value is appended
+	s.mu.Lock()
+	testutil.Eq(t, len(s.pending), n+recOverhead+pointPayload)
+	s.mu.Unlock()
+}
+
+func TestLongKeyRejected(t *testing.T) {
+	e := newEnv(t)
+	s := e.open(t)
+	huge := map[string]string{"k": strings.Repeat("x", maxKeyLen)}
+	for range 3 {
+		s.Record("p", "q", t0, val(huge, 1))
+	}
+	s.Record("p", "q", t0, val(map[string]string{"k": "small"}, 1))
+	testutil.Eq(t, len(s.snapshot()), 1)
+	testutil.Eq(t, strings.Count(e.log.String(), "key too long"), 1)
 }
