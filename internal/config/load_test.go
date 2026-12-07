@@ -77,7 +77,7 @@ func TestLoadSecretRefs(t *testing.T) {
 	r := secrets.Resolver{Env: func(string) (string, bool) { return "", false }, Dir: t.TempDir()}
 	_, err := LoadWith(write("${HOME}"), r)
 	testutil.Require(t, err != nil, "expected error for ${HOME}")
-	testutil.Require(t, strings.Contains(err.Error(), "${HOME}"), err)
+	testutil.Require(t, strings.Contains(err.Error(), "headers.X-Key"), err)
 	c, err := LoadWith(write("${EZDASH_SECRET_X}"), r)
 	testutil.Require(t, err == nil, err)
 	testutil.Eq(t, c.Sources["vm"].Headers["X-Key"], "${EZDASH_SECRET_X}")

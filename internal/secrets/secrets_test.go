@@ -59,7 +59,6 @@ func TestCheckRejects(t *testing.T) {
 		"${EZDASH_SECRET_}", "${unclosed", "${file:}", "${file:" + r.Dir + "}"} {
 		err := r.Check(s)
 		testutil.Require(t, err != nil, s)
-		testutil.Require(t, !strings.Contains(err.Error(), "abc"), "leak")
 	}
 }
 
@@ -74,4 +73,47 @@ func TestFromEnv(t *testing.T) {
 	testutil.Eq(t, FromEnv().Dir, "/secrets")
 	t.Setenv("EZDASH_SECRETS_DIR", "/x/y")
 	testutil.Eq(t, FromEnv().Dir, "/x/y")
+}
+
+func TestNoEchoOfRawInput(t *testing.T) {
+	r := newResolver(t)
+	for _, s := range []string{"http://u:pa${ss@host/", "http://u:p${ss}@h/", "${pa ss}", "${pa-ss:x}"} {
+		for _, err := range []error{r.Check(s), func() error { _, e := r.Expand(s); return e }()} {
+			testutil.Require(t, err != nil, s)
+			for _, leak := range []string{"ss@host", "pa", "ss}", "-ss"} {
+				testutil.Require(t, !strings.Contains(err.Error(), leak), s, " leaked ", leak, ": ", err)
+			}
+		}
+	}
+}
+
+func TestExpandErrorsDoNotLeakValues(t *testing.T) {
+	r := newResolver(t)
+	_, err := r.Expand("${EZDASH_SECRET_TOKEN} ${HOME}")
+	testutil.Require(t, err != nil, "disallowed ref must fail")
+	testutil.Require(t, !strings.Contains(err.Error(), "abc"), "leak: ", err)
+	testutil.Require(t, !strings.Contains(err.Error(), "HOME"), err)
+}
+
+func TestExpandMultipleAndNoReexpand(t *testing.T) {
+	r := Resolver{Env: mapEnv{"EZDASH_SECRET_A": "1", "EZDASH_SECRET_B": "${EZDASH_SECRET_A}"}.Lookup, Dir: t.TempDir()}
+	got, err := r.Expand("${EZDASH_SECRET_A}-${EZDASH_SECRET_A}")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, got, "1-1")
+	got, err = r.Expand("${EZDASH_SECRET_B}")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, got, "${EZDASH_SECRET_A}")
+}
+
+func TestExpandNilEnv(t *testing.T) {
+	_, err := Resolver{Dir: "/x"}.Expand("${EZDASH_SECRET_A}")
+	testutil.Require(t, err != nil, "expected error, not panic")
+}
+
+func TestRedactHardening(t *testing.T) {
+	testutil.Eq(t, Redact("https://u:p@ss@h/x"), "https://***@h/x")
+	testutil.Eq(t, Redact("https://tok@h"), "https://***@h")
+	testutil.Eq(t, Redact("https://h/a@b"), "https://h/a@b")
+	testutil.Eq(t, Redact("x abcdef y", "abc", "abcdef"), "x *** y")
+	testutil.Eq(t, Redact("x abc y", "", "abc"), "x *** y")
 }
