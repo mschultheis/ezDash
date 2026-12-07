@@ -146,3 +146,46 @@ func TestNameLabelFormats(t *testing.T) {
 	testutil.Require(t, err == nil, err)
 	testutil.Eq(t, got, []Match{{1.0, L("name", "true")}, {2.0, L("name", "2.5")}, {3.0, L()}})
 }
+
+func TestAggregateOverflowIsNil(t *testing.T) {
+	doc := map[string]any{"a": []any{1e308, 1e308}}
+	for _, agg := range []string{"sum", "avg"} {
+		got, err := mustEval(t, "$.a[*] | "+agg, doc)
+		testutil.Require(t, err == nil, err)
+		testutil.Eq(t, got, []Match{{nil, L()}})
+	}
+}
+
+func TestNumericStringsPlainDecimalOnly(t *testing.T) {
+	for _, s := range []string{"0x1p4", "Inf", "-inf", "NaN", "1_0", "0x10", "infinity", ""} {
+		got, err := mustEval(t, "$.a[*] | sum", map[string]any{"a": []any{s}})
+		testutil.Require(t, err == nil, err)
+		testutil.Eq(t, got, []Match{{nil, L()}})
+	}
+	got, _ := mustEval(t, "$.a[*] | sum", map[string]any{"a": []any{"1e2", " 2.5 ", "-3"}})
+	testutil.Eq(t, got, []Match{{99.5, L()}})
+}
+
+func TestObjectOrderSorted(t *testing.T) {
+	obj := map[string]any{}
+	for _, k := range []string{"e", "b", "d", "a", "c", "g", "f"} {
+		obj[k] = map[string]any{"v": k}
+	}
+	doc := map[string]any{"o": obj}
+	var want []Match
+	for _, k := range []string{"a", "b", "c", "d", "e", "f", "g"} {
+		want = append(want, Match{k, L("key", k)})
+	}
+	got, _ := mustEval(t, "$.o.*.v", doc)
+	for i := range got {
+		got[i].Value = got[i].Labels["key"]
+	}
+	testutil.Eq(t, got, want)
+
+	got, _ = mustEval(t, `$.o[?(@.v != "zz")].v`, doc)
+	var vals []any
+	for _, m := range got {
+		vals = append(vals, m.Value)
+	}
+	testutil.Eq(t, vals, []any{"a", "b", "c", "d", "e", "f", "g"})
+}

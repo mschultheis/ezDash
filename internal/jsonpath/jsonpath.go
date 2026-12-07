@@ -528,7 +528,11 @@ func numeric(v any) (float64, bool) {
 	case float64:
 		return x, true
 	case string:
-		n, err := strconv.ParseFloat(strings.TrimSpace(x), 64)
+		x = strings.TrimSpace(x)
+		if x == "" || strings.Trim(x, "+-.eE0123456789") != "" {
+			return 0, false // plain decimal/exponent notation only
+		}
+		n, err := strconv.ParseFloat(x, 64)
 		if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
 			return 0, false
 		}
@@ -559,6 +563,9 @@ func aggregate(agg string, cands []candidate) any {
 		n++
 	}
 	if n == 0 {
+		return nil
+	}
+	if math.IsInf(sum, 0) {
 		return nil
 	}
 	switch agg {
