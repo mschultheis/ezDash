@@ -90,6 +90,25 @@ func TestAlignUnion(t *testing.T) {
 	testutil.Eq(t, vals(r.Data[2]), []any{nil, 20.0, 30.0, 40.0})
 }
 
+func TestAlignZeroSeriesBinding(t *testing.T) {
+	src := newRangeFake()
+	src.series["a"] = []source.Series{{Points: pts(0, 1, 15, 2)}}
+	src.series["c"] = []source.Series{{Points: pts(15, 5)}}
+	e, _ := newEngine(t, cfg(tsTile("t",
+		config.Binding{Label: "A", Source: "p", Query: "a", Unit: "%"},
+		config.Binding{Label: "B", Source: "p", Query: "b", Unit: "B/s"}, // no series
+		config.Binding{Label: "C", Source: "p", Query: "c"})),
+		map[string]source.Instant{"p": src})
+	r, err := e.TileRange(context.Background(), "t", 0)
+	testutil.Eq(t, err, nil)
+	testutil.Eq(t, r.Labels, []string{"A", "B", "C"})
+	testutil.Eq(t, r.Units, []string{"%", "B/s", ""})
+	testutil.Eq(t, len(r.Data), 4)
+	testutil.Eq(t, vals(r.Data[1]), []any{1.0, 2.0})
+	testutil.Eq(t, vals(r.Data[2]), []any{nil, nil})
+	testutil.Eq(t, vals(r.Data[3]), []any{nil, 5.0})
+}
+
 func TestStep(t *testing.T) {
 	testutil.Eq(t, Step(6*time.Hour), 90*time.Second)
 	testutil.Eq(t, Step(time.Hour), 15*time.Second)
@@ -256,7 +275,8 @@ func TestEmptyResultJSON(t *testing.T) {
 	r, err := e.TileRange(context.Background(), "t", 0)
 	testutil.Eq(t, err, nil)
 	b, _ := json.Marshal(r)
-	testutil.Eq(t, string(b), `{"labels":[],"units":[],"data":[[]]}`)
+	// A binding without series still yields its (empty) column.
+	testutil.Eq(t, string(b), `{"labels":["A"],"units":[""],"data":[[],[]]}`)
 }
 
 func TestNullGapJSON(t *testing.T) {

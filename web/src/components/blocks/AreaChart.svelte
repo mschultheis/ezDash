@@ -19,7 +19,7 @@
     /** data[0] = timestamps (s), data[1..] = series */
     data: Series[] | null
     labels: string[]
-    /** concrete CSS colours, one per series */
+    /** concrete CSS colours, one per data column */
     colors: string[]
     /** unit of the y axis (first series) */
     unit: string
@@ -132,7 +132,7 @@
   {#if tip}
     <div class="tip" class:flip={tip.flip} style:left="{tip.left}px">
       <div class="time">{tip.time}</div>
-      {#each tip.rows as r (r.label)}
+      {#each tip.rows as r, i (i)}
         <div class="row">
           <i style:background={r.color}></i><span class="l">{r.label}</span><b>{r.value}</b>
         </div>

@@ -178,7 +178,9 @@ type column struct {
 	vals        map[int64]*float64
 }
 
-// align merges all series on the union of their timestamps.
+// align merges all series on the union of their timestamps. A binding that
+// returned no series still gets one all-null column (labelled with the
+// binding label), so binding order stays stable when each returns one series.
 func align(bs []config.Binding, results [][]source.Series) RangeResult {
 	var cols []column
 	times := map[int64]struct{}{}
@@ -196,6 +198,9 @@ func align(bs []config.Binding, results [][]source.Series) RangeResult {
 				times[p.T] = struct{}{}
 			}
 			cs = append(cs, c)
+		}
+		if len(ss) == 0 {
+			cs = append(cs, column{label: b.Label, unit: b.Unit})
 		}
 		sort.SliceStable(cs, func(a, b int) bool { return cs[a].label < cs[b].label })
 		cols = append(cols, cs...)
