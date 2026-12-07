@@ -1,0 +1,8 @@
+pages:
+  - name: P
+    groups:
+      - name: G
+        tiles:
+          - title: rel
+            widget: link
+            href: /admin

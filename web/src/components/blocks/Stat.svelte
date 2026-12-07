@@ -76,9 +76,15 @@
     align-items: baseline;
     gap: 6px;
   }
+  /* Inline (h=1 tiles): the label gives way first and only when space is really
+     short; number and unit never truncate. */
   .inline .lbl {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .inline .v {
     flex: none;
-    max-width: 50%;
+    overflow: visible;
   }
   .warn .v {
     color: var(--ez-warn);

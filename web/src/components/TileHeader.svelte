@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { safeHref } from '../lib/href'
   import { iconText } from '../lib/icon'
   import { S } from '../lib/strings'
   import type { Status } from '../lib/types'
@@ -17,12 +18,13 @@
   let { title, icon, href, status, age, error, showDot = true }: Props = $props()
 
   const ic = $derived(iconText(icon, title))
+  const link = $derived(safeHref(href))
   const dotLabel = $derived(error ? `${S.status[status]}: ${error}` : S.status[status])
 </script>
 
 <header class="hd">
-  {#if href}
-    <a class="id" {href} target="_blank" rel="noopener">
+  {#if link}
+    <a class="id" href={link} target="_blank" rel="noopener">
       <span class="ic" aria-hidden="true">{ic}</span><span class="nm">{title}</span>
     </a>
   {:else}

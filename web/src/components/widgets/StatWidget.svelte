@@ -29,7 +29,7 @@
 
   // Sparkline: the graph of the first value. useRange runs once per mounted tile.
   // svelte-ignore state_referenced_locally
-  const range = tile.sparkline ? useRange(tile, () => state?.updated) : null
+  const range = tile.sparkline && tile.h > 1 ? useRange(tile, () => state?.updated) : null
 
   const sparkColor = $derived(
     values[0]?.status === 'warn'
@@ -89,5 +89,14 @@
   }
   .compact .val {
     flex: 0 1 auto;
+    min-width: 0;
+  }
+  /* Narrow 1-column mobile tiles: wrap values onto a second line rather than
+     ellipsizing numbers. */
+  @media (max-width: 699.98px) {
+    .compact .vals {
+      flex-wrap: wrap;
+      row-gap: 2px;
+    }
   }
 </style>

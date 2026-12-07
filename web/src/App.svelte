@@ -5,6 +5,7 @@
   import Header from './components/Header.svelte'
   import PageBar from './components/PageBar.svelte'
   import { getDashboard, getState } from './lib/api'
+  import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
   import { connect } from './lib/stream'
   import type { Conn, Dashboard, TileState } from './lib/types'
@@ -56,17 +57,21 @@
     return out
   })
 
+  // Every load gets a sequence number; only the newest load may apply its result.
+  let loadSeq = 0
+
   async function load() {
+    const seq = ++loadSeq
     try {
       const [d, st] = await Promise.all([getDashboard(), getState()])
-      const next: Record<string, TileState> = {}
-      for (const s of st) next[s.id] = s
+      if (seq !== loadSeq) return
       dashboard = d
-      states = next
+      states = mergeStates(states, st)
       loadError = null
-      if (st.length) lastEvent = Date.now()
+      if (st.length) lastEvent = Math.max(lastEvent, Date.now())
       if (d.title) document.title = d.title
     } catch (e) {
+      if (seq !== loadSeq) return
       loadError = e instanceof Error ? e.message : String(e)
     }
   }

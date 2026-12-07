@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { safeHref } from '../../lib/href'
   import { S } from '../../lib/strings'
   import type { TileDef } from '../../lib/types'
 
@@ -7,17 +8,12 @@
   }
   let { tile }: Props = $props()
 
-  const host = $derived.by(() => {
-    try {
-      return new URL(tile.href).host
-    } catch {
-      return tile.href
-    }
-  })
+  const link = $derived(safeHref(tile.href))
+  const host = $derived(link ? new URL(link).host : '')
 </script>
 
-{#if tile.href}
-  <a class="link-w" href={tile.href} target="_blank" rel="noopener" aria-label={S.openLink(tile.title)}>
+{#if link}
+  <a class="link-w" href={link} target="_blank" rel="noopener" aria-label={S.openLink(tile.title)}>
     <span class="host">{host}</span><span class="arrow" aria-hidden="true">↗</span>
   </a>
 {/if}

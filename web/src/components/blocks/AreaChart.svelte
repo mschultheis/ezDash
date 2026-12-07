@@ -8,6 +8,7 @@
     gradientFill,
     mountChart,
     themeColors,
+    timeFormat,
     timeValues,
     yRange,
     type Mounted,
@@ -33,11 +34,7 @@
   let tip: { left: number; flip: boolean; time: string; rows: { label: string; color: string; value: string }[] } | null =
     $state(null)
 
-  const tipTime = new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  const tipTime = timeFormat(0, true)
 
   const cols = (d: Series[] | null, n: number) =>
     aligned(d && d.length === n + 1 ? d : [[], ...Array.from({ length: n }, () => [])])

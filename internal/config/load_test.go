@@ -58,6 +58,8 @@ func TestLoadRejects(t *testing.T) {
 		"duplicate-id":         `dashboard.yaml: pages[0].groups[0].tiles[2]: duplicate id "a"`,
 		"invalid-size":         `dashboard.yaml: pages[0].groups[0].tiles[1]: size:`,
 		"unknown-source-type":  `sources.yaml: sources.vm: unknown type "influx"`,
+		"bad-href":             `dashboard.yaml: pages[0].groups[0].tiles[1]: href: only absolute http:// or https:// URLs are allowed`,
+		"relative-href":        `dashboard.yaml: pages[0].groups[0].tiles[0]: href: only absolute http:// or https:// URLs are allowed`,
 	}
 	for dir, want := range cases {
 		_, err := Load("testdata/" + dir)

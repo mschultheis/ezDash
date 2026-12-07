@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -215,6 +216,9 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 	if !widgets[t.Widget] {
 		return t, fmt.Errorf("unknown widget %q", t.Widget)
 	}
+	if err := checkHref(t.Href); err != nil {
+		return t, err
+	}
 	var err error
 	if t.Size, err = ParseSize(r.Size); err != nil {
 		return t, fmt.Errorf("size: %w", err)
@@ -245,6 +249,22 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 		return t, err
 	}
 	return t, nil
+}
+
+// checkHref allows only absolute http(s) links, so a tile link can never run
+// script (javascript:, data:, ...) in the dashboard's origin.
+func checkHref(h string) error {
+	if h == "" {
+		return nil
+	}
+	u, err := url.Parse(strings.TrimSpace(h))
+	if err != nil {
+		return errors.New("href: invalid URL")
+	}
+	if s := strings.ToLower(u.Scheme); (s != "http" && s != "https") || u.Host == "" {
+		return errors.New("href: only absolute http:// or https:// URLs are allowed")
+	}
+	return nil
 }
 
 func buildBindings(c *Config, in []rawBinding) ([]Binding, error) {

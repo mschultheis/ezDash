@@ -45,13 +45,29 @@ export function axisValue(v: number, unit: string): string {
   return f.text + prefix
 }
 
-/** Time tick labels: HH:MM, or day.month for ranges longer than 36 h. */
+/** UI locale for dates: the document language (index.html: de), not the browser's. */
+export function uiLocale(): string {
+  return (typeof document !== 'undefined' && document.documentElement.lang) || 'de'
+}
+
+/**
+ * Formatter for chart times, always 24 h: HH:MM for ranges up to 36 h, else
+ * day.month; `tooltip` adds the weekday to HH:MM.
+ */
+export function timeFormat(spanSec: number, tooltip = false, locale = uiLocale()): Intl.DateTimeFormat {
+  const opts: Intl.DateTimeFormatOptions = tooltip
+    ? { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+    : spanSec > 36 * 3600
+      ? { day: 'numeric', month: 'numeric' }
+      : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+  return new Intl.DateTimeFormat(locale, opts)
+}
+
+/** Time tick labels for uPlot's x axis. */
 export function timeValues(u: uPlot, splits: number[]): string[] {
   const xs = u.data[0]
   const span = xs.length > 1 ? Number(xs[xs.length - 1]) - Number(xs[0]) : 0
-  const opts: Intl.DateTimeFormatOptions =
-    span > 36 * 3600 ? { day: 'numeric', month: 'numeric' } : { hour: '2-digit', minute: '2-digit' }
-  const fmt = new Intl.DateTimeFormat(undefined, opts)
+  const fmt = timeFormat(span)
   return splits.map((s) => fmt.format(new Date(s * 1000)))
 }
 
