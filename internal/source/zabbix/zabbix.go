@@ -181,6 +181,11 @@ type item struct {
 // numeric reports whether the item holds float or unsigned values.
 func (it item) numeric() bool { return it.ValueType == "0" || it.ValueType == "3" }
 
+// labels returns the series labels shared by Instant and Range.
+func (it item) labels(host string) map[string]string {
+	return map[string]string{"host": host, "key": it.Key, "name": it.Name}
+}
+
 // items resolves a query to its items, sorted by key.
 func (c *Client) items(ctx context.Context, q Query) ([]item, error) {
 	params := map[string]any{
@@ -217,7 +222,7 @@ func (c *Client) Instant(ctx context.Context, query string) ([]source.Sample, er
 		if !it.numeric() {
 			return nil, c.h.Redact(fmt.Errorf("item %q on %q is not numeric", it.Key, q.Host))
 		}
-		s := source.Sample{Labels: map[string]string{"host": q.Host, "key": it.Key, "name": it.Name}}
+		s := source.Sample{Labels: it.labels(q.Host)}
 		if it.LastClock != "0" {
 			if v, err := strconv.ParseFloat(it.LastValue, 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) {
 				s.Value = &v
