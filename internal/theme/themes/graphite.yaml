@@ -1,0 +1,15 @@
+name: graphite
+colors:
+  page: "#16171a"
+  tile: "#202226"
+  line: "#2c2f35"
+  text: "#e6e6e9"
+  muted: "#8a8d96"
+  ok: "#5cd38e"
+  warn: "#e8b45a"
+  bad: "#f07a6a"
+radius: 8
+gap: 8
+row_height: 74
+font: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+chart: ["#7aa7ff", "#b48cff", "#5cd38e", "#e8b45a", "#f07a6a", "#5fc9d6"]
