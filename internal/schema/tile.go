@@ -38,6 +38,10 @@ func binding() obj {
 }
 
 // tileFields is the single place that lists the tile properties.
+//
+// The widgets of a field (x-ezdash-widgets) say where the editor form shows
+// it (UI relevance), not what the loader accepts; fields without it show for
+// every widget. values keeps maxItems 3 because only stat tiles use it.
 func tileFields() []field {
 	return []field{
 		{name: "id", schema: str("ID")},
@@ -48,7 +52,7 @@ func tileFields() []field {
 		{name: "size", schema: obj{"type": "string", "pattern": sizePattern, "x-ezdash-label": "Größe"}},
 		{name: "interval", schema: duration("Intervall")},
 		{name: "range", schema: duration("Zeitraum"), widgets: w("stat", "timeseries")},
-		{name: "check", widgets: w("status"), schema: obj{
+		{name: "check", schema: obj{
 			"type":                 "object",
 			"additionalProperties": false,
 			"x-ezdash-label":       "Prüfung",

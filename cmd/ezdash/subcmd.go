@@ -111,7 +111,11 @@ func writeSchemas(args []string, stderr io.Writer) int {
 		return 1
 	}
 	for _, n := range schema.Names() {
-		b, _ := schema.FileJSON(n)
+		b, ok := schema.FileJSON(n)
+		if !ok {
+			fmt.Fprintln(stderr, "schema: cannot render", n)
+			return 1
+		}
 		if err := os.WriteFile(filepath.Join(*out, n+".schema.json"), b, 0o644); err != nil {
 			fmt.Fprintln(stderr, "schema:", err)
 			return 1

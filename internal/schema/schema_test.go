@@ -1,7 +1,6 @@
 package schema
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,11 +17,8 @@ func TestSchemaFilesUpToDate(t *testing.T) {
 		testutil.Require(t, ok, n)
 		testutil.Eq(t, s["$schema"], "https://json-schema.org/draft/2020-12/schema")
 		testutil.Eq(t, s["$id"], "https://ezdash.dev/schema/"+n+".schema.json")
-		want, err := json.MarshalIndent(s, "", "  ")
-		if err != nil {
-			t.Fatal(err)
-		}
-		want = append(want, '\n')
+		want, ok := FileJSON(n)
+		testutil.Require(t, ok, n)
 		got, err := os.ReadFile(filepath.Join("..", "..", "schema", n+".schema.json"))
 		if err != nil {
 			t.Fatal(err)
@@ -159,4 +155,21 @@ func TestValidateKeywords(t *testing.T) {
 	testutil.Require(t, len(Validate(s, map[string]any{})) == 1)
 	testutil.Require(t, len(Validate(s, "x")) == 1)
 	testutil.Require(t, len(Validate(s, map[string]any{"n": 1.5})) == 1)
+}
+
+func TestNullIsAbsent(t *testing.T) {
+	for file, y := range map[string]string{
+		"sources":   "sources:\n",
+		"dashboard": "pages:\n- groups:\n  - tiles:\n",
+		"ezdash":    "auth:\n",
+	} {
+		s, _ := File(file)
+		testutil.Eq(t, Validate(s, doc(t, y)), []string(nil))
+	}
+	s, _ := File("dashboard")
+	testutil.Require(t, len(Validate(s, doc(t, "pages: 3\n"))) == 1)
+	// href pattern has no RE2-only syntax
+	testutil.Require(t, !strings.Contains(hrefPattern, "(?"))
+	s, _ = File("dashboard")
+	testutil.Eq(t, len(Validate(s, doc(t, "pages:\n- groups:\n  - tiles:\n    - widget: link\n      href: HTTPS://x.y\n"))), 0)
 }

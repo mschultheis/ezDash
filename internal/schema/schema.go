@@ -5,7 +5,9 @@
 //
 //	x-ezdash-secret: true          the field takes only secret references
 //	x-ezdash-secret-keys: regexp   map keys matching it take only references
-//	x-ezdash-widgets: [..]         the field applies to these widgets only
+//	x-ezdash-widgets: [..]         the editor form shows the field for these
+//	                               widgets only (UI relevance, not what the
+//	                               loader accepts)
 //	x-ezdash-label: "..."          German form label
 package schema
 
@@ -21,7 +23,7 @@ const (
 
 	durationPattern = `^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$`
 	sizePattern     = `^(s|m|l|xl|[1-8]x[1-6])$`
-	hrefPattern     = `^(?i:https?)://[^\s/?#]+\S*$`
+	hrefPattern     = `^[hH][tT][tT][pP][sS]?://[^\s/?#]+\S*$`
 
 	// SecretKeys matches header names whose values may only be secret references.
 	SecretKeys = `(?i)authorization|token|key|secret|pass|cookie|auth`

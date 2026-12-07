@@ -50,6 +50,9 @@ func (v *validator) check(s map[string]any, doc any, path string) {
 		v.check(target, doc, path)
 		return
 	}
+	if t, ok := s["type"].(string); ok && doc == nil && (t == "object" || t == "array") {
+		return // YAML null (empty "sources:" or "tiles:") is treated as absent
+	}
 	if t, ok := s["type"].(string); ok && !typeOK(t, doc) {
 		v.errf(path, "must be %s, got %s", t, kind(doc))
 		return

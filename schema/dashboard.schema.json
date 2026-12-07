@@ -52,13 +52,10 @@
             }
           },
           "type": "object",
-          "x-ezdash-label": "Prüfung",
-          "x-ezdash-widgets": [
-            "status"
-          ]
+          "x-ezdash-label": "Prüfung"
         },
         "href": {
-          "pattern": "^(?i:https?)://[^\\s/?#]+\\S*$",
+          "pattern": "^[hH][tT][tT][pP][sS]?://[^\\s/?#]+\\S*$",
           "type": "string",
           "x-ezdash-label": "Link"
         },
