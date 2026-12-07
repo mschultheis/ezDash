@@ -6,8 +6,10 @@
     /** built-in login is configured; otherwise only the proxy can sign in */
     loginEnabled: boolean
     onsuccess: () => void
+    /** back to the dashboard (public view only) */
+    onback?: () => void
   }
-  let { loginEnabled, onsuccess }: Props = $props()
+  let { loginEnabled, onsuccess, onback }: Props = $props()
 
   let username = $state('')
   let password = $state('')
@@ -46,6 +48,7 @@
       </label>
       {#if error}<p class="err" role="alert">{error}</p>{/if}
       <button type="submit" disabled={busy}>{busy ? S4.submitting : S4.submit}</button>
+      {#if onback}<button type="button" onclick={onback}>{S4.back}</button>{/if}
     </form>
   {:else}
     <div class="box">

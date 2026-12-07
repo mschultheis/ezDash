@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { resetReloadGuard } from './auth'
 import { connect } from './stream'
 import type { TileState } from './types'
 
@@ -39,6 +40,7 @@ function setup() {
 }
 
 beforeEach(() => {
+  resetReloadGuard()
   FakeES.instances = []
   vi.useFakeTimers()
 })
@@ -187,4 +189,22 @@ test('stream error probes /api/auth/me and reloads on opaqueredirect', async () 
   expect(f.mock.calls[0][0]).toBe('/api/auth/me')
   expect(f.mock.calls[0][1].redirect).toBe('manual')
   expect(reload).toHaveBeenCalled()
+})
+
+test('stream error with thrown fetch or 5xx does not reload', async () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { reload })
+  const f = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('down'))
+    .mockResolvedValueOnce({ type: 'basic', status: 502, ok: false })
+  vi.stubGlobal('fetch', f)
+  setup()
+  FakeES.instances[0].onerror?.()
+  await vi.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(1000)
+  FakeES.instances[1].onerror?.()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f).toHaveBeenCalledTimes(2)
+  expect(reload).not.toHaveBeenCalled()
 })

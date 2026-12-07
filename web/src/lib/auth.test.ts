@@ -1,6 +1,6 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getDashboard } from './api'
-import { ApiError, apiSend, getMe, login, LoginError, logout } from './auth'
+import { ApiError, apiSend, getMe, lastMe, login, LoginError, logout, reloadOnce, resetReloadGuard } from './auth'
 
 const me = {
   user: 'u',
@@ -14,6 +14,8 @@ const me = {
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
+
+beforeEach(() => resetReloadGuard())
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -87,4 +89,35 @@ test('logout posts with CSRF token', async () => {
   await logout()
   expect(f.mock.calls[1][0]).toBe('/api/auth/logout')
   expect(f.mock.calls[1][1].headers['X-CSRF-Token']).toBe('tok123')
+})
+
+test('two opaqueredirects within 30 s reload only once', async () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { reload })
+  const res = { type: 'opaqueredirect', status: 0, ok: false } as Response
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res))
+  await getDashboard().catch(() => {})
+  await getDashboard().catch(() => {})
+  expect(reloadOnce()).toBe(false)
+  expect(reload).toHaveBeenCalledTimes(1)
+})
+
+test('401 flips the cached Me to role none', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json(200, me)).mockResolvedValueOnce(json(401, { error: 'login required' })))
+  await getMe()
+  await getDashboard().catch(() => {})
+  expect(lastMe()?.role).toBe('none')
+})
+
+test('apiSend on 403 csrf error refreshes Me and retries once', async () => {
+  const f = vi
+    .fn()
+    .mockResolvedValueOnce(json(200, me))
+    .mockResolvedValueOnce(json(403, { error: 'invalid csrf token' }))
+    .mockResolvedValueOnce(json(200, { ...me, csrf: 'new' }))
+    .mockResolvedValueOnce(json(200, { ok: 1 }))
+  vi.stubGlobal('fetch', f)
+  await getMe()
+  await expect(apiSend('PUT', '/api/x', {})).resolves.toEqual({ ok: 1 })
+  expect(f.mock.calls[3][1].headers['X-CSRF-Token']).toBe('new')
 })

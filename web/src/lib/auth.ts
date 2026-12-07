@@ -25,6 +25,43 @@ export const AUTH_REQUIRED_EVENT = 'ezdash:auth-required'
 
 let current: Me | null = null
 
+const RELOAD_KEY = 'ezdash.reloadAt'
+const RELOAD_MIN_GAP = 30_000
+let lastReload = 0
+
+/** Test hook: forget earlier reloads. */
+export function resetReloadGuard() {
+  lastReload = 0
+  try {
+    sessionStorage.removeItem(RELOAD_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Reloads the page, at most once per 30 s (a redirect loop at the IdP must not
+ * make the page reload forever). Concurrent calls reload once.
+ */
+export function reloadOnce(): boolean {
+  const now = Date.now()
+  let last = lastReload
+  try {
+    last = Math.max(last, Number(sessionStorage.getItem(RELOAD_KEY)) || 0)
+  } catch {
+    /* storage unavailable: in-memory guard only */
+  }
+  if (last && now - last < RELOAD_MIN_GAP) return false
+  lastReload = now
+  try {
+    sessionStorage.setItem(RELOAD_KEY, String(now))
+  } catch {
+    /* ignore */
+  }
+  location.reload()
+  return true
+}
+
 /** The most recently loaded Me (CSRF token source). */
 export const lastMe = (): Me | null => current
 
@@ -35,10 +72,11 @@ export const lastMe = (): Me | null => current
  */
 export function handleAuthLost(res: Response): boolean {
   if (res.type === 'opaqueredirect' || res.status === 0) {
-    location.reload()
+    reloadOnce()
     return true
   }
   if (res.status === 401) {
+    if (current) current = { ...current, user: '', role: 'none', csrf: '' }
     window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
     return true
   }
@@ -56,7 +94,7 @@ async function readBody(res: Response): Promise<unknown> {
 export async function getMe(): Promise<Me> {
   const res = await fetch('/api/auth/me', { headers: { Accept: 'application/json' }, redirect: 'manual' })
   if (res.type === 'opaqueredirect' || res.status === 0) {
-    location.reload()
+    reloadOnce()
     throw new ApiError(0, null)
   }
   if (!res.ok) throw new ApiError(res.status, await readBody(res))
@@ -79,7 +117,7 @@ export async function login(username: string, password: string): Promise<void> {
   throw new LoginError(res.status === 401 ? 'invalid' : res.status === 429 ? 'rate' : 'other')
 }
 
-export async function apiSend<T>(method: string, url: string, body?: unknown): Promise<T> {
+export async function apiSend<T>(method: string, url: string, body?: unknown, retried = false): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
@@ -92,11 +130,19 @@ export async function apiSend<T>(method: string, url: string, body?: unknown): P
     redirect: 'manual',
   })
   if (res.type === 'opaqueredirect' || res.status === 0) {
-    location.reload()
+    reloadOnce()
     throw new ApiError(0, null)
   }
   if (res.status === 401) handleAuthLost(res)
-  if (!res.ok) throw new ApiError(res.status, await readBody(res))
+  if (!res.ok) {
+    const b = await readBody(res)
+    // Stale CSRF token (e.g. session renewed in another tab): refresh Me, retry once.
+    if (res.status === 403 && !retried && /csrf/i.test(JSON.stringify(b ?? ''))) {
+      await getMe()
+      return apiSend<T>(method, url, body, true)
+    }
+    throw new ApiError(res.status, b)
+  }
   if (res.status === 204) return undefined as T
   return (await readBody(res)) as T
 }

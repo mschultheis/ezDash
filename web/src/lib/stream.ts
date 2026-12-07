@@ -1,4 +1,5 @@
 import { getState } from './api'
+import { reloadOnce } from './auth'
 import type { TileState } from './types'
 
 export interface StreamOptions {
@@ -45,7 +46,7 @@ export function connect(opts: StreamOptions, deps: StreamDeps = {}): () => void 
   const probeAuth = async () => {
     try {
       const res = await fetch('/api/auth/me', { redirect: 'manual' })
-      if (!disposed && (res.type === 'opaqueredirect' || res.status === 0)) location.reload()
+      if (!disposed && (res.type === 'opaqueredirect' || res.status === 0)) reloadOnce()
     } catch {
       /* server unreachable: the backoff handles it */
     }

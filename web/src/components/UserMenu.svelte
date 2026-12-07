@@ -15,16 +15,20 @@
 <svelte:window onclick={(e) => { if (open && !(e.target as Element).closest?.('.um')) open = false }} onkeydown={(e) => { if (e.key === 'Escape') open = false }} />
 
 <div class="um">
+  {#if !canLogout}
+    <span class="btn plain" title={name}><span class="name">{name}</span></span>
+  {:else}
   <button
     type="button"
     class="btn"
     aria-label={S4.userMenu(name)}
-    aria-haspopup={canLogout ? 'menu' : undefined}
-    aria-expanded={canLogout ? open : undefined}
-    onclick={() => canLogout && (open = !open)}
+    aria-haspopup="menu"
+    aria-expanded={open}
+    onclick={() => (open = !open)}
   >
     <span class="name">{name}</span>
   </button>
+  {/if}
   {#if open && canLogout}
     <div class="menu" role="menu">
       <button type="button" role="menuitem" onclick={() => { open = false; onlogout() }}>{S4.logout}</button>
@@ -47,6 +51,11 @@
     min-height: 28px;
     padding: 0 10px;
     cursor: pointer;
+  }
+  .plain {
+    display: inline-flex;
+    align-items: center;
+    cursor: default;
   }
   .name {
     display: inline-block;
