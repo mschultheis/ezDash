@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mschultheis/ezdash/internal/auth"
+	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/schema"
 )
 
@@ -24,15 +25,51 @@ func WithAuth(a *auth.Service) Option {
 	}
 }
 
+// WithEditor enables the config editor API under /api/editor/. It is only
+// reachable when a sign-in method is configured, and only for editors.
+func WithEditor(st *editor.Store) Option {
+	return func(s *Server) { s.editor = st }
+}
+
 // registerM4 adds the routes of milestone 4.
 func (s *Server) registerM4(m *http.ServeMux) {
 	m.HandleFunc("GET /api/schema/{name}", handleSchema)
+	if s.editor != nil {
+		var api http.Handler = http.NotFoundHandler() // never reached without auth
+		if s.auth != nil {
+			api = editor.NewHandler(s.editor, func(h http.Handler) http.Handler {
+				return s.auth.Require(auth.RoleEditor, h)
+			})
+		}
+		h := s.editorLock(api)
+		for _, method := range []string{"GET", "PUT", "POST", "DELETE"} { // "GET /api/" exists
+			m.Handle(method+" "+editor.Prefix, h)
+		}
+	}
 	if s.auth == nil {
 		return
 	}
 	m.Handle("GET /api/auth/me", s.auth.MeHandler())
 	m.Handle("POST /api/auth/login", s.auth.LoginHandler())
 	m.Handle("POST /api/auth/logout", s.auth.LogoutHandler())
+}
+
+// editorLock keeps the editor API closed without a configured sign-in
+// method (403, also for auth.mode: none) and answers anonymous callers –
+// including public viewers – with 401 before the role check.
+func (s *Server) editorLock(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if s.auth == nil || !s.auth.Configured() {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "editing requires sign-in"})
+			return
+		}
+		if s.auth.Identify(r).User == "" {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "login required"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // publicAPI reports whether an /api/ route (pattern path) is reachable

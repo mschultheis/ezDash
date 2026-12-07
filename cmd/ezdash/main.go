@@ -17,6 +17,7 @@ import (
 	"github.com/mschultheis/ezdash/examples"
 	"github.com/mschultheis/ezdash/internal/auth"
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/server"
@@ -87,7 +88,8 @@ func run(log *slog.Logger) error {
 	if authSvc.NoAuthAcknowledged() {
 		log.Info("authentication disabled on purpose (auth.mode: none); dashboard is viewable by anyone who can reach it, editing is disabled")
 	}
-	srv := server.New(eng, store, configDir, static, server.WithLogger(log), server.WithAuth(authSvc))
+	srv := server.New(eng, store, configDir, static, server.WithLogger(log), server.WithAuth(authSvc),
+		server.WithEditor(editor.NewStore(configDir, resolver, time.Now)))
 
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {
 		eng.Apply(c, buildSources(log, c, resolver))

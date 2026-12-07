@@ -17,6 +17,7 @@ import (
 
 	"github.com/mschultheis/ezdash/internal/auth"
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/theme"
 )
@@ -83,6 +84,7 @@ type Server struct {
 	mux       *http.ServeMux
 	auth      *auth.Service                                 // nil: no access control (everyone is a viewer)
 	gate      func(http.ResponseWriter, *http.Request) bool // false: request answered, stop
+	editor    *editor.Store                                 // nil: no editor API
 
 	cmu     sync.Mutex
 	cfgSubs map[int]chan struct{}
