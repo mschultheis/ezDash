@@ -3,12 +3,14 @@
   import Banner from './components/Banner.svelte'
   import Grid from './components/Grid.svelte'
   import Header from './components/Header.svelte'
+  import Login from './components/Login.svelte'
   import PageBar from './components/PageBar.svelte'
   import { getDashboard, getState } from './lib/api'
+  import { AUTH_REQUIRED_EVENT, getMe, logout } from './lib/auth'
   import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
   import { connect } from './lib/stream'
-  import type { Conn, Dashboard, TileState } from './lib/types'
+  import type { Conn, Dashboard, Me, TileState } from './lib/types'
 
   const PAGE_KEY = 'ezdash.page'
 
@@ -17,6 +19,11 @@
   let conn = $state<Conn>('connecting')
   let lastEvent = $state(0)
   let loadError = $state<string | null>(null)
+  let me = $state<Me | null>(null)
+  // Anonymous viewer chose "Anmelden": show the login view instead of the grid.
+  let showLogin = $state(false)
+  /** edit mode toggle (the editing UI is added in Task 9) */
+  let editing = $state(false)
   let pageName = $state<string | null>(readPage())
 
   function readPage(): string | null {
@@ -60,6 +67,34 @@
   // Every load gets a sequence number; only the newest load may apply its result.
   let loadSeq = 0
 
+  async function loadMe() {
+    try {
+      me = await getMe()
+    } catch {
+      /* keep the previous state; the dashboard load reports the error */
+    }
+  }
+
+  async function onAuthChange() {
+    showLogin = false
+    editing = false
+    dashboard = null
+    states = {}
+    await loadMe()
+    if (me && me.role !== 'none') await load()
+  }
+
+  async function doLogout() {
+    try {
+      await logout()
+    } catch {
+      /* session may already be gone */
+    }
+    await onAuthChange()
+  }
+
+  const needsLogin = $derived(me?.role === 'none' || showLogin)
+
   async function load() {
     const seq = ++loadSeq
     try {
@@ -77,8 +112,12 @@
   }
 
   onMount(() => {
-    void load()
-    return connect({
+    void loadMe().then(() => {
+      if (me?.role !== 'none') void load()
+    })
+    const onAuthRequired = () => void loadMe()
+    window.addEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+    const stop = connect({
       onState(s) {
         states[s.id] = s
         lastEvent = Date.now()
@@ -89,14 +128,31 @@
       onStatus(s) {
         conn = s
         // The initial load failed (server down at start): retry once the stream is back.
-        if (s === 'live' && !dashboard) void load()
+        if (s === 'live' && !dashboard && me?.role !== 'none') void load()
       },
     })
+    return () => {
+      stop()
+      window.removeEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+    }
   })
 </script>
 
 <div class="app">
-  <Header title={dashboard?.title || 'ezDash'} states={dashboardStates} {conn} {lastEvent} />
+  <Header
+    title={dashboard?.title || 'ezDash'}
+    states={dashboardStates}
+    {conn}
+    {lastEvent}
+    {me}
+    {editing}
+    oneditrequest={() => (editing = !editing)}
+    onlogin={() => (showLogin = true)}
+    onlogout={doLogout}
+  />
+  {#if needsLogin && me}
+    <Login loginEnabled={me.loginEnabled} onsuccess={onAuthChange} />
+  {:else}
   <Banner
     noAuth={dashboard?.noAuth ?? false}
     noAuthAcknowledged={dashboard?.noAuthAcknowledged ?? false}
@@ -112,6 +168,7 @@
     {/key}
   {:else if !dashboard && !loadError}
     <p class="muted">{S.loading}</p>
+  {/if}
   {/if}
 </div>
 

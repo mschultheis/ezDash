@@ -40,6 +40,17 @@ export function connect(opts: StreamOptions, deps: StreamDeps = {}): () => void 
     }
   }
 
+  // An expired proxy session redirects to the IdP, which an EventSource cannot follow:
+  // probe once per error and reload the page so the browser re-authenticates.
+  const probeAuth = async () => {
+    try {
+      const res = await fetch('/api/auth/me', { redirect: 'manual' })
+      if (!disposed && (res.type === 'opaqueredirect' || res.status === 0)) location.reload()
+    } catch {
+      /* server unreachable: the backoff handles it */
+    }
+  }
+
   const open = () => {
     if (disposed) return
     closeStream()
@@ -51,6 +62,7 @@ export function connect(opts: StreamOptions, deps: StreamDeps = {}): () => void 
     }
     cur.onerror = () => {
       closeStream()
+      void probeAuth()
       opts.onStatus('reconnecting')
       clearTimer()
       timer = setTimeout(() => {

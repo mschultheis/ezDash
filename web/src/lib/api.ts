@@ -1,7 +1,9 @@
+import { handleAuthLost } from './auth'
 import type { Dashboard, RangeResult, TileState } from './types'
 
 async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { headers: { Accept: 'application/json' }, signal })
+  const res = await fetch(url, { headers: { Accept: 'application/json' }, signal, redirect: 'manual' })
+  if (handleAuthLost(res)) throw new Error(res.status === 401 ? 'login required' : 'session expired')
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`.trim()
     try {

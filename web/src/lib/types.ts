@@ -84,3 +84,15 @@ export interface RangeResult {
 
 /** Live stream connection state shown in the header. */
 export type Conn = 'connecting' | 'live' | 'reconnecting'
+
+export type Role = 'none' | 'viewer' | 'editor'
+
+/** Response of GET /api/auth/me. */
+export interface Me {
+  user: string
+  role: Role
+  method: 'proxy' | 'login' | ''
+  csrf: string
+  authConfigured: boolean
+  loginEnabled: boolean
+}
