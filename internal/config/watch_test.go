@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,7 +39,7 @@ func TestReloadKeepsLastGood(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	changed := make(chan *Config, 4)
-	go s.Watch(ctx, 20*time.Millisecond, func(c *Config) { changed <- c })
+	go s.Watch(ctx, 20*time.Millisecond, func(c *Config) { changed <- c }, nil)
 
 	dash := filepath.Join(dir, "dashboard.yaml")
 	writeFile(t, dash, "pages: [ {name: X") // broken
@@ -78,7 +79,7 @@ func TestWatchDetectsAddedFile(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	changed := make(chan *Config, 4)
-	go s.Watch(ctx, 20*time.Millisecond, func(c *Config) { changed <- c })
+	go s.Watch(ctx, 20*time.Millisecond, func(c *Config) { changed <- c }, nil)
 	writeFile(t, filepath.Join(dir, "ezdash.yaml"), "title: Added\n")
 	select {
 	case got := <-changed:
@@ -93,11 +94,49 @@ func TestWatchStopsOnCancel(t *testing.T) {
 	testutil.Require(t, err == nil, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { s.Watch(ctx, 10*time.Millisecond, nil); close(done) }()
+	go func() { s.Watch(ctx, 10*time.Millisecond, nil, nil); close(done) }()
 	cancel()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("Watch did not return")
+	}
+}
+
+func TestWatchErrorNotifiedOncePerChange(t *testing.T) {
+	dir := newDir(t)
+	s, err := NewStore(dir)
+	testutil.Require(t, err == nil, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	errs := make(chan error, 8)
+	go s.Watch(ctx, 10*time.Millisecond, nil, func(err error) { errs <- err })
+
+	dash := filepath.Join(dir, "dashboard.yaml")
+	writeFile(t, dash, "pages: [ {name: X") // broken
+	select {
+	case err := <-errs:
+		testutil.Require(t, err != nil && strings.Contains(err.Error(), "dashboard.yaml"), err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("no error notification")
+	}
+
+	// Unchanged files and a reload with the same error do not notify again.
+	time.Sleep(60 * time.Millisecond)
+	later := time.Now().Add(time.Minute)
+	testutil.Require(t, os.Chtimes(dash, later, later) == nil)
+	time.Sleep(100 * time.Millisecond)
+	select {
+	case err := <-errs:
+		t.Fatalf("unexpected second notification: %v", err)
+	default:
+	}
+
+	// A different error notifies again.
+	writeFile(t, dash, "pages: 42\n")
+	select {
+	case <-errs:
+	case <-time.After(2 * time.Second):
+		t.Fatal("changed error not notified")
 	}
 }

@@ -70,8 +70,11 @@ func sameSnapshot(a, b map[string]fileSig) bool {
 // Watch polls the *.yaml files in the config dir every `every` and reloads
 // when a file changed, was added or removed. A failed reload keeps the old
 // config and records the error. onChange (may be nil) is called only after a
-// successful reload. Watch returns when ctx is done.
-func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*Config)) {
+// successful reload; onError (may be nil) is called after a failed reload
+// whose error text differs from the previously recorded error, so open
+// dashboards can show it without a notification per poll. Watch returns when
+// ctx is done.
+func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*Config), onError func(error)) {
 	if every <= 0 {
 		every = 2 * time.Second
 	}
@@ -91,7 +94,9 @@ func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*C
 		last = cur
 		c, err := Load(s.dir)
 		s.mu.Lock()
+		errChanged := false
 		if err != nil {
+			errChanged = s.err == nil || s.err.Error() != err.Error()
 			s.err = err
 		} else {
 			s.cfg, s.err = c, nil
@@ -99,6 +104,9 @@ func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*C
 		s.mu.Unlock()
 		if err != nil {
 			log.Printf("config reload failed, keeping last good config: %v", err)
+			if errChanged && onError != nil {
+				onError(err)
+			}
 			continue
 		}
 		log.Printf("config reloaded")
