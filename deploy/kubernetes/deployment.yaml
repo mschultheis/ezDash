@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ezdash
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # the config PVC is ReadWriteOnce
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ezdash
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ezdash
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ezdash
+          image: ghcr.io/mschultheis/ezdash:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          # Secrets: create a Secret with keys named EZDASH_SECRET_<NAME>
+          # (e.g. EZDASH_SECRET_VM_TOKEN) and reference them in YAML as
+          # ${EZDASH_SECRET_VM_TOKEN}. Create it yourself; no values live in Git.
+          envFrom:
+            - secretRef:
+                name: ezdash-secrets # placeholder, replace with your Secret
+                optional: true
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            # Optional seed config (used only when /config is empty):
+            # - name: seed
+            #   mountPath: /seed
+            #   readOnly: true
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: ezdash-config
+        # Optional: seed from a ConfigMap holding ezdash.yaml, sources.yaml, dashboard.yaml
+        # - name: seed
+        #   configMap:
+        #     name: ezdash-seed

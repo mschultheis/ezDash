@@ -1,0 +1,144 @@
+# ezDash
+
+ezDash is a small, self-hosted dashboard for homelabs. It shows live tiles
+(numbers, sparklines, graphs, up/down checks and links) in a Bento-style grid,
+fed from Prometheus-compatible sources and simple HTTP/TCP checks. It ships as a
+single Go binary with the Svelte frontend embedded, runs happily in a few tens
+of megabytes of RAM and works as a PWA on desktop and iPhone.
+
+The goal is a dashboard you configure with a few readable YAML files and that
+still looks good without fiddling: one container, no database, no JavaScript
+build on your side.
+
+## Status
+
+| Milestone | Scope | State |
+|-----------|-------|-------|
+| M1 | Prometheus / VictoriaMetrics source, HTTP/TCP checks, Bento UI (Graphite theme), live updates via SSE, PWA manifest | done |
+| M2 | History storage, `http` and `script` sources, `list` widget | planned |
+| M3 | Zabbix, Netdata, widget templates, service integrations | planned |
+| M4 | Login (proxy header + built-in), editor, version history, JSON schema | planned |
+| M5 | Full theming engine, PWA service worker, detail view, search, metrics, Homepage acceptance test | planned |
+
+> **M1: read-only, no login.** Anyone who can reach the port can see the
+> dashboard. Do not expose it to the internet; keep it on your LAN or behind a
+> VPN or an authenticating reverse proxy.
+
+## Quickstart
+
+```sh
+docker run -p 8080:8080 -v ezdash:/config ghcr.io/mschultheis/ezdash
+```
+
+Open <http://localhost:8080>. On first start with an empty `/config` volume,
+ezDash writes an example configuration there (or copies it from `/seed` if you
+mount one). Edit the YAML files in the volume; changes are picked up live.
+
+A `compose.yaml` is in [`deploy/`](deploy/compose.yaml).
+
+## Configuration
+
+Three YAML files live in the config directory (`/config`, override with
+`EZDASH_CONFIG_DIR`).
+
+`ezdash.yaml` (optional):
+
+```yaml
+title: Home
+theme: graphite
+default_interval: 30s
+```
+
+`sources.yaml`:
+
+```yaml
+sources:
+  vm:
+    type: prometheus          # also works with VictoriaMetrics
+    url: http://victoria-metrics:8428
+    # headers:
+    #   Authorization: Bearer ${EZDASH_SECRET_VM_TOKEN}
+    timeout: 10s
+```
+
+`dashboard.yaml`:
+
+```yaml
+pages:
+  - name: Home
+    groups:
+      - name: Demo
+        show_title: true
+        tiles:
+          - title: ezDash
+            widget: link
+            size: s
+            href: https://github.com/mschultheis/ezdash
+
+          - title: ezDash health
+            widget: status
+            size: s
+            interval: 30s
+            check:
+              http: http://localhost:8080/healthz   # or: tcp: host:port
+
+          - title: CPU
+            widget: stat
+            size: m
+            sparkline: true
+            values:
+              - label: CPU
+                source: vm
+                query: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100
+                unit: "%"
+                decimals: 0
+                warn: 80
+                crit: 95
+                max: 100
+```
+
+Sizes are `s` (2x1), `m` (2x2, default), `l` (4x2), `xl` (8x2). A `timeseries`
+tile takes `series:` (each with `label`, `source`, `query`) and `range:`
+(default `6h`). See the commented examples in
+[`examples/config`](examples/config) for every field.
+
+Other environment variables: `EZDASH_SEED_DIR` (`/seed`), `EZDASH_SECRETS_DIR`
+(`/secrets`), `EZDASH_LISTEN` (`:8080`). Health endpoints: `/healthz` (liveness)
+and `/readyz` (readiness).
+
+## Secrets
+
+Never write secrets into the YAML files. Reference them instead:
+
+- `${EZDASH_SECRET_<NAME>}` reads the environment variable of that name.
+- `${file:<path>}` reads a file below the secrets directory (`/secrets`).
+
+Those are the only two forms. Secret values never appear in API responses, logs
+or error messages.
+
+## Kubernetes
+
+A ready-to-adapt example (Deployment, Service, PVC, hardened security context,
+probes) is in [`deploy/kubernetes`](deploy/kubernetes):
+
+```sh
+kubectl kustomize deploy/kubernetes     # inspect
+```
+
+Create your own Secret with `EZDASH_SECRET_*` keys (the Deployment references a
+placeholder named `ezdash-secrets`) and optionally a ConfigMap mounted at
+`/seed`. Because the config PVC is ReadWriteOnce, the Deployment uses the
+`Recreate` strategy with a single replica.
+
+## Development
+
+Requires Go 1.27, Node 26 and [just](https://github.com/casey/just).
+
+```sh
+just dev     # fake Prometheus + Go server (examples/dev) + Vite dev server on :5173
+just test    # go test -race, frontend tests, svelte-check
+just build   # frontend build + ./ezdash binary
+just image   # multi-arch (amd64 + arm64) container build
+```
+
+License: not yet decided.

@@ -1,6 +1,3 @@
-test:
-    go test ./...
-
 # The server reads examples/dev directly, so YAML edits there live-reload; it
 # never writes to a non-empty config dir (no editor yet). Vite proxies /api.
 # Dev loop: fakeprom :9099 + server :8080 (examples/dev) + Vite :5173; Ctrl-C stops all
@@ -18,3 +15,20 @@ dev:
     EZDASH_CONFIG_DIR="$PWD/examples/dev" EZDASH_SEED_DIR="$tmp/no-seed" EZDASH_LISTEN=:8080 "$tmp/ezdash" &
     (cd web && exec ./node_modules/.bin/vite) &
     wait
+
+# Go race tests + frontend tests + type check
+test:
+    go test -race ./... && cd web && npm test && npm run check
+
+# Build frontend, then the single binary (embeds web/dist)
+build:
+    cd web && npm ci && npm run build
+    go build -o ezdash ./cmd/ezdash
+
+# Multi-arch image build (amd64 + arm64); not loaded into the local daemon
+image:
+    docker buildx build --platform linux/amd64,linux/arm64 -t ezdash:dev .
+
+# Host-platform image, loaded into the local daemon
+image-local:
+    docker buildx build --load -t ezdash:dev .

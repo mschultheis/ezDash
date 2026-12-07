@@ -1,0 +1,8 @@
+.git
+.superpowers
+docs
+examples/dev
+node_modules
+web/node_modules
+web/dist
+/ezdash
