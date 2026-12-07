@@ -1,7 +1,6 @@
 package config
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -35,8 +34,6 @@ func TestBuiltinTemplatesValid(t *testing.T) {
 			writeFile(t, filepath.Join(dir, "sources.yaml"), "sources: {}\n")
 			writeFile(t, filepath.Join(dir, "dashboard.yaml"), "pages:\n  - name: P\n    groups:\n      - name: G\n        tiles:\n"+
 				"          - template: "+name+"\n            params: { "+strings.TrimSuffix(params, ", ")+" }\n")
-			testutil.Require(t, os.Setenv("EZDASH_SECRET_X", "s3cret") == nil)
-			t.Cleanup(func() { os.Unsetenv("EZDASH_SECRET_X") })
 			c, err := LoadWith(dir, testResolver(t))
 			testutil.Require(t, err == nil, err)
 			tile := c.Pages[0].Groups[0].Tiles[0]

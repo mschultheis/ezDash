@@ -97,6 +97,9 @@ func TestTemplateErrors(t *testing.T) {
 		"tpl-literal-query":     `widgets/t.yaml: tile.values[0].query: secret references must come from a param marked secret: true`,
 		"tpl-secret-in-title":   `widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (token, headers, url)`,
 		"tpl-secret-in-default": `widgets/t.yaml: params.title.default: param "token" is secret and may only be used in sources (token, headers, url)`,
+		"tpl-required-empty":    `template "t": missing required param "url"`,
+		"tpl-tile-bad-source":   `tiles[0]: template "t": unknown source "nosuch"`,
+		"tpl-tile-bad-widget":   `tiles[0]: template "t": unknown widget "gauge3000"`,
 	}
 	for dir, want := range cases {
 		_, err := LoadWith("testdata/"+dir, testResolver(t))

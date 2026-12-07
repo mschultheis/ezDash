@@ -329,7 +329,7 @@ func paramValues(t *template, given map[string]string, r secrets.Resolver) (map[
 		p := t.Params[n]
 		v, ok := given[n]
 		switch {
-		case ok:
+		case ok && (v != "" || !p.Required):
 		case p.Required:
 			return nil, fmt.Errorf("missing required param %q", n)
 		default:

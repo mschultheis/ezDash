@@ -1,0 +1,5 @@
+ezdash_template: 1
+tile:
+  title: t
+  widget: gauge3000
+  values: [ { label: up, source: vm, query: up } ]

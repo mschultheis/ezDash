@@ -203,11 +203,15 @@ func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
 			g := Group{Name: rg.Name, ShowTitle: rg.ShowTitle}
 			for ti, rt := range rg.Tiles {
 				path := fmt.Sprintf("dashboard.yaml: pages[%d].groups[%d].tiles[%d]", pi, gi, ti)
+				tplName := rt.Template
 				rt, err := expandTemplate(dir, c, res, rt, tpls)
 				if err != nil {
 					return fmt.Errorf("%s: %w", path, err)
 				}
 				t, err := buildTile(c, rt, fmt.Sprintf("p%d-g%d-t%d", pi, gi, ti))
+				if err != nil && tplName != "" {
+					err = fmt.Errorf("template %q: %w", tplName, err)
+				}
 				if err != nil {
 					return fmt.Errorf("%s: %w", path, err)
 				}
