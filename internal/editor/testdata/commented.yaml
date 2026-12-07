@@ -1,0 +1,65 @@
+# ezDash dashboard – maintained by hand.
+# Do not reorder without asking.
+
+pages:
+  - name: Overview
+    groups:
+      # Cluster health
+      - name: Cluster
+        show_title: true
+        tiles:
+          - id: cpu
+            title: CPU # shown big
+            widget: stat
+            size: 4x2
+            values:
+              - label: CPU
+                source: vm
+                query: up
+                decimals: 1
+                warn: 80 # percent
+                crit: 95
+
+          # load average over time
+          - title: Load
+            widget: timeseries # line chart
+            size: l
+            series:
+              - label: load
+                source: vm
+                query: node_load1
+            # end of load tile
+
+          - title: Uptime
+            widget: stat
+            values:
+              - { source: vm, query: up }
+            check: { http: "http://svc/health" }
+
+      # Network group follows
+      - name: Network
+        tiles:
+        - title: Router
+          widget: status
+          check:
+            http: http://router/
+        - title: Notes
+          widget: stat
+          values:
+            - label: notes
+              source: vm
+              query: |
+                sum(rate(x[5m]))
+                # not a comment, part of the query
+      - name: Empty
+        tiles: []
+  - name: Second
+    groups:
+      - name: Solo
+        tiles:
+          - title: Only
+            widget: stat
+            values:
+              - source: vm
+                query: up
+# trailing file comment
