@@ -42,6 +42,7 @@ type Service struct {
 	res      secrets.Resolver
 	key      []byte
 	now      func() time.Time
+	lim      *limiter
 
 	mu        sync.Mutex // guards the password hash cache
 	hashRef   string
@@ -60,7 +61,7 @@ func New(settings func() (*config.AuthConfig, error), r secrets.Resolver, keyFil
 	if err != nil {
 		return nil, err
 	}
-	return &Service{settings: settings, res: r, key: key, now: now}, nil
+	return &Service{settings: settings, res: r, key: key, now: now, lim: newLimiter(now)}, nil
 }
 
 // config returns the current settings, or nil if they are unknown.
