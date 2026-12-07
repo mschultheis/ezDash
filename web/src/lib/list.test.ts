@@ -59,3 +59,8 @@ test('visibleRows', () => {
   expect(visibleRows(2, 3)).toEqual({ shown: 3, hidden: 0 })
   expect(visibleRows(2, 12)).toEqual({ shown: 4, hidden: 8 })
 })
+
+test('duplicate labels keep one row each', () => {
+  const v = { label: 'a', value: 1, unit: '%', status: 'ok' as const }
+  expect(listRows(tile, state([v, v]), null)).toHaveLength(2)
+})

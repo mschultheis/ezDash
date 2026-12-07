@@ -15,6 +15,7 @@
   let { tile, state }: Props = $props()
 
   const showSpark = $derived(tile.sparkline && tile.w >= 3)
+  // tile.sparkline/tile.w come from config and cannot change while the tile is mounted, so mounting useRange once is fine.
   // svelte-ignore state_referenced_locally
   const range = tile.sparkline && tile.w >= 3 ? useRange(tile, () => state?.updated) : null
 
@@ -38,9 +39,15 @@
 </script>
 
 <ul class="list" style:--rh="{ROW_HEIGHT}px">
-  {#each shown as r (r.label)}
+  {#each shown as r, i (i)}
     <li class="row">
-      <i class="dot" style:background="var({dot[r.status]})"></i>
+      <i
+        class="dot"
+        style:background="var({dot[r.status]})"
+        role="img"
+        aria-label={S.status[r.status]}
+        title={S.status[r.status]}
+      ></i>
       <span class="nm" title={r.label}>{r.label}</span>
       {#if showSpark && r.spark}
         <span class="sp"><Sparkline data={r.spark} color={sparkColor(r.status)} /></span>
