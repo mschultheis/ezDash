@@ -20,6 +20,7 @@ type SourceConfig struct {
 	Name, Type, URL string
 	Headers         map[string]string
 	Timeout         time.Duration
+	Token           string // unexpanded secret reference
 }
 
 type Page struct {

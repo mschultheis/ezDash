@@ -1,0 +1,5 @@
+sources:
+  zbx:
+    type: zabbix
+    url: http://zabbix.example/api_jsonrpc.php
+    token: ${HOME}

@@ -26,6 +26,7 @@ const (
 const maxStatValues = 3
 
 var widgets = map[string]bool{"stat": true, "timeseries": true, "status": true, "link": true}
+var sourceTypes = map[string]bool{"prometheus": true} // extended via init() in per-milestone files
 
 type rawSettings struct {
 	Title           string `yaml:"title"`
@@ -39,6 +40,7 @@ type rawSources struct {
 		URL     string            `yaml:"url"`
 		Headers map[string]string `yaml:"headers"`
 		Timeout string            `yaml:"timeout"`
+		Token   string            `yaml:"token"`
 	} `yaml:"sources"`
 }
 
@@ -158,7 +160,7 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 	}
 	c.Sources = map[string]SourceConfig{}
 	for name, s := range raw.Sources {
-		if s.Type != "prometheus" {
+		if !sourceTypes[s.Type] {
 			return fmt.Errorf("sources.yaml: sources.%s: unknown type %q", name, s.Type)
 		}
 		if s.URL == "" {
@@ -172,11 +174,14 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 				return fmt.Errorf("sources.yaml: sources.%s: headers.%s: %w", name, h, err)
 			}
 		}
+		if err := checkToken(s.Token, r); err != nil {
+			return fmt.Errorf("sources.yaml: sources.%s: token: %w", name, err)
+		}
 		to, err := parseDur(s.Timeout, 10*time.Second)
 		if err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: timeout: %w", name, err)
 		}
-		c.Sources[name] = SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to}
+		c.Sources[name] = SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token}
 	}
 	return nil
 }
