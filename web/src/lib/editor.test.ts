@@ -2,6 +2,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   ConflictError,
   ValidationError,
+  NEW_TILE_ID,
+  canOpenTile,
   deleteTile,
   dropPos,
   getTile,
@@ -159,4 +161,11 @@ test('tileForSave cleans and drops fields of the other tile kind', () => {
     template: 'node',
     params: { host: 'x' },
   })
+})
+
+test('canOpenTile: never while an editor is open, never the new-tile preview', () => {
+  expect(canOpenTile('a', false)).toBe(true)
+  expect(canOpenTile('a', true)).toBe(false)
+  expect(canOpenTile(NEW_TILE_ID, false)).toBe(false)
+  expect(canOpenTile(NEW_TILE_ID, true)).toBe(false)
 })

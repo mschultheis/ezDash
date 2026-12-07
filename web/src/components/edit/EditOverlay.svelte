@@ -35,6 +35,7 @@
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', cancel)
+      el.removeEventListener('lostpointercapture', cancel)
       report(phase, ev)
     }
     const up = finish('end')
@@ -42,6 +43,8 @@
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', cancel)
+    // Handle removed or capture lost mid-gesture (e.g. remount after SSE config).
+    el.addEventListener('lostpointercapture', cancel)
     report('move', e)
   }
 
@@ -57,7 +60,7 @@
 </script>
 
 <div class="ov" class:dragging data-pos={pos} class:before={drop === 'before'} class:after={drop === 'after'}>
-  <button type="button" class="hit" aria-label={S4.editTile(title || S4.untitled)} onclick={onopen}></button>
+  <button type="button" class="hit" disabled={locked} aria-label={S4.editTile(title || S4.untitled)} onclick={onopen}></button>
   {#if !locked}
     <button
       type="button"
@@ -124,6 +127,9 @@
     border-radius: var(--ez-radius);
     cursor: pointer;
     padding: 0;
+  }
+  .hit:disabled {
+    cursor: default;
   }
   .handle {
     position: absolute;

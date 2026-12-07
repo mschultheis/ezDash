@@ -113,7 +113,10 @@
   }
 
   function onkey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && !busy) onclose()
+    if (e.key !== 'Escape' || busy || e.defaultPrevented) return
+    if ((e.target as HTMLElement | null)?.tagName === 'SELECT') return // closes the select only
+    if (confirmDelete) confirmDelete = false
+    else onclose()
   }
 </script>
 

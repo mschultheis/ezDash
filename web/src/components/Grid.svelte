@@ -1,7 +1,7 @@
 <script lang="ts">
   import Tile from './Tile.svelte'
   import EditOverlay from './edit/EditOverlay.svelte'
-  import { dropPos, snapSize, type Phase, type Pos } from '../lib/editor'
+  import { NEW_TILE_ID, dropPos, snapSize, type Phase, type Pos } from '../lib/editor'
   import { useNow } from '../lib/reactive.svelte'
   import type { Page, TileDef, TileState } from '../lib/types'
 
@@ -44,9 +44,9 @@
       return { gi, ti, after }
     }
     const grid = el.closest<HTMLElement>('[data-group]')
-    if (grid) {
-      const gi = Number(grid.dataset.group)
-      return { gi, ti: page.groups[gi].tiles.length - 1, after: true }
+    // A gap or hole between tiles is no target; an empty group is.
+    if (grid && page.groups[Number(grid.dataset.group)]?.tiles.length === 0) {
+      return { gi: Number(grid.dataset.group), ti: -1, after: true }
     }
     return null
   }
@@ -112,7 +112,7 @@
       {#each g.tiles as t, ti (key(t))}
         <Tile tile={shown(t)} state={states[t.id]} now={clock.now}>
           {#snippet overlay()}
-            {#if editing}
+            {#if editing && t.id !== NEW_TILE_ID}
               <EditOverlay
                 title={t.title}
                 pos={`${gi}:${ti}`}

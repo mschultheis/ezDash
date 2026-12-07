@@ -148,6 +148,15 @@ function previewTile(base: TileDef, t: TileObj): TileDef {
 export const NEW_TILE_ID = '__ezdash_new__'
 
 /**
+ * Whether a tap on tile id may open the tile editor: not while an editor
+ * (with a possibly dirty draft) is open, and never for the preview of an
+ * unsaved new tile.
+ */
+export function canOpenTile(id: string, editorOpen: boolean): boolean {
+  return !editorOpen && id !== NEW_TILE_ID
+}
+
+/**
  * A copy of d with the draft t applied to tile id (title, icon, link, size,
  * widget). id null: t is a new tile, inserted at pos.
  */

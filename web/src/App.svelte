@@ -15,6 +15,7 @@
   import { connect } from './lib/stream'
   import {
     ConflictError,
+    canOpenTile,
     getSchema,
     getTile,
     moveTile,
@@ -279,7 +280,7 @@
   })
 </script>
 
-<div class="app" class:sheet={editing && !!editTarget}>
+<div class="app" class:sheet={editing && !!editTarget && !!editSchema}>
   <Header
     title={dashboard?.title || 'ezDash'}
     states={dashboardStates}
@@ -333,6 +334,7 @@
         pageIndex={pageIdx}
         locked={!!editTarget}
         onopen={(id) => {
+          if (!canOpenTile(id, !!editTarget)) return
           editError = null
           preview = null
           editTarget = { id }

@@ -59,8 +59,8 @@
   }
   function renameKey(f: Field, i: number, nk: string, input: HTMLInputElement) {
     const es = entries(f.key)
-    if (es.some(([k], j) => j !== i && k === nk)) {
-      input.value = es[i][0] // key exists: keep the old name
+    if (nk === '' || es.some(([k], j) => j !== i && k === nk)) {
+      input.value = es[i][0] // empty or existing key: keep the old name
       return
     }
     es[i] = [nk, es[i][1]]
