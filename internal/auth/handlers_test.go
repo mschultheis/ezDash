@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -230,6 +231,25 @@ func TestLoginRateLimitBehindProxy(t *testing.T) {
 	Eq(t, login(h, "10.1.2.3:1", "admin", testPassword, "X-Forwarded-For", "9.9.9.9").Code, 204)
 }
 
+// Parallel attempts cannot overrun the per-IP limit: the slot is reserved
+// before the password check.
+func TestLoginRateLimitConcurrent(t *testing.T) {
+	f := loginFixture(t)
+	h := authMux(f)
+	var wg sync.WaitGroup
+	codes := make(chan int, 12)
+	for i := range 12 {
+		wg.Go(func() { codes <- login(h, "1.2.3.4:1", "admin", fmt.Sprint("wrong", i)).Code })
+	}
+	wg.Wait()
+	close(codes)
+	n := map[int]int{}
+	for c := range codes {
+		n[c]++
+	}
+	Eq(t, n, map[int]int{401: 5, 429: 7})
+}
+
 func TestLoginGlobalRateLimit(t *testing.T) {
 	f := loginFixture(t)
 	h := authMux(f)
@@ -340,7 +360,7 @@ func TestLimiterBounded(t *testing.T) {
 	l := newLimiter(func() time.Time { return now })
 	l.maxEntries = 3
 	for i := range 10 {
-		l.fail(netip.AddrFrom4([4]byte{10, 0, 0, byte(i)}))
+		l.allow(netip.AddrFrom4([4]byte{10, 0, 0, byte(i)}))
 		now = now.Add(time.Second)
 	}
 	Eq(t, len(l.ips), 3)
@@ -350,6 +370,6 @@ func TestLimiterBounded(t *testing.T) {
 
 	// Expired entries are pruned before evicting.
 	now = now.Add(16 * time.Minute)
-	l.fail(netip.AddrFrom4([4]byte{10, 0, 1, 1}))
+	l.allow(netip.AddrFrom4([4]byte{10, 0, 1, 1}))
 	Eq(t, len(l.ips), 1)
 }

@@ -159,6 +159,7 @@ func TestGate(t *testing.T) {
 		h := newAuthServer(t, st, loginAuth(true))
 		w := serve(h, "POST", "/api/auth/login", nil, `{}`, "Origin", "https://evil.example")
 		testutil.Eq(t, w.Code, 403)
+		testutil.Eq(t, w.Header().Get("Cache-Control"), "no-store")
 	})
 }
 

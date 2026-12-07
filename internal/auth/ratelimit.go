@@ -39,43 +39,36 @@ func recent(ts []time.Time, now time.Time, window time.Duration) []time.Time {
 	return ts[i:]
 }
 
-// allow reports whether ip may attempt a login now and, if so, counts the
-// attempt globally. Otherwise retry says when to try again.
+// allow reports whether ip may attempt a login now. If so, the attempt is
+// recorded atomically, both globally and as a failure of ip, before the
+// (slow) password check runs, so parallel requests cannot exceed the limits;
+// succeed clears it. Otherwise retry says when to try again.
 func (l *limiter) allow(ip netip.Addr) (ok bool, retry time.Duration) {
 	now := l.now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if fs := recent(l.ips[ip], now, ipWindow); len(fs) >= ipMaxFailures {
+	fs, tracked := l.ips[ip]
+	fs = recent(fs, now, ipWindow)
+	if len(fs) >= ipMaxFailures {
 		l.ips[ip] = fs
 		return false, fs[len(fs)-ipMaxFailures].Add(ipWindow).Sub(now)
-	} else if len(fs) == 0 {
-		delete(l.ips, ip)
 	}
 	l.global = recent(l.global, now, globalWindow)
 	if len(l.global) >= globalMax {
+		if len(fs) == 0 {
+			delete(l.ips, ip)
+		}
 		return false, l.global[len(l.global)-globalMax].Add(globalWindow).Sub(now)
 	}
 	l.global = append(l.global, now)
-	return true, 0
-}
-
-// fail records a failed attempt from ip.
-func (l *limiter) fail(ip netip.Addr) {
-	now := l.now()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	fs, tracked := l.ips[ip]
 	if !tracked && len(l.ips) >= l.maxEntries {
 		l.makeRoom(now)
 	}
-	fs = append(recent(fs, now, ipWindow), now)
-	if len(fs) > ipMaxFailures {
-		fs = fs[len(fs)-ipMaxFailures:]
-	}
-	l.ips[ip] = fs
+	l.ips[ip] = append(fs, now)
+	return true, 0
 }
 
-// succeed forgets the failures of ip.
+// succeed forgets the failures of ip (including the attempt that succeeded).
 func (l *limiter) succeed(ip netip.Addr) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

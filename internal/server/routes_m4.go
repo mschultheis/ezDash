@@ -59,6 +59,7 @@ func (s *Server) authGate(w http.ResponseWriter, r *http.Request) bool {
 			if errors.As(err, &ge) {
 				code, msg = ge.Status, ge.Msg
 			}
+			w.Header().Set("Cache-Control", "no-store")
 			writeJSON(w, code, map[string]string{"error": msg})
 			return false
 		}

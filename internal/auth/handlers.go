@@ -147,7 +147,6 @@ func (s *Service) LoginHandler() http.Handler {
 			return
 		}
 		if !s.CheckPassword(body.Username, body.Password) {
-			s.lim.fail(ip)
 			writeError(w, http.StatusUnauthorized, "invalid credentials")
 			return
 		}
