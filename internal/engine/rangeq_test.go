@@ -21,17 +21,19 @@ type rangeFake struct {
 	rcalls int
 	rerr   error
 	starts []time.Time
+	ends   []time.Time
 }
 
 func newRangeFake() *rangeFake {
 	return &rangeFake{fakeSource: *newFake(), series: map[string][]source.Series{}}
 }
 
-func (f *rangeFake) Range(_ context.Context, q string, start, _ time.Time, _ time.Duration) ([]source.Series, error) {
+func (f *rangeFake) Range(_ context.Context, q string, start, end time.Time, _ time.Duration) ([]source.Series, error) {
 	f.rmu.Lock()
 	defer f.rmu.Unlock()
 	f.rcalls++
 	f.starts = append(f.starts, start)
+	f.ends = append(f.ends, end)
 	if f.rerr != nil {
 		return nil, f.rerr
 	}
@@ -114,13 +116,54 @@ func TestCache(t *testing.T) {
 }
 
 func TestCacheAlignedWindow(t *testing.T) {
+	for _, rng := range []time.Duration{time.Hour, 7 * 24 * time.Hour} {
+		src := newRangeFake()
+		e, _ := newEngine(t, cfg(tsTile("t", config.Binding{Label: "A", Source: "p", Query: "a"})),
+			map[string]source.Instant{"p": src})
+		e.TileRange(context.Background(), "t", rng)
+		step := int64(Step(rng) / time.Second)
+		testutil.Eq(t, src.starts[0].Unix()%step, int64(0))
+		testutil.Eq(t, src.ends[0].Unix()%step, int64(0))
+		testutil.Eq(t, src.ends[0].Sub(src.starts[0]), rng)
+	}
+}
+
+func TestRangeQuantisedToMinutes(t *testing.T) {
+	src := newRangeFake()
+	e, _ := newEngine(t, cfg(tsTile("t", config.Binding{Label: "A", Source: "p", Query: "a"})),
+		map[string]source.Instant{"p": src})
+	for _, d := range []time.Duration{time.Hour, time.Hour + 17*time.Second, time.Hour + 59*time.Second} {
+		e.TileRange(context.Background(), "t", d)
+	}
+	testutil.Eq(t, src.calls(), 1)
+	testutil.Eq(t, len(e.rcache), 1)
+	e.TileRange(context.Background(), "t", time.Second) // below a minute -> 1m
+	testutil.Eq(t, src.ends[1].Sub(src.starts[1]), time.Minute)
+}
+
+func TestCacheCapped(t *testing.T) {
+	src := newRangeFake()
+	e, _ := newEngine(t, cfg(tsTile("t", config.Binding{Label: "A", Source: "p", Query: "a"})),
+		map[string]source.Instant{"p": src})
+	for i := 1; i <= maxRangeCache+50; i++ {
+		e.TileRange(context.Background(), "t", time.Duration(i)*time.Minute)
+		if len(e.rcache) > maxRangeCache {
+			t.Fatalf("cache has %d entries", len(e.rcache))
+		}
+	}
+	testutil.Eq(t, len(e.rcache), maxRangeCache)
+}
+
+func TestExpiredPruned(t *testing.T) {
 	src := newRangeFake()
 	e, clk := newEngine(t, cfg(tsTile("t", config.Binding{Label: "A", Source: "p", Query: "a"})),
 		map[string]source.Instant{"p": src})
 	e.TileRange(context.Background(), "t", time.Hour)
-	testutil.Eq(t, src.starts[0].Unix()%15, int64(0))
-	testutil.Eq(t, src.starts[0], time.Unix(1_700_000_000, 0).Truncate(15*time.Second).Add(-time.Hour))
-	_ = clk
+	e.TileRange(context.Background(), "t", 2*time.Hour)
+	testutil.Eq(t, len(e.rcache), 2)
+	clk.advance(time.Minute) // both expired (steps 15s, 30s)
+	e.TileRange(context.Background(), "t", 3*time.Hour)
+	testutil.Eq(t, len(e.rcache), 1)
 }
 
 func TestApplyInvalidatesCache(t *testing.T) {

@@ -45,6 +45,31 @@ func Step(rng time.Duration) time.Duration {
 	return s
 }
 
+// maxRangeCache caps the number of cached range results.
+const maxRangeCache = 256
+
+// storeRange inserts an entry after pruning expired ones and evicting the
+// oldest entries while at the cap. Caller holds rmu.
+func (e *Engine) storeRange(key rangeKey, ent rangeEntry, now time.Time) {
+	for k, c := range e.rcache {
+		if !now.Before(c.at.Add(Step(k.rng))) {
+			delete(e.rcache, k)
+		}
+	}
+	for len(e.rcache) >= maxRangeCache {
+		var oldest rangeKey
+		var at time.Time
+		first := true
+		for k, c := range e.rcache {
+			if first || c.at.Before(at) {
+				oldest, at, first = k, c.at, false
+			}
+		}
+		delete(e.rcache, oldest)
+	}
+	e.rcache[key] = ent
+}
+
 func (e *Engine) dropRangeCache() {
 	e.rmu.Lock()
 	e.rcache = nil
@@ -67,6 +92,9 @@ func graphBindings(t config.Tile) []config.Binding {
 // default). Results are cached per (tile, rng) for one Step; the returned value
 // is shared and must not be modified.
 func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration) (RangeResult, error) {
+	e.rmu.Lock()
+	gen := e.rgen // before the snapshot: an Apply in between makes the store a no-op
+	e.rmu.Unlock()
 	e.mu.Lock()
 	t, ok := e.tiles[tileID]
 	sources := e.sources
@@ -84,6 +112,11 @@ func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration
 	if rng <= 0 {
 		rng = time.Hour
 	}
+	// Quantise to whole minutes (round down, min 1m) so arbitrary caller
+	// values cannot create unbounded cache keys.
+	if rng = rng.Truncate(time.Minute); rng < time.Minute {
+		rng = time.Minute
+	}
 	step := Step(rng)
 	now := e.now()
 	key := rangeKey{tileID, rng}
@@ -93,7 +126,6 @@ func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration
 		e.rmu.Unlock()
 		return c.res, nil
 	}
-	gen := e.rgen
 	e.rmu.Unlock()
 
 	rangers := make([]source.Ranger, len(bs))
@@ -109,7 +141,8 @@ func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration
 		rangers[i] = r
 	}
 
-	end := now.Truncate(step)
+	sec := int64(step / time.Second)
+	end := time.Unix(now.Unix()/sec*sec, 0) // aligned to the Unix epoch
 	start := end.Add(-rng)
 	out := make([][]source.Series, len(bs))
 	errs := make([]error, len(bs))
@@ -134,7 +167,7 @@ func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration
 		if e.rcache == nil {
 			e.rcache = map[rangeKey]rangeEntry{}
 		}
-		e.rcache[key] = rangeEntry{at: now, res: res}
+		e.storeRange(key, rangeEntry{at: now, res: res}, now)
 	}
 	e.rmu.Unlock()
 	return res, nil
