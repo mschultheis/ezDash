@@ -208,3 +208,46 @@ func TestBaseQueryPreserved(t *testing.T) {
 	testutil.Eq(t, req.URL.Query().Get("tenant"), "x")
 	testutil.Eq(t, req.URL.Query().Get("query"), "up")
 }
+
+// Transport errors must not reveal the host, port or any part of the query:
+// they reach unauthenticated viewers via tile state and the range endpoint.
+func TestTransportErrorHidesHostAndQuery(t *testing.T) {
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	const q = `sum(rate(node_cpu_seconds_total{instance="secret-host"}[5m]))`
+	bad := []string{"127.0.0.1", fmt.Sprint(port), "node_cpu", "secret-host", "rate", "query", "api/v1"}
+	check := func(err error, want string) {
+		t.Helper()
+		testutil.Require(t, err != nil, "expected error")
+		for _, b := range bad {
+			testutil.Require(t, !strings.Contains(err.Error(), b), b, " in ", err)
+		}
+		testutil.Eq(t, err.Error(), want)
+	}
+	c := newClient(t, fmt.Sprintf("http://127.0.0.1:%d", port), nil, nil, time.Second, nil)
+	_, err := c.Instant(context.Background(), q)
+	check(err, "prometheus: connection refused")
+	_, err = c.Range(context.Background(), q, time.Now().Add(-time.Hour), time.Now(), time.Minute)
+	check(err, "prometheus: connection refused")
+
+	bad = append(bad, "ezdash-test", "invalid")
+	d := newClient(t, "http://ezdash-test.invalid:9090", nil, nil, 5*time.Second, nil)
+	_, err = d.Instant(context.Background(), q)
+	testutil.Require(t, err != nil, "expected error")
+	for _, b := range bad {
+		testutil.Require(t, !strings.Contains(err.Error(), b), b, " in ", err)
+	}
+}
+
+func TestAPIErrorKept(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"status":"error","errorType":"bad_data","error":"parse error at char 5"}`))
+	}))
+	defer srv.Close()
+	c := newClient(t, srv.URL, nil, nil, time.Second, nil)
+	_, err := c.Instant(context.Background(), "x(")
+	testutil.Require(t, err != nil, "expected error")
+	testutil.Eq(t, err.Error(), "prometheus: parse error at char 5")
+}

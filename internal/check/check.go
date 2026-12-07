@@ -4,17 +4,14 @@ package check
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
-	"errors"
 	"io"
 	"net"
 	"net/http"
 	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/netdesc"
 )
 
 // Result is the outcome of one reachability check.
@@ -76,28 +73,4 @@ func runTCP(ctx context.Context, addr string, timeout time.Duration) Result {
 }
 
 // describe maps an error to a short generic phrase; never the raw error text.
-func describe(err error) string {
-	var (
-		dns     *net.DNSError
-		netErr  net.Error
-		unknown x509.UnknownAuthorityError
-		hostErr x509.HostnameError
-		certErr x509.CertificateInvalidError
-		recHdr  tls.RecordHeaderError
-		alert   tls.AlertError
-	)
-	switch {
-	case errors.Is(err, context.DeadlineExceeded):
-		return "timeout"
-	case errors.As(err, &netErr) && netErr.Timeout():
-		return "timeout"
-	case errors.Is(err, syscall.ECONNREFUSED):
-		return "connection refused"
-	case errors.As(err, &dns):
-		return "dns lookup failed"
-	case errors.As(err, &unknown), errors.As(err, &hostErr), errors.As(err, &certErr),
-		errors.As(err, &recHdr), errors.As(err, &alert):
-		return "tls error"
-	}
-	return "unreachable"
-}
+func describe(err error) string { return netdesc.Describe(err) }

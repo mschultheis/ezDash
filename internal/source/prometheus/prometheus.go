@@ -8,15 +8,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/netdesc"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
 )
@@ -28,10 +31,14 @@ const maxBody = 32 << 20
 
 // Client queries one Prometheus-compatible server.
 type Client struct {
+	name    string
 	base    *url.URL
 	headers map[string]string
 	secrets []string // expanded values to redact from errors
 	http    *http.Client
+
+	logMu   sync.Mutex
+	lastLog string // short text of the last logged transport error
 }
 
 // New builds a Client. URL and header values are expanded immediately so that
@@ -45,7 +52,7 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return nil, fmt.Errorf("source %q: invalid url", cfg.Name)
 	}
-	c := &Client{base: u, headers: map[string]string{}}
+	c := &Client{name: cfg.Name, base: u, headers: map[string]string{}}
 	if u.User != nil {
 		c.secrets = append(c.secrets, u.User.Username())
 		if pw, ok := u.User.Password(); ok {
@@ -94,6 +101,28 @@ func (c *Client) redact(err error) error {
 	return errors.New(secrets.Redact(err.Error(), c.secrets...))
 }
 
+// transportErr turns a transport-level error (whose text contains the full
+// request URL incl. host and query) into a short generic phrase that is safe
+// to show to viewers. The full redacted error is logged server-side whenever
+// the short phrase changes, not on every poll.
+func (c *Client) transportErr(err error) error {
+	short := "prometheus: " + netdesc.Describe(err)
+	c.logMu.Lock()
+	if short != c.lastLog {
+		c.lastLog = short
+		slog.Warn("source request failed", "source", c.name, "err", c.redact(err).Error())
+	}
+	c.logMu.Unlock()
+	return errors.New(short)
+}
+
+// transportOK re-arms transportErr logging after a successful request.
+func (c *Client) transportOK() {
+	c.logMu.Lock()
+	c.lastLog = ""
+	c.logMu.Unlock()
+}
+
 type envelope struct {
 	Status string `json:"status"`
 	Error  string `json:"error"`
@@ -114,20 +143,21 @@ func (c *Client) get(ctx context.Context, endpoint string, params url.Values) (*
 	u.RawQuery = q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, c.redact(err)
+		return nil, errors.New("prometheus: invalid request")
 	}
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, c.redact(err)
+		return nil, c.transportErr(err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
-		return nil, c.redact(err)
+		return nil, c.transportErr(err)
 	}
+	c.transportOK()
 	var env envelope
 	jerr := json.Unmarshal(body, &env)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
