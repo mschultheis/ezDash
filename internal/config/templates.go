@@ -141,6 +141,47 @@ type tplField struct {
 // param may only be inserted into a source's url, token or header values,
 // never into tile fields or other params' defaults.
 func checkTemplateText(t *template) error {
+	for _, f := range templateFields(t) {
+		if strings.Contains(f.value, "${") {
+			return fmt.Errorf("%s: %s", f.path, errSecretFromParam)
+		}
+		if f.inSource {
+			continue
+		}
+		for _, m := range placeholderRe.FindAllStringSubmatch(f.value, -1) {
+			if p, ok := t.Params[m[1]]; ok && p.Secret {
+				return fmt.Errorf("%s: param %q is secret and may only be used in sources (token, headers, url)", f.path, m[1])
+			}
+		}
+	}
+	return nil
+}
+
+const errSecretFromParam = "secret references must come from a param marked secret: true"
+
+// checkAssembledRefs substitutes every template string with the call's param
+// values, secret params replaced by "", and rejects any "${" left over. This
+// catches references assembled from parts (e.g. a param "$" followed by
+// "{EZDASH_SECRET_X}"), whatever the parts came from: defaults, nested
+// defaults or values given in dashboard.yaml.
+func checkAssembledRefs(t *template, vals map[string]string) error {
+	clean := make(map[string]string, len(vals))
+	for n, v := range vals {
+		if !t.Params[n].Secret {
+			clean[n] = v
+		}
+	}
+	for _, f := range templateFields(t) {
+		if v, _ := substitute(f.value, clean); strings.Contains(v, "${") {
+			return fmt.Errorf("%s: %s", f.path, errSecretFromParam)
+		}
+	}
+	return nil
+}
+
+// templateFields lists every literal string of a template that is
+// substituted on expansion.
+func templateFields(t *template) []tplField {
 	var fields []tplField
 	add := func(path, v string, inSource bool) {
 		fields = append(fields, tplField{path, v, inSource})
@@ -181,20 +222,7 @@ func checkTemplateText(t *template) error {
 			add(pre+"unit", b.Unit, false)
 		}
 	}
-	for _, f := range fields {
-		if strings.Contains(f.value, "${") {
-			return fmt.Errorf("%s: secret references must come from a param marked secret: true", f.path)
-		}
-		if f.inSource {
-			continue
-		}
-		for _, m := range placeholderRe.FindAllStringSubmatch(f.value, -1) {
-			if p, ok := t.Params[m[1]]; ok && p.Secret {
-				return fmt.Errorf("%s: param %q is secret and may only be used in sources (token, headers, url)", f.path, m[1])
-			}
-		}
-	}
-	return nil
+	return fields
 }
 
 // expandTemplate turns a tile that uses `template:` into an ordinary rawTile
@@ -230,6 +258,9 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	}
 	vals, err := paramValues(t, rt.Params, r)
 	if err != nil {
+		return fail("%v", err)
+	}
+	if err := checkAssembledRefs(t, vals); err != nil {
 		return fail("%v", err)
 	}
 	sub := func(s string) string {

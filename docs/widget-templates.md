@@ -79,7 +79,8 @@ unknown formats.
 - Secret references are only accepted in params marked `secret: true`. The
   template file itself must not contain `${...}` anywhere (param defaults,
   sources, tile fields); secrets always come from the dashboard via a secret
-  param.
+  param. This is checked again after substitution, so a reference assembled
+  from parts (e.g. a param `$` followed by `{EZDASH_SECRET_X}`) is rejected too.
 - A secret param may only be used in a source's `token`, `headers` values or
   `url` - not in tile fields (title, href, queries, labels, ...) or in other
   params' defaults.
