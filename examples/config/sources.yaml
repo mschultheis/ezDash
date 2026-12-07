@@ -1,0 +1,22 @@
+# sources.yaml - data sources that stat/timeseries tiles can query.
+# Each key under `sources` is a name you reference from a tile via `source:`.
+#
+# Fields per source:
+#   type:    source kind; currently only "prometheus" (works with VictoriaMetrics too)
+#   url:     base URL of the Prometheus-compatible API
+#   headers: optional extra HTTP headers, e.g. for authentication
+#   timeout: optional request timeout, default 10s
+#
+# Secrets never go in plain text. Reference them as ${EZDASH_SECRET_<NAME>}
+# (environment variable) or ${file:<path below the secrets dir>}.
+#
+# Uncomment and adapt to add a source named "vm":
+#
+# sources:
+#   vm:
+#     type: prometheus
+#     url: http://victoria-metrics:8428
+#     headers:
+#       Authorization: Bearer ${EZDASH_SECRET_VM_TOKEN}
+#     timeout: 10s
+sources: {}

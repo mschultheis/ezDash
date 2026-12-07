@@ -1,0 +1,51 @@
+# dashboard.yaml - pages, groups and tiles.
+#
+# Structure: pages -> groups -> tiles. Pages are tabs; groups are labelled
+# sections of the grid on a page.
+pages:
+  - name: Home            # page (tab) name
+    groups:
+      - name: Demo        # group name
+        show_title: true  # show the group name above its tiles (default: false)
+        tiles:
+          # link tile: a clickable shortcut.
+          - title: ezDash         # text shown on the tile
+            widget: link          # one of: stat, timeseries, status, link
+            size: s               # s=2x1, m=2x2 (default), l=4x2, xl=8x2, or "WxH"
+            href: https://github.com/mschultheis/ezdash  # target of the click
+            icon: github          # optional icon name
+
+          # status tile: shows up/down for a check.
+          - id: ezdash-health     # optional stable id (auto-generated if omitted)
+            title: ezDash health
+            widget: status
+            size: s
+            interval: 30s         # optional refresh interval (default: default_interval)
+            check:
+              http: http://localhost:8080/healthz  # HTTP check; alternatively `tcp: host:port`
+
+          # stat tile (needs a source from sources.yaml, so it is commented out):
+          # - title: CPU
+          #   widget: stat
+          #   size: m
+          #   sparkline: true      # small trend line; uses `range` (default 1h)
+          #   values:
+          #     - label: CPU
+          #       source: vm       # name from sources.yaml
+          #       query: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100
+          #       unit: "%"
+          #       decimals: 0
+          #       warn: 80         # turns amber at/above this value
+          #       crit: 95         # turns red at/above this value
+          #       max: 100         # scale for the bar
+          #       below: false     # true = thresholds apply when value falls BELOW them
+          #
+          # timeseries tile (also needs a source):
+          # - title: Load
+          #   widget: timeseries
+          #   size: l
+          #   range: 6h            # time window (default 6h)
+          #   series:
+          #     - label: load
+          #       source: vm
+          #       query: node_load1

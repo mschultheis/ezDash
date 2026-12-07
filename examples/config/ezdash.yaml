@@ -1,0 +1,11 @@
+# ezdash.yaml - general settings (this file is optional).
+
+# Title shown in the header and browser tab. Default: Home
+title: Home
+
+# Theme. Only "graphite" exists for now. Default: graphite
+theme: graphite
+
+# How often tiles refresh when they do not set their own `interval`.
+# Go duration syntax (10s, 1m, ...). Default: 30s
+default_interval: 30s
