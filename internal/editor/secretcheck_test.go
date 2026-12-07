@@ -87,8 +87,6 @@ func TestCheckSecretsM2M3(t *testing.T) {
 	}{
 		{"sources.yaml", "sources.zbx.token", "abc", []byte("sources:\n  zbx:\n    type: zabbix\n    url: http://z\n    token: abc\n")},
 		{"sources.yaml", "sources.zbx.token", "abc", []byte("sources:\n  zbx:\n    type: zabbix\n    url: http://z\n    token: \"abc${EZDASH_SECRET_Z}\"\n")},
-		{"sources.yaml", "sources.s.env.API_TOKEN", "s3cr3t", []byte("sources:\n  s:\n    type: script\n    command: a.sh\n    env:\n      API_TOKEN: s3cr3t\n")},
-		{"sources.yaml", "sources.s.env.DB_PASSWORD", "hunter2", []byte("sources:\n  s:\n    type: script\n    command: a.sh\n    env: {MODE: fast, DB_PASSWORD: hunter2}\n")},
 		{"dashboard.yaml", "pages[0].groups[0].tiles[1].params.token", "abc", tplTile("zabbix-host", "{url: http://z, host: web1, token: abc}")},
 		{"dashboard.yaml", "pages[0].groups[0].tiles[1].params.pw", "plain", tplTile("mine", "{host: h, pw: plain}")},
 	}
@@ -109,6 +107,9 @@ func TestCheckSecretsM2M3(t *testing.T) {
 		{"sources.yaml", []byte("sources:\n  zbx:\n    type: zabbix\n    url: http://z\n    token: ${EZDASH_SECRET_Z}\n")},
 		{"sources.yaml", []byte("sources:\n  nd:\n    type: netdata\n    url: http://n\n    token: ${file:/run/secrets/nd}\n")},
 		{"sources.yaml", []byte("sources:\n  s:\n    type: script\n    command: a.sh\n    env: {MODE: fast, API_TOKEN: \"${EZDASH_SECRET_A}\"}\n")},
+		// Script env is not checked: script sources are locked in the editor,
+		// so a check could only block saves of unrelated changes.
+		{"sources.yaml", []byte("sources:\n  s:\n    type: script\n    command: a.sh\n    env:\n      API_TOKEN: s3cr3t\n")},
 		{"dashboard.yaml", tplTile("zabbix-host", "{url: http://z, host: web1, token: \"${EZDASH_SECRET_Z}\"}")},
 		{"dashboard.yaml", tplTile("zabbix-host", "{url: http://z, host: web1}")},
 		{"dashboard.yaml", tplTile("netdata-host", "{url: http://n, token: plain-not-secret-here}")}, // user override: not secret

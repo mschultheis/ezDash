@@ -121,7 +121,11 @@
         },
         "params": {
           "additionalProperties": {
-            "type": "string"
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
           },
           "type": "object",
           "x-ezdash-label": "Vorlagen-Parameter"

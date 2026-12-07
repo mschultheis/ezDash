@@ -26,8 +26,9 @@ var refOnly = regexp.MustCompile(`^(?:[A-Za-z]+ )?(?:\$\{[^{}]+\})+$`)
 // CheckSecrets rejects plaintext values in secret fields of an editable
 // file of config directory dir:
 //
-//   - sources.yaml: header values and script env values with secret-like
-//     names, URL userinfo passwords and tokens;
+//   - sources.yaml: header values with secret-like names, URL userinfo
+//     passwords and tokens (script sources are locked in the editor, so
+//     their env is not checked: that could only block unrelated saves);
 //   - ezdash.yaml: auth.login.password_hash;
 //   - dashboard.yaml: params of template tiles that the template marks
 //     secret: true (templates resolved like the loader: <dir>/widgets, then
@@ -61,15 +62,13 @@ func CheckSecrets(dir, name string, content []byte) error {
 			if v := scalar(src, "token"); v != nil && !refOnly.MatchString(v.Value) {
 				return fail("sources." + srcName + ".token")
 			}
-			for _, field := range []string{"headers", "env"} {
-				for _, hp := range pairs(get(src, field)) {
-					h := hp[0].Value
-					if !secretHeader.MatchString(h) {
-						continue
-					}
-					if v := scalar(hp[1]); v != nil && !refOnly.MatchString(v.Value) {
-						return fail("sources." + srcName + "." + field + "." + h)
-					}
+			for _, hp := range pairs(get(src, "headers")) {
+				h := hp[0].Value
+				if !secretHeader.MatchString(h) {
+					continue
+				}
+				if v := scalar(hp[1]); v != nil && !refOnly.MatchString(v.Value) {
+					return fail("sources." + srcName + ".headers." + h)
 				}
 			}
 		}

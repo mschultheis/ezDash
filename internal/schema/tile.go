@@ -47,9 +47,11 @@ func tileFields() []field {
 	return []field{
 		{name: "id", schema: str("ID")},
 		{name: "template", schema: obj{"type": "string", "pattern": templateNamePattern, "x-ezdash-label": "Vorlage"}},
+		// Param values are strings to the loader; YAML numbers and booleans
+		// are decoded as their text.
 		{name: "params", schema: obj{
 			"type":                 "object",
-			"additionalProperties": obj{"type": "string"},
+			"additionalProperties": obj{"type": []any{"string", "number", "boolean"}},
 			"x-ezdash-label":       "Vorlagen-Parameter",
 		}},
 		{name: "title", schema: str("Titel")},
@@ -102,6 +104,12 @@ func forbid(names ...string) obj {
 // Tile returns the schema of one dashboard tile: either a tile with widget
 // (stat with at most 3 values, or another widget) or a template tile, which
 // takes widget, values, series and sparkline from its template.
+//
+// Shape for the editor form: every field, with its x-ezdash-label and
+// x-ezdash-widgets, is in the top-level "properties". The "oneOf"
+// alternatives only add constraints (required, enum, maxItems, and false
+// for fields that are not allowed in that alternative); they carry no
+// labels and need not be read to build the form.
 func Tile() map[string]any {
 	props := obj{}
 	for _, f := range tileFields() {

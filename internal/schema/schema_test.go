@@ -144,11 +144,13 @@ func TestSecretMarked(t *testing.T) {
 		s, _ := Source(typ)
 		testutil.Eq(t, s["properties"].(map[string]any)["token"].(map[string]any)["x-ezdash-secret"], true)
 	}
+	var has bool
 	sc, _ := Source("script")
 	testutil.Eq(t, sc["x-ezdash-readonly"], true)
-	testutil.Eq(t, sc["properties"].(map[string]any)["env"].(map[string]any)["x-ezdash-secret-keys"], SecretKeys)
+	_, has = sc["properties"].(map[string]any)["env"].(map[string]any)["x-ezdash-secret-keys"]
+	testutil.Eq(t, has, false)
 	tp := Tile()["properties"].(map[string]any)
-	_, has := tp["params"].(map[string]any)["x-ezdash-secret-keys"]
+	_, has = tp["params"].(map[string]any)["x-ezdash-secret-keys"]
 	testutil.Eq(t, has, false)
 	_, ok = Source("nope")
 	testutil.Eq(t, ok, false)
@@ -196,6 +198,10 @@ func TestValidateKeywords(t *testing.T) {
 	testutil.Require(t, len(Validate(s, map[string]any{})) == 1)
 	testutil.Require(t, len(Validate(s, "x")) == 1)
 	testutil.Require(t, len(Validate(s, map[string]any{"n": 1.5})) == 1)
+	multi := map[string]any{"type": []any{"string", "number"}}
+	testutil.Eq(t, len(Validate(multi, 3)), 0)
+	testutil.Eq(t, len(Validate(multi, "x")), 0)
+	testutil.Eq(t, Validate(multi, true), []string{"(root): must be string or number, got boolean"})
 }
 
 func TestNullIsAbsent(t *testing.T) {
@@ -234,6 +240,7 @@ func TestTemplateTilesValidate(t *testing.T) {
 	s, _ := File("dashboard")
 	for _, y := range []string{
 		"pages:\n- groups:\n  - tiles:\n    - template: zabbix-host\n      params: {url: http://z, token: \"${EZDASH_SECRET_T}\", host: web1}\n      title: Web\n      size: 4x2\n",
+		"pages:\n- groups:\n  - tiles:\n    - template: my-svc\n      params: {host: web1, port: 8080, ratio: 0.5, tls: true}\n",
 		"pages:\n- groups:\n  - tiles:\n    - widget: list\n      values: [{source: a, query: q}, {source: a, query: q}, {source: a, query: q}, {source: a, query: q}]\n",
 	} {
 		testutil.Eq(t, Validate(s, doc(t, y)), []string(nil))

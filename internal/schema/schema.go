@@ -172,7 +172,6 @@ func scriptSource() obj {
 			"type":                 "object",
 			"propertyNames":        obj{"pattern": envNamePattern},
 			"additionalProperties": obj{"type": "string"},
-			"x-ezdash-secret-keys": SecretKeys,
 			"x-ezdash-label":       "Umgebungsvariablen",
 		},
 		"timeout": duration("Timeout"),

@@ -5,12 +5,14 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
 
 // Validate checks doc (decoded YAML or JSON) against schema and returns one
-// "path: message" string per problem. It supports type, properties, required,
+// "path: message" string per problem. It supports type (a name or a list of
+// names), properties, required,
 // additionalProperties (bool or schema), propertyNames, items, minItems,
 // maxItems, enum, pattern, minimum, maximum, oneOf and $ref to
 // "#/$defs/...". A property schema may be the boolean false (the property
@@ -58,8 +60,8 @@ func (v *validator) check(s map[string]any, doc any, path string) {
 	if t, ok := s["type"].(string); ok && doc == nil && (t == "object" || t == "array") {
 		return // YAML null (empty "sources:" or "tiles:") is treated as absent
 	}
-	if t, ok := s["type"].(string); ok && !typeOK(t, doc) {
-		v.errf(path, "must be %s, got %s", t, kind(doc))
+	if ts := types(s["type"]); len(ts) > 0 && !slices.ContainsFunc(ts, func(t string) bool { return typeOK(t, doc) }) {
+		v.errf(path, "must be %s, got %s", strings.Join(ts, " or "), kind(doc))
 		return
 	}
 	if en, ok := s["enum"].([]any); ok && !contains(en, doc) {
@@ -212,6 +214,23 @@ func (v *validator) array(s map[string]any, d []any, path string) {
 			v.check(is, e, fmt.Sprintf("%s[%d]", path, i))
 		}
 	}
+}
+
+// types returns the type keyword as a list: a single name or an array.
+func types(t any) []string {
+	switch t := t.(type) {
+	case string:
+		return []string{t}
+	case []any:
+		var out []string
+		for _, e := range t {
+			if n, ok := e.(string); ok {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 func typeOK(t string, doc any) bool {

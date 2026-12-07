@@ -147,8 +147,7 @@
                 "pattern": "^[A-Z_][A-Z0-9_]*$"
               },
               "type": "object",
-              "x-ezdash-label": "Umgebungsvariablen",
-              "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
+              "x-ezdash-label": "Umgebungsvariablen"
             },
             "timeout": {
               "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
