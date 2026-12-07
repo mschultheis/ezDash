@@ -50,8 +50,13 @@ func GetSource(doc []byte, name string) (map[string]any, error) {
 	return decodeMap(v)
 }
 
+// errSourceAnchors refuses edits of sources that take part in
+// anchors/aliases.
+var errSourceAnchors = unsafeError{"source uses YAML anchors/aliases; edit the file directly"}
+
 // PutSource replaces the source called name by src (JSON values), merging it
-// into the existing node; only the source's block changes.
+// into the existing node; only the source's block changes. An unchanged
+// source returns doc as is.
 func PutSource(doc []byte, name string, src map[string]any) ([]byte, error) {
 	p, err := parseDoc(doc)
 	if err != nil {
@@ -62,8 +67,15 @@ func PutSource(doc []byte, name string, src map[string]any) ([]byte, error) {
 	if v == nil {
 		return nil, fmt.Errorf("source %q: %w", name, ErrNotFound)
 	}
-	start, end, col, prefix, canSplice := p.text.entryBlock(k, v)
-	n := merge(v, normalizeMap(src))
+	if usesAnchors(k) || usesAnchors(v) {
+		return nil, errSourceAnchors
+	}
+	ns := normalizeMap(src)
+	if sameValue(v, ns) {
+		return doc, nil
+	}
+	start, end, col, prefix, canSplice := p.text.entryBlock(k, v) // false: flow parent
+	n := merge(v, ns)
 	m.Content[i+1] = n
 	var out []byte
 	if canSplice && m.Style&yaml.FlowStyle == 0 {
@@ -96,6 +108,7 @@ func CreateSource(doc []byte, name string, src map[string]any) ([]byte, error) {
 			if err != nil {
 				return nil, err
 			}
+			end = p.text.footEnd(end, col)
 			out = p.text.splice(end, end, reindent(ls, col))
 		}
 	}
@@ -128,6 +141,9 @@ func DeleteSource(doc []byte, name string) ([]byte, error) {
 	k, v, i := mapLookup(m, name)
 	if v == nil {
 		return nil, fmt.Errorf("source %q: %w", name, ErrNotFound)
+	}
+	if usesAnchors(k) || usesAnchors(v) {
+		return nil, errSourceAnchors
 	}
 	var out []byte
 	if len(m.Content) == 2 {

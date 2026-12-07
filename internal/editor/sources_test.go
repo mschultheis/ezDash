@@ -118,3 +118,67 @@ func TestSources(t *testing.T) {
 		}
 	})
 }
+
+func TestSourcesFlowCloserAtKeyColumn(t *testing.T) {
+	head := "sources:\n"
+	tail := "  ha:\n    type: homeassistant\n# end\n"
+	doc := []byte(head + "  vm: {\n    type: prom\n  }\n" + tail)
+	noFallback(t)
+	out, err := PutSource(doc, "vm", map[string]any{"type": "prometheus"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	if !strings.HasPrefix(s, head) || !strings.HasSuffix(s, tail) || strings.Count(s, "}") != 1 {
+		t.Fatalf("got\n%s", s)
+	}
+	if got, _ := GetSource(out, "vm"); got["type"] != "prometheus" {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestCreateSourceAfterFootComment(t *testing.T) {
+	doc := []byte("sources:\n  vm:\n    type: prometheus\n    # foot of vm\n\n# end\n")
+	out, err := CreateSource(doc, "nn", map[string]any{"type": "prometheus"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "sources:\n  vm:\n    type: prometheus\n    # foot of vm\n  nn:\n    type: prometheus\n\n# end\n"
+	if string(out) != want {
+		t.Fatalf("got\n%s", out)
+	}
+}
+
+func TestSourceAnchorsRefused(t *testing.T) {
+	doc := []byte("sources:\n  vm:\n    type: prometheus\n    headers: &h\n      X: y\n  b:\n    type: prometheus\n    headers: *h\n  c:\n    type: prometheus\n")
+	for _, name := range []string{"vm", "b"} {
+		if _, err := PutSource(doc, name, map[string]any{"type": "x"}); !errors.Is(err, ErrUnsafeEdit) ||
+			!strings.Contains(err.Error(), "anchors/aliases") {
+			t.Errorf("put %s: err = %v", name, err)
+		}
+		if _, err := DeleteSource(doc, name); !errors.Is(err, ErrUnsafeEdit) {
+			t.Errorf("delete %s: err = %v", name, err)
+		}
+	}
+	if _, err := PutSource(doc, "c", map[string]any{"type": "x"}); err != nil {
+		t.Errorf("c: %v", err)
+	}
+}
+
+func TestPutSourceNoOpIsByteIdentical(t *testing.T) {
+	doc := []byte(sourcesDoc)
+	for _, name := range []string{"vm", "ha"} {
+		s, _ := GetSource(doc, name)
+		out, err := PutSource(doc, name, s)
+		if err != nil || string(out) != sourcesDoc {
+			t.Fatalf("%s: %v\n%s", name, err, out)
+		}
+	}
+}
+
+// noFallback fails the test if the whole document is re-encoded.
+func noFallback(t *testing.T) {
+	t.Helper()
+	onFallback = func() { t.Error("whole-document fallback used") }
+	t.Cleanup(func() { onFallback = nil })
+}

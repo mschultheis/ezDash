@@ -123,49 +123,57 @@ func insertNode(g *yaml.Node, idx int, n *yaml.Node) {
 	}
 }
 
+// The text helpers below return (nil, nil) when the structure rules out a
+// block splice (flow list, flow parent, no list yet): the caller then
+// re-encodes the whole document. Layout they cannot handle in a block
+// list is ErrUnsafeEdit.
+
 // insertLines splices item lines (indented for column srcCol) into the
-// block tiles list of group g at idx. ok is false if g has no block list
-// with at least one item.
-func insertLines(d *textDoc, g *yaml.Node, idx int, ls []string, srcCol int) ([]byte, bool) {
+// block tiles list of group g at idx.
+func insertLines(d *textDoc, g *yaml.Node, idx int, ls []string, srcCol int) ([]byte, error) {
 	s := seqOf(g, "tiles")
 	if s == nil || s.Style&yaml.FlowStyle != 0 || len(s.Content) == 0 {
-		return nil, false
+		return nil, nil
 	}
 	if idx < len(s.Content) {
 		line, col, ok := d.dashOf(s.Content[idx])
 		if !ok {
-			return nil, false
+			return nil, ErrUnsafeEdit
 		}
 		at := d.headStart(line, col)
-		return d.splice(at, at, reindent(ls, col-srcCol)), true
+		return d.splice(at, at, reindent(ls, col-srcCol)), nil
 	}
 	_, end, col, ok := d.itemBlock(s.Content[len(s.Content)-1])
 	if !ok {
-		return nil, false
+		return nil, ErrUnsafeEdit
 	}
-	return d.splice(end, end, reindent(ls, col-srcCol)), true
+	end = d.footEnd(end, col)
+	return d.splice(end, end, reindent(ls, col-srcCol)), nil
 }
 
 // removeText removes the tile at r from the text. A list that becomes empty
-// is written as "tiles: []". ok is false if no splice is possible.
-func removeText(d *textDoc, r tileRef) ([]byte, bool) {
+// is written as "tiles: []".
+func removeText(d *textDoc, r tileRef) ([]byte, error) {
+	if r.seq.Style&yaml.FlowStyle != 0 {
+		return nil, nil
+	}
 	if len(r.seq.Content) == 1 {
 		start, end, col, prefix, ok := d.entryBlock(r.tilesKey, r.seq)
 		if !ok {
-			return nil, false
+			return nil, nil // flow parent
 		}
 		ls, err := entryLines(r.tilesKey, &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}, prefix, col)
 		if err != nil {
-			return nil, false
+			return nil, err
 		}
-		return d.splice(start, end, ls), true
+		return d.splice(start, end, ls), nil
 	}
 	start, end, col, ok := d.itemBlock(r.item())
-	if !ok || r.seq.Style&yaml.FlowStyle != 0 {
-		return nil, false
+	if !ok {
+		return nil, ErrUnsafeEdit
 	}
 	start, end = d.ownedRange(start, end, col)
-	return d.splice(start, tidyEnd(d, start, end, r.idx == 0), nil), true
+	return d.splice(start, tidyEnd(d, start, end, r.idx == 0), nil), nil
 }
 
 // tidyEnd swallows one blank line after a removed block if the removal would
@@ -195,32 +203,54 @@ func GetTile(doc []byte, id string) (map[string]any, Pos, error) {
 	return m, r.pos, nil
 }
 
-// PutTile replaces the tile with id by tile (JSON values), merging it into
-// the existing node: kept keys keep order and comments, missing keys are
-// removed, new keys appended. Only the tile's block changes.
-func PutTile(doc []byte, id string, tile map[string]any) ([]byte, error) {
+// errTileAnchors refuses edits of tiles that take part in anchors/aliases.
+var errTileAnchors = unsafeError{"tile uses YAML anchors/aliases; edit the file directly"}
+
+// findForEdit parses doc and finds the tile with id, refusing tiles that
+// use anchors, aliases or merge keys.
+func findForEdit(doc []byte, id string) (*parsedDoc, tileRef, error) {
 	p, err := parseDoc(doc)
 	if err != nil {
-		return nil, err
+		return nil, tileRef{}, err
 	}
 	r, ok := findTile(p.top, id)
 	if !ok {
-		return nil, fmt.Errorf("tile %q: %w", id, ErrNotFound)
+		return nil, tileRef{}, fmt.Errorf("tile %q: %w", id, ErrNotFound)
 	}
-	start, end, col, canSplice := p.text.itemBlock(r.item())
-	prefix := ""
-	if canSplice {
-		prefix = p.text.lines[start][:col]
+	if usesAnchors(r.item()) {
+		return nil, tileRef{}, errTileAnchors
 	}
-	n := merge(r.item(), normalizeMap(tile))
-	r.seq.Content[r.idx] = n
+	return p, r, nil
+}
+
+// PutTile replaces the tile with id by tile (JSON values), merging it into
+// the existing node: kept keys keep order and comments, missing keys are
+// removed, new keys appended. Only the tile's block changes; an unchanged
+// tile returns doc as is.
+func PutTile(doc []byte, id string, tile map[string]any) ([]byte, error) {
+	p, r, err := findForEdit(doc, id)
+	if err != nil {
+		return nil, err
+	}
+	nt := normalizeMap(tile)
+	if sameValue(r.item(), nt) {
+		return doc, nil
+	}
 	var out []byte
-	if canSplice && r.seq.Style&yaml.FlowStyle == 0 {
-		ls, err := itemLines(n, prefix, col)
+	if r.seq.Style&yaml.FlowStyle == 0 {
+		start, end, col, ok := p.text.itemBlock(r.item())
+		if !ok {
+			return nil, ErrUnsafeEdit
+		}
+		n := merge(r.item(), nt)
+		r.seq.Content[r.idx] = n
+		ls, err := itemLines(n, p.text.lines[start][:col], col)
 		if err != nil {
 			return nil, err
 		}
 		out = p.text.splice(start, end, ls)
+	} else {
+		r.seq.Content[r.idx] = merge(r.item(), nt)
 	}
 	return p.finish(out)
 }
@@ -240,22 +270,24 @@ func InsertTile(doc []byte, at Pos, tile map[string]any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, _ := insertLines(p.text, g, idx, ls, 0)
+	out, err := insertLines(p.text, g, idx, ls, 0)
+	if err != nil {
+		return nil, err
+	}
 	insertNode(g, idx, n)
 	return p.finish(out)
 }
 
 // DeleteTile removes the tile with id together with its own comments.
 func DeleteTile(doc []byte, id string) ([]byte, error) {
-	p, err := parseDoc(doc)
+	p, r, err := findForEdit(doc, id)
 	if err != nil {
 		return nil, err
 	}
-	r, ok := findTile(p.top, id)
-	if !ok {
-		return nil, fmt.Errorf("tile %q: %w", id, ErrNotFound)
+	out, err := removeText(p.text, r)
+	if err != nil {
+		return nil, err
 	}
-	out, _ := removeText(p.text, r)
 	removeNode(r)
 	return p.finish(out)
 }
@@ -271,30 +303,12 @@ func removeNode(r tileRef) {
 // list after the tile was taken out. The block moves unchanged, including
 // its comments.
 func MoveTile(doc []byte, id string, to Pos) ([]byte, error) {
-	p, err := parseDoc(doc)
+	p, r, err := findForEdit(doc, id)
 	if err != nil {
 		return nil, err
 	}
-	r, ok := findTile(p.top, id)
-	if !ok {
-		return nil, fmt.Errorf("tile %q: %w", id, ErrNotFound)
-	}
 	item := r.item()
-	var out []byte
-	if start, end, col, ok := p.text.itemBlock(item); ok && r.seq.Style&yaml.FlowStyle == 0 {
-		start, end = p.text.ownedRange(start, end, col)
-		block := slices.Clone(p.text.lines[start:end])
-		if line, _, _ := p.text.dashOf(item); line >= start {
-			block[line-start] = strings.Repeat(" ", col) + block[line-start][col:]
-		}
-		if removed, ok := removeText(p.text, r); ok {
-			if q, err := parseDoc(removed); err == nil {
-				if qg, qidx, err := slot(q.top, to); err == nil {
-					out, _ = insertLines(q.text, qg, qidx, block, col)
-				}
-			}
-		}
-	}
+	out, textErr := moveText(p.text, r, to)
 	removeNode(r)
 	g, idx, err := slot(p.top, to)
 	if err != nil {
@@ -303,6 +317,38 @@ func MoveTile(doc []byte, id string, to Pos) ([]byte, error) {
 	if g == r.group && idx == r.idx {
 		return doc, nil
 	}
+	if textErr != nil {
+		return nil, textErr
+	}
 	insertNode(g, idx, item)
 	return p.finish(out)
+}
+
+// moveText cuts the owned block of r and pastes it at to.
+func moveText(d *textDoc, r tileRef, to Pos) ([]byte, error) {
+	if r.seq.Style&yaml.FlowStyle != 0 {
+		return nil, nil
+	}
+	start, end, col, ok := d.itemBlock(r.item())
+	if !ok {
+		return nil, ErrUnsafeEdit
+	}
+	start, end = d.ownedRange(start, end, col)
+	block := slices.Clone(d.lines[start:end])
+	if line, _, _ := d.dashOf(r.item()); line >= start {
+		block[line-start] = strings.Repeat(" ", col) + block[line-start][col:]
+	}
+	removed, err := removeText(d, r)
+	if err != nil || removed == nil {
+		return nil, err
+	}
+	q, err := parseDoc(removed)
+	if err != nil {
+		return nil, ErrUnsafeEdit
+	}
+	qg, qidx, err := slot(q.top, to)
+	if err != nil {
+		return nil, nil // reported by the tree pass
+	}
+	return insertLines(q.text, qg, qidx, block, col)
 }

@@ -83,8 +83,9 @@ func TestPutTileUnchangedIsIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Unchanged content re-encodes the block only; values must survive.
-		assertSameJSON(t, mustParse(t, out), mustParse(t, doc))
+		if string(out) != string(doc) {
+			t.Fatalf("%s: no-op put changed the document:\n%s", id, out)
+		}
 	}
 }
 
@@ -396,12 +397,7 @@ func TestBlockScalarEndingInHashLine(t *testing.T) {
 // stay unchanged.
 func TestSpliceProperties(t *testing.T) {
 	fallbacks := 0
-	onFallback = func(rejected bool) {
-		if rejected {
-			t.Error("splice rejected by verification")
-		}
-		fallbacks++
-	}
+	onFallback = func() { fallbacks++ }
 	defer func() { onFallback = nil }()
 	// Only moves/inserts into the "tiles: []" group (0,2) fall back: per
 	// mode, 6 tiles * 2 moves (index -1 and 0) + 2 inserts.
@@ -573,4 +569,73 @@ func FuzzTileOps(f *testing.F) {
 			mustParse(t, out)
 		}
 	})
+}
+
+func TestPutTileFoldedScalarEndingInHashLine(t *testing.T) {
+	head := "pages:\n  - groups:\n      - tiles:\n"
+	tail := "          - title: B\n            widget: stat\n"
+	doc := []byte(head + "          - title: A\n            widget: stat\n            values:\n              - query: >\n                  sum(x)\n                  #y\n" + tail)
+	noFallback(t)
+	tile, _, _ := GetTile(doc, "p0-g0-t0")
+	tile = jsonNorm(t, tile).(map[string]any)
+	tile["title"] = "A2"
+	out, err := PutTile(doc, "p0-g0-t0", tile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	if !strings.HasPrefix(s, head+"          - title: A2\n") || !strings.HasSuffix(s, tail) {
+		t.Fatalf("got\n%s", s)
+	}
+	got, _, _ := GetTile(out, "p0-g0-t0")
+	assertSameJSON(t, got, tile)
+}
+
+func TestInsertAtEndAfterFootComment(t *testing.T) {
+	doc := []byte("pages:\n  - groups:\n      - tiles:\n          - title: A\n            widget: stat\n            # foot of A\n\n      # next\n      - tiles: []\n")
+	noFallback(t)
+	out, err := InsertTile(doc, Pos{0, 0, -1}, map[string]any{"title": "B", "widget": "stat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "pages:\n  - groups:\n      - tiles:\n          - title: A\n            widget: stat\n            # foot of A\n          - title: B\n            widget: stat\n\n      # next\n      - tiles: []\n"
+	if string(out) != want {
+		t.Fatalf("got\n%s", out)
+	}
+}
+
+func TestTileAnchorsRefused(t *testing.T) {
+	doc := []byte(`pages:
+  - groups:
+      - tiles:
+          - title: A
+            widget: stat
+            values:
+              - &v {source: vm, query: up}
+          - title: B
+            widget: stat
+            values:
+              - *v
+          - title: C
+            widget: status
+            check:
+              <<: {http: "http://x/"}
+          - title: D
+            widget: stat
+`)
+	for _, id := range []string{"p0-g0-t0", "p0-g0-t1", "p0-g0-t2"} {
+		_, err := PutTile(doc, id, map[string]any{"title": "X", "widget": "stat"})
+		if !errors.Is(err, ErrUnsafeEdit) || !strings.Contains(err.Error(), "tile uses YAML anchors/aliases; edit the file directly") {
+			t.Errorf("put %s: err = %v", id, err)
+		}
+		if _, err := DeleteTile(doc, id); !errors.Is(err, ErrUnsafeEdit) {
+			t.Errorf("delete %s: err = %v", id, err)
+		}
+		if _, err := MoveTile(doc, id, Pos{0, 0, -1}); !errors.Is(err, ErrUnsafeEdit) {
+			t.Errorf("move %s: err = %v", id, err)
+		}
+	}
+	if _, err := PutTile(doc, "p0-g0-t3", map[string]any{"title": "X", "widget": "stat"}); err != nil {
+		t.Errorf("D: %v", err)
+	}
 }

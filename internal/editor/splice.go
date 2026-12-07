@@ -62,7 +62,7 @@ func isComment(l string) bool { return strings.HasPrefix(strings.TrimLeft(l, " \
 // owned by column col. The block extends at least to line minLast (inclusive).
 func (d *textDoc) blockRange(start, col, minLast int) (int, int) {
 	end := len(d.lines)
-	for j := start + 1; j < len(d.lines); j++ {
+	for j := max(start, minLast) + 1; j < len(d.lines); j++ {
 		l := d.lines[j]
 		if isBlank(l) || isComment(l) {
 			continue
@@ -85,10 +85,16 @@ func (d *textDoc) ownedRange(start, end, col int) (int, int) {
 	for start > 0 && isComment(d.lines[start-1]) && indentOf(d.lines[start-1]) == col {
 		start--
 	}
+	return start, d.footEnd(end, col)
+}
+
+// footEnd extends end over the comment lines directly below that are
+// indented deeper than col.
+func (d *textDoc) footEnd(end, col int) int {
 	for end < len(d.lines) && isComment(d.lines[end]) && indentOf(d.lines[end]) > col {
 		end++
 	}
-	return start, end
+	return end
 }
 
 // headStart returns the first line of the head comment above line start.
@@ -152,7 +158,7 @@ func (d *textDoc) itemBlock(n *yaml.Node) (start, end, col int, ok bool) {
 	if !ok {
 		return 0, 0, 0, false
 	}
-	start, end = d.blockRange(line, col, lastLine(n))
+	start, end = d.blockRange(line, col, d.lastLine(n))
 	return start, end, col, true
 }
 
@@ -164,24 +170,100 @@ func (d *textDoc) entryBlock(k, v *yaml.Node) (start, end, col int, prefix strin
 		return 0, 0, 0, "", false
 	}
 	col = k.Column - 1
-	start, end = d.blockRange(k.Line-1, col, max(lastLine(k), lastLine(v)))
+	start, end = d.blockRange(k.Line-1, col, max(d.lastLine(k), d.lastLine(v)))
 	return start, end, col, prefix, true
 }
 
-// lastLine returns a lower bound for the last line (0-based) of n's text.
-func lastLine(n *yaml.Node) int {
+// lastLine returns the last line (0-based) of n's text as far as it can be
+// determined: block scalars by their indented content, flow collections and
+// quoted scalars by their closing character.
+func (d *textDoc) lastLine(n *yaml.Node) int {
 	last := n.Line - 1
-	if n.Kind == yaml.ScalarNode && n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
-		c := strings.Count(n.Value, "\n")
-		if !strings.HasSuffix(n.Value, "\n") {
-			c++
+	switch {
+	case n.Kind == yaml.ScalarNode && n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0:
+		last = max(last, d.blockScalarEnd(n.Line-1, n.Value))
+	case n.Kind == yaml.ScalarNode && n.Style&(yaml.SingleQuotedStyle|yaml.DoubleQuotedStyle) != 0,
+		n.Kind != yaml.ScalarNode && n.Style&yaml.FlowStyle != 0:
+		if l, ok := d.closeLine(n.Line-1, n.Column-1); ok {
+			last = max(last, l)
 		}
-		last += c
 	}
 	for _, c := range n.Content {
-		last = max(last, lastLine(c))
+		last = max(last, d.lastLine(c))
 	}
 	return last
+}
+
+// blockScalarEnd returns the last non-blank content line of the block scalar
+// whose indicator is on line l.
+func (d *textDoc) blockScalarEnd(l int, value string) int {
+	if strings.TrimSpace(value) == "" {
+		return l
+	}
+	last, ind := l, -1
+	for j := l + 1; j < len(d.lines); j++ {
+		if isBlank(d.lines[j]) {
+			continue
+		}
+		if ind < 0 {
+			ind = indentOf(d.lines[j])
+		}
+		if indentOf(d.lines[j]) < ind {
+			break
+		}
+		last = j
+	}
+	return last
+}
+
+// closeLine returns the line of the character closing the flow collection or
+// quoted scalar that opens at line l, rune column c.
+func (d *textDoc) closeLine(l, c int) (int, bool) {
+	if l < 0 || l >= len(d.lines) {
+		return 0, false
+	}
+	r := []rune(d.lines[l])
+	if c < 0 || c >= len(r) || !strings.ContainsRune("{[\"'", r[c]) {
+		return 0, false
+	}
+	depth, quote := 0, rune(0)
+	prev := ' ' // last non-space rune outside quotes
+	for ; l < len(d.lines); l, c = l+1, 0 {
+		r = []rune(d.lines[l])
+		for i := c; i < len(r); i++ {
+			ch := r[i]
+			switch {
+			case quote == '"' && ch == '\\':
+				i++
+			case quote == '\'' && ch == '\'' && i+1 < len(r) && r[i+1] == '\'':
+				i++
+			case quote != 0 && ch == quote:
+				quote = 0
+				if depth == 0 {
+					return l, true
+				}
+			case quote != 0:
+			case ch == '#' && (i == 0 || r[i-1] == ' ' || r[i-1] == '\t'):
+				i = len(r)
+			case (ch == '"' || ch == '\'') && strings.ContainsRune("{[,: ", prev):
+				quote = ch
+			case ch == '{' || ch == '[':
+				depth++
+			case ch == '}' || ch == ']':
+				depth--
+				if depth == 0 {
+					return l, true
+				}
+			}
+			if ch != ' ' && ch != '\t' && quote == 0 {
+				prev = ch
+			}
+		}
+		if quote == 0 {
+			prev = ' '
+		}
+	}
+	return 0, false
 }
 
 // encodeLines encodes n with indent 2 and returns its lines.
@@ -296,6 +378,9 @@ type parsedDoc struct {
 }
 
 func parseDoc(doc []byte) (*parsedDoc, error) {
+	if err := checkSingleDocument("document", doc); err != nil {
+		return nil, err
+	}
 	var root yaml.Node
 	if err := yaml.Unmarshal(doc, &root); err != nil {
 		return nil, fmt.Errorf("parse: %w", err)
@@ -330,11 +415,14 @@ func (p *parsedDoc) ensureTop() *yaml.Node {
 // finish returns spliced if it decodes to the edited tree, else the whole
 // tree re-encoded. spliced == nil means no splice was possible.
 func (p *parsedDoc) finish(spliced []byte) ([]byte, error) {
-	if spliced != nil && p.matches(spliced) {
-		return spliced, nil
+	if spliced != nil {
+		if p.matches(spliced) {
+			return spliced, nil
+		}
+		return nil, ErrUnsafeEdit
 	}
 	if onFallback != nil {
-		onFallback(spliced != nil)
+		onFallback()
 	}
 	out, err := p.encodeAll()
 	if err != nil {
@@ -350,10 +438,24 @@ func (p *parsedDoc) finish(spliced []byte) ([]byte, error) {
 // the meaning of other parts of the document.
 var ErrUnsafeEdit = errors.New("document cannot be rewritten safely; edit the file by hand")
 
+// unsafeError is an ErrUnsafeEdit with a specific message.
+type unsafeError struct{ msg string }
+
+func (e unsafeError) Error() string        { return e.msg }
+func (e unsafeError) Is(target error) bool { return target == ErrUnsafeEdit }
+
+// usesAnchors reports whether n or a descendant has an anchor, is an alias
+// or is a merge key; such nodes cannot be edited in isolation.
+func usesAnchors(n *yaml.Node) bool {
+	if n.Anchor != "" || n.Kind == yaml.AliasNode || n.Kind == yaml.ScalarNode && n.ShortTag() == "!!merge" {
+		return true
+	}
+	return slices.ContainsFunc(n.Content, usesAnchors)
+}
+
 // onFallback, if set (tests), is called whenever the whole document is
-// re-encoded; rejected reports that a splice was made but did not decode to
-// the edited tree.
-var onFallback func(rejected bool)
+// re-encoded.
+var onFallback func()
 
 func (p *parsedDoc) matches(b []byte) bool {
 	var got, want any

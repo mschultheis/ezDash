@@ -2,6 +2,7 @@ package editor
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -88,5 +89,28 @@ func TestTextDocKeepsBytesOutsideSplice(t *testing.T) {
 	got = string(d.splice(3, 3, []string{"d: 4"}))
 	if got != "a: 1\r\nb: 2\nc: 3\r\nd: 4" {
 		t.Fatalf("append: got %q", got)
+	}
+}
+
+func TestRejectedSpliceIsAnError(t *testing.T) {
+	p, err := parseDoc([]byte("a: 1\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.finish([]byte("a: 2\n")); !errors.Is(err, ErrUnsafeEdit) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMultiDocumentRefused(t *testing.T) {
+	doc := []byte("pages: []\n---\nsources: {}\n")
+	if _, _, err := GetTile(doc, "x"); err == nil || errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetTile: err = %v", err)
+	}
+	if _, err := InsertTile(doc, Pos{0, 0, 0}, map[string]any{"title": "x"}); err == nil {
+		t.Fatal("InsertTile accepted multi-doc")
+	}
+	if _, err := ListSources(doc); err == nil {
+		t.Fatal("ListSources accepted multi-doc")
 	}
 }
