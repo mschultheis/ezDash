@@ -51,7 +51,25 @@ func loadKey(path string) ([]byte, error) {
 	if len(key) != keySize {
 		return nil, fmt.Errorf("session key %s: want %d bytes, got %d", path, keySize, len(key))
 	}
+	if err := tightenPerm(filepath.Dir(path), 0o700); err != nil {
+		return nil, fmt.Errorf("session key directory %s: %w", filepath.Dir(path), err)
+	}
+	if err := tightenPerm(path, 0o600); err != nil {
+		return nil, fmt.Errorf("session key %s: %w", path, err)
+	}
 	return key, nil
+}
+
+// tightenPerm chmods path to mode if it has any group/other permission bits.
+func tightenPerm(path string, mode fs.FileMode) error {
+	st, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if st.Mode().Perm()&0o077 == 0 {
+		return nil
+	}
+	return os.Chmod(path, mode)
 }
 
 // createKey writes a fresh random key via a temp file and a hard link, so a

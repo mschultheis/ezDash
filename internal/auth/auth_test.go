@@ -286,3 +286,14 @@ func TestClientIP(t *testing.T) {
 	}
 	Eq(t, f.svc.ClientIP(req("garbage")), netip.Addr{})
 }
+
+func TestCheckPasswordNonBcryptHash(t *testing.T) {
+	f := newFixture(t, loginCfg())
+	f.env["EZDASH_SECRET_ADMIN_HASH"] = "plaintext-not-bcrypt"
+	Require(t, !f.svc.CheckPassword("admin", "plaintext-not-bcrypt"), "non-bcrypt hash accepted (right user)")
+	Require(t, !f.svc.CheckPassword("bob", "plaintext-not-bcrypt"), "non-bcrypt hash accepted (wrong user)")
+	// The dummy comparison really runs: it takes bcrypt time, not microseconds.
+	start := time.Now()
+	f.svc.CheckPassword("admin", "x")
+	Require(t, time.Since(start) > 20*time.Millisecond, "no bcrypt work for invalid hash")
+}

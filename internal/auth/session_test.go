@@ -233,3 +233,27 @@ func TestMaybeRenew(t *testing.T) {
 	f.svc.MaybeRenew(w, withCookie(c), Principal{User: "carol", Method: "proxy", Role: RoleEditor})
 	Eq(t, len(w.Result().Cookies()), 0)
 }
+
+func TestKeyFileLoosePermsTightened(t *testing.T) {
+	f := newFixture(t, loginCfg())
+	c := issue(t, f, req("192.168.1.5:5000"), "admin")
+	dir := strings.TrimSuffix(f.keyFile, "/session.key")
+	if err := os.Chmod(f.keyFile, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.svc = f.newService()
+	Eq(t, f.svc.Identify(withCookie(c)).Role, RoleEditor)
+	st, err := os.Stat(f.keyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	Eq(t, st.Mode().Perm(), os.FileMode(0o600))
+	dst, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	Eq(t, dst.Mode().Perm(), os.FileMode(0o700))
+}

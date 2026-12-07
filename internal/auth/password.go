@@ -55,7 +55,10 @@ func (s *Service) CheckPassword(user, pass string) bool {
 	hash, valid := dummyHash, false
 	if cfg := s.config(); cfg != nil && cfg.Login != nil {
 		userOK := subtle.ConstantTimeCompare([]byte(user), []byte(cfg.Login.Username)) == 1
-		if h, ok := s.passwordHash(cfg.Login.PasswordHash); ok && userOK {
+		h, ok := s.passwordHash(cfg.Login.PasswordHash)
+		// A hash that is not valid bcrypt would make the comparison return
+		// instantly; use the dummy instead so timing never depends on it.
+		if _, err := bcrypt.Cost([]byte(h)); ok && err == nil && userOK {
 			hash, valid = h, true
 		}
 	}
