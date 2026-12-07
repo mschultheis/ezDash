@@ -22,6 +22,9 @@ const (
 	maxH = 6
 )
 
+// maxStatValues is the most values a stat tile can show.
+const maxStatValues = 3
+
 var widgets = map[string]bool{"stat": true, "timeseries": true, "status": true, "link": true}
 
 type rawSettings struct {
@@ -238,6 +241,9 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 	}
 	if t.Widget == "stat" && len(r.Values) == 0 {
 		return t, errors.New("stat widget requires values")
+	}
+	if t.Widget == "stat" && len(r.Values) > maxStatValues {
+		return t, fmt.Errorf("stat widget allows at most %d values, got %d", maxStatValues, len(r.Values))
 	}
 	if t.Widget == "timeseries" && len(r.Series) == 0 {
 		return t, errors.New("timeseries widget requires series")

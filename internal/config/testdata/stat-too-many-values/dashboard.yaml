@@ -1,0 +1,15 @@
+pages:
+  - name: P
+    groups:
+      - name: G
+        tiles:
+          - title: ok
+            widget: link
+            href: http://x
+          - title: bad
+            widget: stat
+            values:
+              - {source: vm, query: a}
+              - {source: vm, query: b}
+              - {source: vm, query: c}
+              - {source: vm, query: d}

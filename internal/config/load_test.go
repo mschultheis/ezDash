@@ -55,6 +55,7 @@ func TestLoadRejects(t *testing.T) {
 		"unknown-widget":       `dashboard.yaml: pages[0].groups[0].tiles[1]: unknown widget "gauge"`,
 		"timeseries-no-series": `dashboard.yaml: pages[0].groups[0].tiles[1]: timeseries widget requires series`,
 		"stat-no-values":       `dashboard.yaml: pages[0].groups[0].tiles[1]: stat widget requires values`,
+		"stat-too-many-values": `dashboard.yaml: pages[0].groups[0].tiles[1]: stat widget allows at most 3 values, got 4`,
 		"duplicate-id":         `dashboard.yaml: pages[0].groups[0].tiles[2]: duplicate id "a"`,
 		"invalid-size":         `dashboard.yaml: pages[0].groups[0].tiles[1]: size:`,
 		"unknown-source-type":  `sources.yaml: sources.vm: unknown type "influx"`,
