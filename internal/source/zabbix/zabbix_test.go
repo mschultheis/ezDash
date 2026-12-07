@@ -210,6 +210,16 @@ func TestNotNumeric(t *testing.T) {
 	testutil.Eq(t, err.Error(), `item "agent.version" on "nas01" is not numeric`)
 }
 
+func TestWildcardSkipsNonNumeric(t *testing.T) {
+	f := newFake(t, "7.0.6", `[
+ {"itemid":"1","name":"a","key_":"agent.hostname","value_type":"1","units":"","lastvalue":"nas","lastclock":"1"},
+ {"itemid":"2","name":"b","key_":"agent.ping","value_type":"3","units":"","lastvalue":"1","lastclock":"1"}]`)
+	got, err := f.client(t).Instant(context.Background(), "h:agent.*")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, len(got), 1)
+	testutil.Eq(t, got[0].Labels["key"], "agent.ping")
+}
+
 func TestNoItems(t *testing.T) {
 	f := newFake(t, "7.0.6", `[]`)
 	got, err := f.client(t).Instant(context.Background(), "h:k")
@@ -235,7 +245,7 @@ func TestHTTPStatusWithoutRPCError(t *testing.T) {
 	testutil.Require(t, err == nil, err)
 	_, err = c.Instant(context.Background(), "h:k")
 	testutil.Require(t, err != nil, "expected error")
-	testutil.Eq(t, err.Error(), "HTTP 502")
+	testutil.Eq(t, err.Error(), "zabbix: HTTP 502")
 }
 
 func TestInvalidJSON(t *testing.T) {

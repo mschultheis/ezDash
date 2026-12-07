@@ -96,7 +96,7 @@ func (c *Client) rpc(ctx context.Context, method string, params any, withAuth, b
 		return c.h.Redact(fmt.Errorf("zabbix: %s", msg))
 	}
 	if status < 200 || status > 299 {
-		return fmt.Errorf("HTTP %d", status)
+		return fmt.Errorf("zabbix: HTTP %d", status)
 	}
 	if jsonErr != nil {
 		return errors.New("zabbix: invalid JSON response")
@@ -187,7 +187,8 @@ func (it item) labels() map[string]string {
 	return map[string]string{"key": it.Key, "name": it.Name}
 }
 
-// items resolves a query to its items, sorted by key.
+// items resolves a query to its numeric items, sorted by key. A wildcard
+// query skips non-numeric items; an exact key that is not numeric is an error.
 func (c *Client) items(ctx context.Context, q Query) ([]item, error) {
 	params := map[string]any{
 		"output": []string{"itemid", "name", "key_", "value_type", "units", "lastvalue", "lastclock"},
@@ -204,7 +205,16 @@ func (c *Client) items(ctx context.Context, q Query) ([]item, error) {
 		return nil, err
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Key < items[j].Key })
-	return items, nil
+	out := items[:0]
+	for _, it := range items {
+		switch {
+		case it.numeric():
+			out = append(out, it)
+		case !q.Wildcard:
+			return nil, c.h.Redact(fmt.Errorf("item %q on %q is not numeric", it.Key, q.Host))
+		}
+	}
+	return out, nil
 }
 
 // Instant returns the latest value of every item matching query
@@ -220,9 +230,6 @@ func (c *Client) Instant(ctx context.Context, query string) ([]source.Sample, er
 	}
 	out := make([]source.Sample, 0, len(items))
 	for _, it := range items {
-		if !it.numeric() {
-			return nil, c.h.Redact(fmt.Errorf("item %q on %q is not numeric", it.Key, q.Host))
-		}
 		s := source.Sample{Labels: it.labels()}
 		if it.LastClock != "0" {
 			if v, err := strconv.ParseFloat(it.LastValue, 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) {

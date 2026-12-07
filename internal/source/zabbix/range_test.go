@@ -145,6 +145,17 @@ func TestRangeNotNumeric(t *testing.T) {
 	testutil.Eq(t, err.Error(), `item "agent.version" on "nas01" is not numeric`)
 }
 
+func TestRangeWildcardSkipsNonNumeric(t *testing.T) {
+	f := newRangeFake(t, `[
+	 {"itemid":"1","name":"A","key_":"a.k","value_type":"0"},
+	 {"itemid":"2","name":"V","key_":"v.k","value_type":"4"}]`)
+	f.history[0] = `[{"itemid":"1","clock":"1000","value":"1","ns":"0"}]`
+	got, err := f.client(t).Range(context.Background(), "h:*.k", time.Unix(900, 0), time.Unix(1200, 0), time.Minute)
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, len(got), 1)
+	testutil.Eq(t, got[0].Labels["key"], "a.k")
+}
+
 func TestRangeEmpty(t *testing.T) {
 	f := newRangeFake(t, `[]`)
 	got, err := f.client(t).Range(context.Background(), "h:k", time.Unix(0, 0), time.Unix(60, 0), time.Minute)

@@ -147,7 +147,9 @@ name. The key may contain `:` and brackets, e.g. `nas01:net.if.in["eth0"]`.
 
 - A `*` in the key is a wildcard search (`nas01:net.if.*`). If several items
   match, each becomes its own series (or sample), labelled with the item key and
-  item name (the host is fixed by the query).
+  item name (the host is fixed by the query). Non-numeric items (text, log)
+  matched by a wildcard are skipped; an exact key that is not numeric is an
+  error.
 - Ranges up to 48 h use `history.get`; longer ranges use `trend.get`.
 - Auth: a bearer token from Zabbix 6.4 on; older versions take the token in the
   `auth` body field. The `token` is required and only accepted as a secret

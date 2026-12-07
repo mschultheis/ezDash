@@ -2,7 +2,6 @@ package zabbix
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"sort"
 	"strconv"
@@ -79,11 +78,6 @@ func (c *Client) Range(ctx context.Context, query string, start, end time.Time, 
 	items, err := c.items(ctx, q)
 	if err != nil {
 		return nil, err
-	}
-	for _, it := range items {
-		if !it.numeric() {
-			return nil, c.h.Redact(fmt.Errorf("item %q on %q is not numeric", it.Key, q.Host))
-		}
 	}
 	byItem := map[string][]rawPoint{}
 	if len(items) > 0 {
