@@ -3,3 +3,4 @@ web/dist/*
 !web/dist/.placeholder
 node_modules/
 /ezdash
+examples/dev/.data/

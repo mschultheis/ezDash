@@ -153,6 +153,7 @@ just image   # multi-arch (amd64 + arm64) container build
 ## History, http, script, list
 
 - [History](docs/history.md): on-disk time-series history behind graphs
+- [`list` widget](docs/widgets/list.md)
 - [`http` source](docs/sources/http.md)
 - [`script` source](docs/sources/script.md)
 - [JSONPath subset](docs/sources/jsonpath.md)

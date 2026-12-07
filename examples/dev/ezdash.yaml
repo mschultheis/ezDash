@@ -3,3 +3,9 @@
 title: Home
 theme: graphite
 default_interval: 10s
+# History is written to $EZDASH_DATA_DIR/history.ezh (`just dev` uses a temp dir);
+# without it, to examples/dev/.data/. Shown here with its defaults.
+history:
+  retention: 7d
+  raw: 24h
+  resolution: 5m

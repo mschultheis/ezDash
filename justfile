@@ -1,6 +1,6 @@
 # The server reads examples/dev directly, so YAML edits there live-reload; it
 # never writes to a non-empty config dir (no editor yet). Vite proxies /api.
-# Dev loop: fakeprom :9099 + server :8080 (examples/dev) + Vite :5173; Ctrl-C stops all
+# Dev loop: fakeprom :9099 + fakejson :9098 + server :8080 (examples/dev) + Vite :5173; Ctrl-C stops all
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -9,10 +9,12 @@ dev:
     trap cleanup EXIT
     trap 'exit 130' INT TERM
     go build -o "$tmp/fakeprom" ./internal/devtools/fakeprom
+    go build -o "$tmp/fakejson" ./internal/devtools/fakejson
     go build -o "$tmp/ezdash" ./cmd/ezdash
     [ -d web/node_modules ] || (cd web && npm ci)
     "$tmp/fakeprom" -addr :9099 &
-    EZDASH_CONFIG_DIR="$PWD/examples/dev" EZDASH_SEED_DIR="$tmp/no-seed" EZDASH_LISTEN=:8080 "$tmp/ezdash" &
+    "$tmp/fakejson" -addr :9098 &
+    EZDASH_DATA_DIR="$tmp/data" EZDASH_CONFIG_DIR="$PWD/examples/dev" EZDASH_SEED_DIR="$tmp/no-seed" EZDASH_LISTEN=:8080 "$tmp/ezdash" &
     (cd web && exec ./node_modules/.bin/vite) &
     wait
 

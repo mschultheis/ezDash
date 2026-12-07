@@ -176,6 +176,57 @@ pages:
                 unit: s
                 decimals: 0
 
+          - id: api
+            title: api
+            icon: J
+            widget: stat
+            size: 3x2
+            sparkline: true
+            values:
+              - label: CPU
+                source: api
+                query: '/status $.cpu'
+                unit: "%"
+                decimals: 0
+              - label: Version
+                source: api
+                query: '/status $.version'
+
+          - id: services
+            title: Dienste
+            icon: ☰
+            widget: list
+            size: 3x2
+            sparkline: true
+            values:
+              - source: api
+                query: '/status $.items[*].cpu by @.name'
+                unit: "%"
+                decimals: 0
+                warn: 70
+
+          - id: script
+            title: Script
+            icon: $
+            widget: list
+            size: 2x2
+            values:
+              - source: demo
+                query: "*"
+                decimals: 1
+
+          - id: queue
+            title: Queue
+            icon: ≡
+            widget: timeseries
+            size: 4x2
+            range: 1h
+            series:
+              - label: queue
+                source: demo
+                query: queue
+                decimals: 0
+
           - id: docs
             title: ezDash Docs
             icon: 📘
