@@ -1,3 +1,5 @@
+import 'uplot/dist/uPlot.min.css'
+import './app.css'
 import { mount } from 'svelte'
 import App from './App.svelte'
 

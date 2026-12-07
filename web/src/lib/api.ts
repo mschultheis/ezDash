@@ -1,7 +1,7 @@
 import type { Dashboard, RangeResult, TileState } from './types'
 
-async function getJSON<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { Accept: 'application/json' } })
+async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { headers: { Accept: 'application/json' }, signal })
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`.trim()
     try {
@@ -19,5 +19,8 @@ export const getDashboard = (): Promise<Dashboard> => getJSON('/api/dashboard')
 
 export const getState = (): Promise<TileState[]> => getJSON('/api/state')
 
-export const getRange = (id: string, range = '6h'): Promise<RangeResult> =>
-  getJSON(`/api/tiles/${encodeURIComponent(id)}/range?range=${encodeURIComponent(range)}`)
+export const getRange = (id: string, range = '6h', signal?: AbortSignal): Promise<RangeResult> =>
+  getJSON(
+    `/api/tiles/${encodeURIComponent(id)}/range?range=${encodeURIComponent(range)}`,
+    signal,
+  )

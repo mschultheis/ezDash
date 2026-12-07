@@ -1,0 +1,8 @@
+# DEV ONLY - `vm` points at the fake Prometheus (internal/devtools/fakeprom).
+# The fake answers any query with a smooth sine curve; the "# fake <base> <amp>"
+# PromQL comment at the end of a query sets its scale (ignored by real Prometheus).
+sources:
+  vm:
+    type: prometheus
+    url: http://localhost:9099
+    timeout: 5s

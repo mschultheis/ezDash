@@ -1,0 +1,5 @@
+# DEV ONLY - configuration for `just dev` (fake Prometheus on :9099).
+# Not embedded and never used as seed; the production examples live in examples/config.
+title: Home
+theme: graphite
+default_interval: 10s

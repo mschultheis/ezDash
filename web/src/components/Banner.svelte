@@ -1,0 +1,65 @@
+<script lang="ts">
+  import { S } from '../lib/strings'
+
+  interface Props {
+    noAuth: boolean
+    configError: string | null
+    /** error loading the dashboard itself */
+    loadError?: string | null
+  }
+  let { noAuth, configError, loadError = null }: Props = $props()
+</script>
+
+{#if loadError}
+  <div class="banner bad" role="alert"><b>{S.loadError}</b> {loadError}</div>
+{/if}
+{#if configError}
+  <div class="banner bad" role="alert"><b>{S.configError}</b> <code>{configError}</code></div>
+{/if}
+{#if noAuth}
+  <div class="banner info" role="note"><span class="ic" aria-hidden="true">!</span>{S.noAuth}</div>
+{/if}
+
+<style>
+  .banner {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    border: 1px solid var(--ez-line);
+    border-radius: var(--ez-radius);
+    padding: 7px 12px;
+    margin: 0 0 var(--ez-gap);
+    font-size: 12px;
+    color: var(--ez-muted);
+    background: var(--ez-tile);
+    overflow-wrap: anywhere;
+  }
+  .ic {
+    align-self: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--ez-page);
+    background: var(--ez-warn);
+    flex: none;
+  }
+  .bad {
+    color: var(--ez-text);
+    border-color: var(--ez-bad);
+    background: color-mix(in srgb, var(--ez-bad) 12%, var(--ez-tile));
+  }
+  .bad b {
+    color: var(--ez-bad);
+    font-weight: 600;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    white-space: pre-wrap;
+  }
+</style>

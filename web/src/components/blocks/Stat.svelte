@@ -1,0 +1,89 @@
+<script lang="ts">
+  import { formatValue } from '../../lib/format'
+  import type { Status } from '../../lib/types'
+
+  interface Props {
+    label: string
+    value: number | null
+    unit: string
+    decimals?: number
+    status?: Status
+    /** big: large number below the label; inline: label and value on one line */
+    variant?: 'big' | 'normal' | 'inline'
+    /** optional coloured swatch before the label (graph legend) */
+    swatch?: string
+  }
+  let { label, value, unit, decimals, status = 'unknown', variant = 'normal', swatch }: Props =
+    $props()
+
+  const f = $derived(formatValue(value, unit, decimals))
+</script>
+
+<div class="stat {variant}" class:warn={status === 'warn'} class:bad={status === 'error'}>
+  {#if label}
+    <div class="lbl">
+      {#if swatch}<i class="sw" style:background={swatch}></i>{/if}{label}
+    </div>
+  {/if}
+  <div class="v">
+    {f.text}{#if f.unit}<span class="unit">{f.unit}</span>{/if}
+  </div>
+</div>
+
+<style>
+  .stat {
+    min-width: 0;
+  }
+  .lbl {
+    color: var(--ez-muted);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sw {
+    display: inline-block;
+    width: 8px;
+    height: 3px;
+    border-radius: 2px;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .v {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .big .v {
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .unit {
+    color: var(--ez-muted);
+    font-size: 12px;
+    font-weight: 500;
+    margin-left: 3px;
+    letter-spacing: 0;
+  }
+  .inline {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .inline .lbl {
+    flex: none;
+    max-width: 50%;
+  }
+  .warn .v {
+    color: var(--ez-warn);
+  }
+  .bad .v {
+    color: var(--ez-bad);
+  }
+</style>

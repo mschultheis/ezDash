@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
@@ -18,6 +19,11 @@ import (
 	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/theme"
 )
+
+func init() {
+	// Not in every system mime table; the PWA manifest needs the right type.
+	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
+}
 
 // Engine is the part of the engine the server needs.
 type Engine interface {

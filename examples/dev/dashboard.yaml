@@ -1,0 +1,205 @@
+# DEV ONLY - mirrors the Bento mockup (docs/mockups/look-directions.html, variant B)
+# against the fake Prometheus. Queries are illustrative; the trailing
+# "# fake <base> <amplitude>" comment only steers the fake data.
+pages:
+  - name: Home
+    groups:
+      - name: Übersicht
+        tiles:
+          - id: wan
+            title: WAN · nfSensei
+            icon: ⇅
+            href: https://nfsense.example.invalid
+            widget: timeseries
+            size: 4x2
+            range: 6h
+            series:
+              - label: in
+                source: vm
+                query: 'rate(wan_rx_bits_total[5m]) # fake 180e6 70e6'
+                unit: bit/s
+                decimals: 0
+              - label: out
+                source: vm
+                query: 'rate(wan_tx_bits_total[5m]) # fake 25e6 12e6'
+                unit: bit/s
+                decimals: 0
+
+          - id: cluster
+            title: Cluster
+            icon: ▦
+            widget: stat
+            size: 2x2
+            values:
+              - label: CPU
+                source: vm
+                query: '100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 # fake 35 30'
+                unit: "%"
+                decimals: 0
+                warn: 80
+                crit: 95
+                max: 100
+              - label: RAM
+                source: vm
+                query: 'avg(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 # fake 70 18'
+                unit: "%"
+                decimals: 0
+                warn: 80
+                max: 100
+
+          - id: argo
+            title: Argo CD
+            icon: A
+            widget: stat
+            size: s
+            values:
+              - label: synced
+                source: vm
+                query: 'count(argocd_app_info{sync_status="Synced"}) # fake 47 2'
+                decimals: 0
+              - label: drift
+                source: vm
+                query: 'count(argocd_app_info{sync_status="OutOfSync"}) or vector(0) # fake 0.4 1.2'
+                decimals: 0
+                warn: 1
+
+          - id: alerts
+            title: Alerts
+            icon: "!"
+            widget: stat
+            size: s
+            values:
+              - label: krit.
+                source: vm
+                query: 'count(ALERTS{alertstate="firing",severity="critical"}) or vector(0) # fake 0 0.5'
+                decimals: 0
+                crit: 1
+              - label: warn
+                source: vm
+                query: 'count(ALERTS{alertstate="firing",severity="warning"}) or vector(0) # fake 2 2'
+                decimals: 0
+                warn: 1
+
+          - id: nas
+            title: Synology NAS
+            icon: ⌂
+            href: https://nas.example.invalid
+            widget: stat
+            size: 3x2
+            sparkline: true
+            range: 6h
+            values:
+              - label: Volume
+                source: vm
+                query: 'synology_volume_used_bytes # fake 8.9e12 0.2e12'
+                unit: bbytes
+                decimals: 1
+                max: 17.59e12
+                warn: 14e12
+              - label: Temp
+                source: vm
+                query: 'synology_temperature_celsius # fake 41 4'
+                unit: °C
+                decimals: 0
+                warn: 55
+
+          - id: technitium
+            title: Technitium
+            icon: D
+            widget: stat
+            size: m
+            sparkline: true
+            values:
+              - label: Anfragen
+                source: vm
+                query: 'sum(rate(technitium_queries_total[5m])) * 60 # fake 410 120'
+                unit: q/min
+                decimals: 0
+
+          - id: homeassistant
+            title: Home Assistant
+            icon: H
+            widget: stat
+            size: 3x2
+            sparkline: true
+            values:
+              - label: Strom
+                source: vm
+                query: 'ha_power_w{entity="house"} # fake 420 160'
+                unit: W
+                decimals: 0
+              - label: Innen
+                source: vm
+                query: 'ha_temperature_c{entity="living"} # fake 21.4 0.8'
+                unit: °C
+                decimals: 1
+              - label: Lichter an
+                source: vm
+                query: 'count(ha_light_on == 1) # fake 3 2'
+                decimals: 0
+
+          - id: sw1
+            title: mikrotik-sw1
+            icon: M
+            widget: stat
+            size: s
+            values:
+              - label: ↓
+                source: vm
+                query: 'rate(mikrotik_rx_bits[5m]) # fake 340e6 90e6'
+                unit: bit/s
+                decimals: 0
+              - label: ↑
+                source: vm
+                query: 'rate(mikrotik_tx_bits[5m]) # fake 51e6 20e6'
+                unit: bit/s
+                decimals: 0
+
+          - id: fakeprom-health
+            title: Fake-Prometheus
+            icon: P
+            widget: status
+            size: s
+            interval: 10s
+            check:
+              http: http://localhost:9099/
+
+          - id: fritz
+            title: FRITZ!Box
+            icon: F
+            widget: stat
+            size: s
+            values:
+              - label: up
+                source: vm
+                query: 'fritzbox_uptime_seconds # fake 1209600 3600'
+                unit: s
+                decimals: 0
+
+          - id: docs
+            title: ezDash Docs
+            icon: 📘
+            widget: link
+            size: s
+            href: https://github.com/mschultheis/ezdash
+
+  - name: Netz
+    groups:
+      - name: WAN
+        show_title: true
+        tiles:
+          - id: wan-24h
+            title: WAN 24 h
+            icon: ⇅
+            widget: timeseries
+            size: xl
+            range: 24h
+            series:
+              - label: in
+                source: vm
+                query: 'rate(wan_rx_bits_total[5m]) # fake 180e6 70e6'
+                unit: bit/s
+              - label: out
+                source: vm
+                query: 'rate(wan_tx_bits_total[5m]) # fake 25e6 12e6'
+                unit: bit/s

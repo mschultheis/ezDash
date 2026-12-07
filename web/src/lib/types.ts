@@ -76,3 +76,6 @@ export interface RangeResult {
   /** data[0] = timestamps, data[1..] = series values (null = gap) */
   data: (number | null)[][]
 }
+
+/** Live stream connection state shown in the header. */
+export type Conn = 'connecting' | 'live' | 'reconnecting'
