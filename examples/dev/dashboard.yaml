@@ -267,3 +267,15 @@ pages:
               - label: eth0
                 source: nd
                 query: 'abs(net.eth0)'
+
+      - name: Vorlagen
+        show_title: true
+        tiles:
+          - template: netdata-host
+            params:
+              url: http://localhost:9097
+          - template: zabbix-host
+            params:
+              url: http://localhost:9098
+              token: ${EZDASH_SECRET_ZABBIX_TOKEN}
+              host: pve01

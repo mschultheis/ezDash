@@ -49,3 +49,12 @@ pages:
           #     - label: load
           #       source: vm
           #       query: node_load1
+          #
+          # widget template tile (built-in templates netdata-host, zabbix-host;
+          # see docs/widget-templates.md; needs a reachable Zabbix, so commented out):
+          # - template: zabbix-host
+          #   params:
+          #     url: https://zabbix.example.com
+          #     token: ${EZDASH_SECRET_ZABBIX_TOKEN}
+          #     host: nas01
+          #   size: xl             # overrides: id, title, icon, href, size, interval, range, check

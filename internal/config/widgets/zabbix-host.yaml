@@ -1,0 +1,17 @@
+ezdash_template: 1
+description: CPU and RAM of a host monitored by Zabbix (template "Linux by Zabbix agent")
+params:
+  url:   { required: true, description: "Zabbix base URL, e.g. https://zabbix.example.com" }
+  token: { required: true, secret: true, description: "API token as a secret reference" }
+  host:  { required: true, description: "technical host name in Zabbix" }
+  title: { default: "{{host}}", description: tile title }
+sources:
+  zbx: { type: zabbix, url: "{{url}}", token: "{{token}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  size: l
+  sparkline: true
+  values:
+    - { label: CPU, source: zbx, query: "{{host}}:system.cpu.util", unit: "%", decimals: 0 }
+    - { label: RAM, source: zbx, query: "{{host}}:vm.memory.utilization", unit: "%", decimals: 0 }
