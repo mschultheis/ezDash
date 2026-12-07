@@ -1,0 +1,275 @@
+{
+  "$id": "https://ezdash.dev/schema/template.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "type": "string",
+      "x-ezdash-label": "Beschreibung"
+    },
+    "ezdash_template": {
+      "enum": [
+        1
+      ],
+      "type": "integer",
+      "x-ezdash-label": "Formatversion"
+    },
+    "params": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "type": "string",
+            "x-ezdash-label": "Standardwert"
+          },
+          "description": {
+            "type": "string",
+            "x-ezdash-label": "Beschreibung"
+          },
+          "required": {
+            "type": "boolean",
+            "x-ezdash-label": "Pflicht"
+          },
+          "secret": {
+            "type": "boolean",
+            "x-ezdash-label": "Secret (nur Verweise)"
+          }
+        },
+        "type": "object"
+      },
+      "propertyNames": {
+        "pattern": "^[a-z_][a-z0-9_]*$"
+      },
+      "type": "object"
+    },
+    "sources": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "x-ezdash-label": "Header",
+            "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
+          },
+          "timeout": {
+            "type": "string",
+            "x-ezdash-label": "Timeout"
+          },
+          "token": {
+            "type": "string",
+            "x-ezdash-label": "API-Token"
+          },
+          "type": {
+            "enum": [
+              "http",
+              "netdata",
+              "prometheus",
+              "zabbix"
+            ],
+            "type": "string",
+            "x-ezdash-label": "Typ"
+          },
+          "url": {
+            "type": "string",
+            "x-ezdash-label": "URL"
+          }
+        },
+        "required": [
+          "type",
+          "url"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "tile": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "additionalProperties": false,
+          "properties": {
+            "http": {
+              "type": "string",
+              "x-ezdash-label": "HTTP-URL"
+            },
+            "tcp": {
+              "type": "string",
+              "x-ezdash-label": "TCP (Host:Port)"
+            }
+          },
+          "type": "object",
+          "x-ezdash-label": "Prüfung"
+        },
+        "href": {
+          "type": "string",
+          "x-ezdash-label": "Link"
+        },
+        "icon": {
+          "type": "string",
+          "x-ezdash-label": "Icon"
+        },
+        "interval": {
+          "type": "string",
+          "x-ezdash-label": "Intervall"
+        },
+        "range": {
+          "type": "string",
+          "x-ezdash-label": "Zeitraum",
+          "x-ezdash-widgets": [
+            "stat",
+            "timeseries",
+            "list"
+          ]
+        },
+        "series": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "below": {
+                "type": "boolean",
+                "x-ezdash-label": "Unterschreiten warnt"
+              },
+              "crit": {
+                "type": "number",
+                "x-ezdash-label": "Kritische Schwelle"
+              },
+              "decimals": {
+                "type": "integer",
+                "x-ezdash-label": "Nachkommastellen"
+              },
+              "label": {
+                "type": "string",
+                "x-ezdash-label": "Beschriftung"
+              },
+              "max": {
+                "type": "number",
+                "x-ezdash-label": "Maximum"
+              },
+              "query": {
+                "type": "string",
+                "x-ezdash-label": "Abfrage"
+              },
+              "source": {
+                "type": "string",
+                "x-ezdash-label": "Quelle"
+              },
+              "unit": {
+                "type": "string",
+                "x-ezdash-label": "Einheit"
+              },
+              "warn": {
+                "type": "number",
+                "x-ezdash-label": "Warnschwelle"
+              }
+            },
+            "required": [
+              "source",
+              "query"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "x-ezdash-label": "Reihen",
+          "x-ezdash-widgets": [
+            "timeseries"
+          ]
+        },
+        "size": {
+          "type": "string",
+          "x-ezdash-label": "Größe"
+        },
+        "sparkline": {
+          "type": "boolean",
+          "x-ezdash-label": "Sparkline",
+          "x-ezdash-widgets": [
+            "stat",
+            "list"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "x-ezdash-label": "Titel"
+        },
+        "values": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "below": {
+                "type": "boolean",
+                "x-ezdash-label": "Unterschreiten warnt"
+              },
+              "crit": {
+                "type": "number",
+                "x-ezdash-label": "Kritische Schwelle"
+              },
+              "decimals": {
+                "type": "integer",
+                "x-ezdash-label": "Nachkommastellen"
+              },
+              "label": {
+                "type": "string",
+                "x-ezdash-label": "Beschriftung"
+              },
+              "max": {
+                "type": "number",
+                "x-ezdash-label": "Maximum"
+              },
+              "query": {
+                "type": "string",
+                "x-ezdash-label": "Abfrage"
+              },
+              "source": {
+                "type": "string",
+                "x-ezdash-label": "Quelle"
+              },
+              "unit": {
+                "type": "string",
+                "x-ezdash-label": "Einheit"
+              },
+              "warn": {
+                "type": "number",
+                "x-ezdash-label": "Warnschwelle"
+              }
+            },
+            "required": [
+              "source",
+              "query"
+            ],
+            "type": "object"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "x-ezdash-label": "Werte",
+          "x-ezdash-widgets": [
+            "stat",
+            "list"
+          ]
+        },
+        "widget": {
+          "enum": [
+            "stat",
+            "timeseries",
+            "status",
+            "link",
+            "list"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Widget-Typ"
+        }
+      },
+      "required": [
+        "widget"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "ezdash_template",
+    "tile"
+  ],
+  "title": "ezDash widget template",
+  "type": "object"
+}

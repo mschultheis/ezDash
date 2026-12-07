@@ -10,11 +10,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/mschultheis/ezdash/examples"
+	"github.com/mschultheis/ezdash/internal/auth"
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/server"
@@ -31,6 +34,9 @@ func env(key, def string) string {
 }
 
 func main() {
+	if len(os.Args) > 1 {
+		os.Exit(runSubcommand(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	slog.SetDefault(log) // also routes the std log package (config reloads) through slog
 	if err := run(log); err != nil {
@@ -56,11 +62,12 @@ func run(log *slog.Logger) error {
 		log.Info("seeded empty config dir", "dir", configDir)
 	}
 
-	store, err := config.NewStore(configDir)
-	if err != nil {
-		return errors.New("loading config from " + configDir + ": " + err.Error())
+	store := config.OpenStore(configDir)
+	cfg, loadErr := store.Current()
+	if cfg == nil {
+		log.Warn("config invalid, serving degraded", "dir", configDir, "err", loadErr)
 	}
-	cfg, _ := store.Current()
+	warnAuthInactive(log, cfg)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -76,11 +83,21 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	srv := server.New(eng, store, configDir, static, server.WithLogger(log))
+	authSvc, err := auth.New(authSettings(store, configDir, resolver, time.Now), resolver,
+		filepath.Join(configDir, ".ezdash", "session.key"), time.Now)
+	if err != nil {
+		return err
+	}
+	if authSvc.NoAuthAcknowledged() {
+		log.Info("authentication disabled on purpose (auth.mode: none); dashboard is viewable by anyone who can reach it, editing is disabled")
+	}
+	srv := server.New(eng, store, configDir, static, server.WithLogger(log), server.WithAuth(authSvc),
+		server.WithEditor(editor.NewStore(configDir, resolver, time.Now)))
 
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {
 		eng.Apply(c, buildSources(log, c, resolver))
 		reloadHistory(log, hist, c)
+		warnAuthInactive(log, c)
 		srv.NotifyConfig()
 	}, func(error) {
 		// Open dashboards reload /api/dashboard and show the config error.
@@ -131,4 +148,20 @@ func buildSources(log *slog.Logger, c *config.Config, r secrets.Resolver) map[st
 		out[name] = s
 	}
 	return out
+}
+
+// warnAuthInactive logs a warning when auth.public_view or auth.editors is
+// set although no sign-in method (proxy or login) is configured: then they
+// have no effect and the dashboard is open to anyone who can reach it.
+func warnAuthInactive(log *slog.Logger, c *config.Config) {
+	if c == nil {
+		return
+	}
+	a := c.Settings.Auth
+	if a.Configured() {
+		return
+	}
+	if a.PublicView || len(a.Editors.Users) > 0 || len(a.Editors.Groups) > 0 {
+		log.Warn("auth is not active: auth.public_view and auth.editors have no effect without auth.proxy or auth.login")
+	}
 }

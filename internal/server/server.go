@@ -15,7 +15,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mschultheis/ezdash/internal/auth"
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/theme"
 )
@@ -80,6 +82,9 @@ type Server struct {
 	ping      time.Duration
 	log       *slog.Logger
 	mux       *http.ServeMux
+	auth      *auth.Service                                 // nil: no access control (everyone is a viewer)
+	gate      func(http.ResponseWriter, *http.Request) bool // false: request answered, stop
+	editor    *editor.Store                                 // nil: no editor API
 
 	cmu     sync.Mutex
 	cfgSubs map[int]chan struct{}
@@ -119,6 +124,7 @@ func New(eng Engine, cfg ConfigSource, configDir string, static fs.FS, opts ...O
 	})
 	m.HandleFunc("GET /readyz", s.handleReady)
 	m.HandleFunc("GET /", s.handleStatic)
+	s.registerM4(m)
 	s.mux = m
 	return s
 }
@@ -129,6 +135,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Content-Security-Policy", csp)
+	if s.gate != nil && !s.gate(w, r) {
+		return
+	}
 	s.mux.ServeHTTP(w, r)
 }
 
@@ -148,6 +157,7 @@ type dashboard struct {
 	Title       string  `json:"title"`
 	Theme       string  `json:"theme"`
 	NoAuth      bool    `json:"noAuth"`
+	NoAuthAck   bool    `json:"noAuthAcknowledged"` // auth.mode: none – no banner
 	ConfigError *string `json:"configError"`
 	Pages       []dPage `json:"pages"`
 }
@@ -219,10 +229,12 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 	return d
 }
 
-func (s *Server) handleDashboard(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	c, err := s.cfg.Current()
+	d := buildDashboard(c, err)
+	s.applyAuth(&d, r)
 	w.Header().Set("Cache-Control", "no-cache")
-	writeJSON(w, http.StatusOK, buildDashboard(c, err))
+	writeJSON(w, http.StatusOK, d)
 }
 
 func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {

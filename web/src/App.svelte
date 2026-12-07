@@ -3,12 +3,35 @@
   import Banner from './components/Banner.svelte'
   import Grid from './components/Grid.svelte'
   import Header from './components/Header.svelte'
+  import Login from './components/Login.svelte'
   import PageBar from './components/PageBar.svelte'
+  import EditBar from './components/edit/EditBar.svelte'
+  import TileEditor from './components/edit/TileEditor.svelte'
+  import SourcesEditor from './components/edit/SourcesEditor.svelte'
+  import FileEditor from './components/edit/FileEditor.svelte'
+  import HistoryPanel from './components/edit/HistoryPanel.svelte'
+  import ConflictDialog from './components/edit/ConflictDialog.svelte'
+  import { closeConflict, closePanel, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
   import { getDashboard, getState } from './lib/api'
+  import { AUTH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, getMe, logout } from './lib/auth'
   import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
+  import { S4 } from './lib/strings_m4'
   import { connect } from './lib/stream'
-  import type { Conn, Dashboard, TileState } from './lib/types'
+  import {
+    ConflictError,
+    canOpenTile,
+    fileOfError,
+    getSchema,
+    getTile,
+    moveTile,
+    previewDashboard,
+    putTile,
+    type EditorSchema,
+    type Pos,
+    type TileObj,
+  } from './lib/editor'
+  import type { Conn, Dashboard, Me, TileState } from './lib/types'
 
   const PAGE_KEY = 'ezdash.page'
 
@@ -17,6 +40,23 @@
   let conn = $state<Conn>('connecting')
   let lastEvent = $state(0)
   let loadError = $state<string | null>(null)
+  let me = $state<Me | null>(null)
+  // Anonymous viewer chose "Anmelden": show the login view instead of the grid.
+  let showLogin = $state(false)
+  /** edit mode toggle */
+  let editRequested = $state(false)
+  // Editor UI only for editors, whatever the toggle says.
+  const editing = $derived(editRequested && me?.role === 'editor')
+  let editSchema = $state<EditorSchema | null>(null)
+  /** open tile editor: a tile id, or a new tile at pos */
+  let editTarget = $state<{ id: string } | { pos: Pos } | null>(null)
+  /** bumped to remount the tile editor (reload its data) */
+  let editorKey = $state(0)
+  /** dashboard with unsaved edits applied (preview) */
+  let preview = $state<Dashboard | null>(null)
+  let editError = $state<string | null>(null)
+  let authError = $state<string | null>(null)
+  let sessionExpired = $state(false)
   let pageName = $state<string | null>(readPage())
 
   function readPage(): string | null {
@@ -42,7 +82,8 @@
     const i = dashboard?.pages.findIndex((p) => p.name === pageName) ?? -1
     return i >= 0 ? i : 0
   })
-  const page = $derived(dashboard?.pages[pageIdx] ?? null)
+  const shown = $derived(preview ?? dashboard)
+  const page = $derived(shown?.pages[pageIdx] ?? null)
 
   // States of the tiles that exist in the current dashboard (all pages).
   const dashboardStates = $derived.by(() => {
@@ -60,6 +101,44 @@
   // Every load gets a sequence number; only the newest load may apply its result.
   let loadSeq = 0
 
+  async function loadMe() {
+    try {
+      me = await getMe()
+    } catch {
+      /* keep the previous state; the dashboard load reports the error */
+    }
+  }
+
+  async function onAuthChange() {
+    showLogin = false
+    editRequested = false
+    resetPanels()
+    authError = null
+    loadError = null
+    lastEvent = 0
+    loadSeq++ // drop results of loads started under the old session
+    dashboard = null
+    states = {}
+    stopStream()
+    await loadMe()
+    if (me && me.role !== 'none') {
+      startStream() // reconnect now instead of waiting for the backoff
+      await load()
+    }
+  }
+
+  async function doLogout() {
+    try {
+      await logout()
+    } catch {
+      authError = S4.logoutFailed
+      return
+    }
+    await onAuthChange()
+  }
+
+  const needsLogin = $derived(me?.role === 'none' || showLogin)
+
   async function load() {
     const seq = ++loadSeq
     try {
@@ -76,9 +155,17 @@
     }
   }
 
-  onMount(() => {
-    void load()
-    return connect({
+  let stopStreamFn: (() => void) | null = null
+
+  function stopStream() {
+    stopStreamFn?.()
+    stopStreamFn = null
+    conn = 'connecting'
+  }
+
+  function startStream() {
+    stopStream()
+    stopStreamFn = connect({
       onState(s) {
         states[s.id] = s
         lastEvent = Date.now()
@@ -88,29 +175,232 @@
       },
       onStatus(s) {
         conn = s
-        // The initial load failed (server down at start): retry once the stream is back.
-        if (s === 'live' && !dashboard) void load()
+        if (s !== 'live') return
+        // Initial loads failed (server down at start): retry once the stream is back.
+        if (!me) void loadMe().then(() => {
+          if (me && me.role !== 'none' && !dashboard) void load()
+        })
+        else if (!dashboard && me.role !== 'none') void load()
       },
     })
+  }
+
+  // ---- edit mode ----
+
+  $effect(() => {
+    if (!editing) {
+      editTarget = null
+      preview = null
+      editError = null
+      resetPanels()
+      return
+    }
+    if (!editSchema)
+      getSchema().then(
+        (s) => (editSchema = s),
+        (e) => {
+          editTarget = null // no editor without a schema: never leave the tiles locked
+          editError = e instanceof Error && e.message ? e.message : S4.loadFailed
+        },
+      )
+  })
+
+  function closeEditor() {
+    editTarget = null
+    preview = null
+  }
+
+  async function afterWrite() {
+    closeEditor()
+    await load() // the server reloads too and sends SSE "config"
+  }
+
+  /** The single conflict hook: diff dialog (base: content the write was based on). */
+  function onConflict(e: ConflictError, base?: string) {
+    showConflict(e, base)
+  }
+
+  /** Conflict "Neu laden": drop own changes, reload the open editor and the dashboard. */
+  async function reloadEditor() {
+    const f = panels.conflict?.err.file
+    if (f) panels.file = f // a reopened files/history panel shows the conflicting file
+    closeConflict()
+    editError = null
+    preview = null
+    editorKey++
+    await load()
+  }
+
+  function writeError(e: unknown) {
+    if (e instanceof ConflictError) onConflict(e)
+    else editError = e instanceof Error && e.message ? e.message : S4.writeFailed
+  }
+
+  /** a sheet (tile editor or panel) is open: no other may open */
+  const sheetOpen = $derived(!!editTarget || !!panels.open)
+  /** config invalid and nothing to show: editors may fix the files directly */
+  const degradedEditor = $derived(me?.role === 'editor' && !!dashboard?.configError && dashboard.pages.length === 0)
+
+  function showPanel(p: Panel) {
+    editError = null
+    openPanel(p)
+  }
+
+  function addTile() {
+    editError = null
+    if (!editSchema) {
+      editError = S4.loadFailed
+      return
+    }
+    if (!page || page.groups.length === 0) {
+      editError = S4.noGroup
+      return
+    }
+    editTarget = { pos: { page: pageIdx, group: 0, index: -1 } }
+  }
+
+  async function moveTo(id: string, _from: Pos, to: Pos) {
+    editError = null
+    try {
+      const doc = await getTile(id)
+      await moveTile(id, to, doc.version)
+      await load()
+    } catch (e) {
+      writeError(e)
+    }
+  }
+
+  async function resizeTo(id: string, w: number, h: number) {
+    editError = null
+    if (dashboard) preview = previewDashboard(dashboard, id, { size: `${w}x${h}` })
+    try {
+      const doc = await getTile(id)
+      await putTile(id, { ...doc.tile, size: `${w}x${h}` }, doc.version)
+      await load()
+    } catch (e) {
+      writeError(e)
+    } finally {
+      if (!editTarget) preview = null
+    }
+  }
+
+  function onPreview(t: TileObj, pos: Pos | null) {
+    if (!dashboard || !editTarget) return
+    preview = previewDashboard(dashboard, 'id' in editTarget ? editTarget.id : null, t, pos ?? undefined)
+  }
+
+  onMount(() => {
+    void loadMe().then(() => {
+      if (me?.role !== 'none') void load()
+    })
+    const onAuthRequired = () => void loadMe()
+    window.addEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+    const onExpired = () => (sessionExpired = true)
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
+    startStream()
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
+      stopStream()
+      window.removeEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+    }
   })
 </script>
 
-<div class="app">
-  <Header title={dashboard?.title || 'ezDash'} states={dashboardStates} {conn} {lastEvent} />
+<div class="app" class:sheet={editing && !!editTarget && !!editSchema}>
+  <Header
+    title={dashboard?.title || 'ezDash'}
+    states={dashboardStates}
+    {conn}
+    {lastEvent}
+    {me}
+    {editing}
+    oneditrequest={() => (editRequested = !editRequested)}
+    onlogin={() => (showLogin = true)}
+    onlogout={doLogout}
+  />
+  {#if sessionExpired}
+    <div class="autherr expired" role="alert">
+      <span>{S4.sessionExpired}</span>
+      <button type="button" onclick={() => location.reload()}>{S4.reload}</button>
+    </div>
+  {/if}
+  {#if authError}<p class="autherr" role="alert">{authError}</p>{/if}
+  {#if editing && !needsLogin}
+    <EditBar
+      locked={sheetOpen}
+      onadd={addTile}
+      onsources={editSchema ? () => showPanel('sources') : undefined}
+      onfiles={() => showPanel('files')}
+      onhistory={() => showPanel('history')}
+      ondone={() => (editRequested = false)}
+    />
+    {#if editError}<p class="autherr" role="alert">{editError}</p>{/if}
+  {/if}
+  {#if needsLogin && me}
+    <Login
+      loginEnabled={me.loginEnabled}
+      onsuccess={onAuthChange}
+      onback={me.role !== 'none' ? () => (showLogin = false) : undefined}
+    />
+  {:else}
   <Banner
     noAuth={dashboard?.noAuth ?? false}
+    noAuthAcknowledged={dashboard?.noAuthAcknowledged ?? false}
     configError={dashboard?.configError ?? null}
+    hasValidConfig={(dashboard?.pages.length ?? 0) > 0}
     {loadError}
+    onedit={degradedEditor && !panels.open ? () => openPanel('files', fileOfError(dashboard?.configError)) : undefined}
   />
   {#if dashboard && dashboard.pages.length > 1}
     <PageBar pages={dashboard.pages} active={pageIdx} onselect={selectPage} />
   {/if}
   {#if page}
     {#key pageIdx}
-      <Grid {page} {states} />
+      <Grid
+        {page}
+        {states}
+        {editing}
+        pageIndex={pageIdx}
+        locked={sheetOpen}
+        onopen={(id) => {
+          if (!editSchema || !canOpenTile(id, sheetOpen)) return
+          editError = null
+          preview = null
+          editTarget = { id }
+        }}
+        onmove={moveTo}
+        onresize={resizeTo}
+      />
     {/key}
   {:else if !dashboard && !loadError}
     <p class="muted">{S.loading}</p>
+  {/if}
+  {/if}
+  {#if editing && editSchema && editTarget}
+    {#key `${editorKey}|${'id' in editTarget ? editTarget.id : 'new'}`}
+      <TileEditor
+        schema={editSchema}
+        id={'id' in editTarget ? editTarget.id : null}
+        newPos={'pos' in editTarget ? editTarget.pos : undefined}
+        groups={page?.groups.map((g) => g.name) ?? []}
+        onpreview={onPreview}
+        onwritten={afterWrite}
+        onclose={closeEditor}
+        onconflict={onConflict}
+      />
+    {/key}
+  {/if}
+  {#key editorKey}
+    {#if panels.open === 'sources' && editing && editSchema}
+      <SourcesEditor schema={editSchema} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {:else if panels.open === 'files' && me?.role === 'editor'}
+      <FileEditor file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {:else if panels.open === 'history' && editing}
+      <HistoryPanel file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {/if}
+  {/key}
+  {#if panels.conflict}
+    <ConflictDialog err={panels.conflict.err} base={panels.conflict.base} onreload={reloadEditor} onclose={closeConflict} />
   {/if}
 </div>
 
@@ -118,6 +408,34 @@
   .app {
     max-width: 1680px;
     margin: 0 auto;
+  }
+  /* keep the grid (preview) visible next to the tile editor sidebar */
+  @media (min-width: 700px) {
+    .app.sheet {
+      padding-right: 420px;
+    }
+  }
+  .autherr {
+    color: var(--ez-bad);
+    font-size: 12px;
+    margin: 0 0 var(--ez-gap);
+  }
+  .expired {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .expired button {
+    font: inherit;
+    font-size: 12px;
+    color: var(--ez-text);
+    background: transparent;
+    border: 1px solid var(--ez-line);
+    border-radius: var(--ez-radius);
+    min-height: 28px;
+    padding: 0 10px;
+    cursor: pointer;
   }
   .muted {
     color: var(--ez-muted);

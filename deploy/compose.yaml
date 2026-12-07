@@ -15,6 +15,9 @@ services:
     # ${EZDASH_SECRET_<NAME>}. Never put real values into this file.
     # environment:
     #   EZDASH_SECRET_VM_TOKEN: ${VM_TOKEN}
+    #   # Login hash for auth.login.password_hash (ezdash hash-password). In a .env
+    #   # file write each $ of the hash as $$.
+    #   EZDASH_SECRET_ADMIN_HASH: ${ADMIN_HASH}
     restart: unless-stopped
 
 volumes:

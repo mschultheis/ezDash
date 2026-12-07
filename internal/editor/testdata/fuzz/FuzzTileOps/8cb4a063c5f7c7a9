@@ -1,0 +1,4 @@
+go test fuzz v1
+string(" pages:\n  -\n    groups:\n      - !0000000 tiles:\n          -         \n           0\n#\n 00000000: {0}")
+int(24)
+int(-142)

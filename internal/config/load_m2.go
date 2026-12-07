@@ -27,7 +27,32 @@ func init() { widgets["list"] = true }
 
 var scriptEnvName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 
-var reservedEnv = map[string]bool{"PATH": true, "HOME": true, "LANG": true, "EZDASH_SCRIPT_FORMAT": true}
+// reservedEnv are script env names a config may not set: those ezDash sets
+// itself, and those that make an interpreter or the dynamic loader run
+// other code (BASH_ENV, LD_PRELOAD, ...). Names with a prefix in
+// reservedEnvPrefixes are refused as well.
+var reservedEnv = map[string]bool{
+	"PATH": true, "HOME": true, "LANG": true, "EZDASH_SCRIPT_FORMAT": true,
+	"BASH_ENV": true, "ENV": true, "SHELLOPTS": true, "BASHOPTS": true, "IFS": true, "PS4": true,
+	"PYTHONSTARTUP": true, "PYTHONPATH": true, "PYTHONHOME": true, "PYTHONINSPECT": true,
+	"PERL5OPT": true, "PERL5LIB": true, "PERLLIB": true,
+	"RUBYOPT": true, "RUBYLIB": true, "NODE_OPTIONS": true, "NODE_PATH": true,
+	"GCONV_PATH": true,
+}
+
+var reservedEnvPrefixes = []string{"LD_", "DYLD_", "BASH_FUNC_"}
+
+func reservedEnvName(k string) bool {
+	if reservedEnv[k] {
+		return true
+	}
+	for _, p := range reservedEnvPrefixes {
+		if strings.HasPrefix(k, p) {
+			return true
+		}
+	}
+	return false
+}
 
 // ParseLongDuration parses a Go duration or "<n>d" (whole days). The result
 // must be positive.
@@ -161,7 +186,7 @@ func checkScriptSource(dir string, sc *SourceConfig, m rawSourceM2, r secrets.Re
 		if !scriptEnvName.MatchString(k) {
 			return fmt.Errorf("env.%s: invalid variable name", k)
 		}
-		if reservedEnv[k] {
+		if reservedEnvName(k) {
 			return fmt.Errorf("env.%s: reserved", k)
 		}
 		if err := r.Check(v); err != nil {

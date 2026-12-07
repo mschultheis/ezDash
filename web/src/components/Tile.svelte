@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import TileHeader from './TileHeader.svelte'
   import LinkWidget from './widgets/LinkWidget.svelte'
   import StatusWidget from './widgets/StatusWidget.svelte'
@@ -14,8 +15,10 @@
     state?: TileState
     /** current time, ticking every 15 s (for the stale age) */
     now: number
+    /** edit-mode layer over the tile */
+    overlay?: Snippet
   }
-  let { tile, state, now }: Props = $props()
+  let { tile, state, now, overlay }: Props = $props()
 
   const stale = $derived(!!state?.stale)
   const age = $derived(stale && state && state.updated > 0 ? ago(now - state.updated) : undefined)
@@ -54,6 +57,7 @@
       <span class="muted">{S.unknownWidget(tile.widget)}</span>
     {/if}
   </div>
+  {@render overlay?.()}
 </section>
 
 <style>
@@ -69,6 +73,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    position: relative;
   }
   .body {
     flex: 1 1 auto;

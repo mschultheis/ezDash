@@ -1,0 +1,4 @@
+auth:
+  proxy: { trusted: [10.0.0.0/8], user_header: X-User, groups_header: X-Groups }
+  login: { username: root, password_hash: "${file:/secrets/admin-hash}", session: 720h }
+  editors: { users: [" carol "], groups: [admins] }
