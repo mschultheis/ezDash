@@ -69,6 +69,7 @@ func run(log *slog.Logger) error {
 	eng := engine.New(time.Now)
 	eng.Apply(cfg, buildSources(log, cfg, resolver))
 	go eng.Run(ctx)
+	hist, waitHistory := setupHistory(ctx, log, eng, configDir, cfg)
 
 	static, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
@@ -78,6 +79,7 @@ func run(log *slog.Logger) error {
 
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {
 		eng.Apply(c, buildSources(log, c, resolver))
+		reloadHistory(log, hist, c)
 		srv.NotifyConfig()
 	}, func(error) {
 		// Open dashboards reload /api/dashboard and show the config error.
@@ -108,6 +110,7 @@ func run(log *slog.Logger) error {
 		_ = hs.Close()
 		return err
 	}
+	waitHistory()
 	return nil
 }
 

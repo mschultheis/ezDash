@@ -7,7 +7,9 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
+	"github.com/mschultheis/ezdash/internal/source/httpjson"
 	"github.com/mschultheis/ezdash/internal/source/prometheus"
+	"github.com/mschultheis/ezdash/internal/source/script"
 	"github.com/mschultheis/ezdash/internal/testutil"
 )
 
@@ -20,4 +22,26 @@ func TestNew(t *testing.T) {
 	var _ source.Ranger = c
 	_, err = New(config.SourceConfig{Name: "n", Type: "nope", URL: "http://h"}, r)
 	testutil.Require(t, err != nil && strings.Contains(err.Error(), "nope"), err)
+}
+
+func TestRegistryHTTPAndScript(t *testing.T) {
+	r := secrets.Resolver{Env: func(string) (string, bool) { return "", false }, Dir: "/x"}
+	dir := t.TempDir()
+	h, err := New(config.SourceConfig{Name: "h", Type: "http", URL: "http://h"}, r)
+	testutil.Require(t, err == nil, err)
+	_, ok := h.(*httpjson.Client)
+	testutil.Require(t, ok, h)
+	_, isQ := h.(source.Querier)
+	testutil.Require(t, isQ, "http must implement Querier")
+	_, isR := h.(source.Ranger)
+	testutil.Require(t, !isR, "http must not implement Ranger")
+
+	s, err := New(config.SourceConfig{Name: "s", Type: "script", Script: config.ScriptOptions{Dir: dir, Command: "x.sh"}}, r)
+	testutil.Require(t, err == nil, err)
+	_, ok = s.(*script.Script)
+	testutil.Require(t, ok, s)
+	_, isQ = s.(source.Querier)
+	testutil.Require(t, isQ, "script must implement Querier")
+	_, isR = s.(source.Ranger)
+	testutil.Require(t, !isR, "script must not implement Ranger")
 }

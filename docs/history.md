@@ -30,6 +30,8 @@ history:
   resolution: 5m     # older points become one average per this interval; default 5m
 ```
 
+Changes to `retention`, `raw` and `resolution` apply on live reload; switching `enabled` needs a restart (ezDash logs a hint once).
+
 Once per hour (and at startup) the history is compacted: points older than `raw` are replaced by their average per `resolution` interval, stamped at the start of the interval, and points older than `retention` are deleted.
 
 Graphs read the history on the same time grid as Prometheus' `query_range`. A grid point shows the average of the points in its step; if the step holds no point, the most recent point of the last 5 minutes (or of the last `resolution`, if that is longer) is used, so a step shorter than the poll interval does not create gaps. Longer outages stay gaps.

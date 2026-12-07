@@ -53,7 +53,7 @@ spec:
               drop: [ALL]
           volumeMounts:
             - name: config
-              mountPath: /config
+              mountPath: /config # also holds the history store (/config/.data/history.ezh)
             # Optional seed config (used only when /config is empty):
             # - name: seed
             #   mountPath: /seed
