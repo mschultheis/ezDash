@@ -14,12 +14,15 @@ type Settings struct {
 	Title           string
 	Theme           string
 	DefaultInterval time.Duration
+	History         History
 }
 
 type SourceConfig struct {
 	Name, Type, URL string
 	Headers         map[string]string
 	Timeout         time.Duration
+	HTTP            HTTPOptions
+	Script          ScriptOptions
 }
 
 type Page struct {

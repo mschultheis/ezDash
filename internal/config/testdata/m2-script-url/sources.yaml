@@ -1,0 +1,5 @@
+sources:
+  backup:
+    type: script
+    command: a.sh
+    url: http://x

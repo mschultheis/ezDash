@@ -1,0 +1,7 @@
+pages:
+  - name: P
+    groups:
+      - name: G
+        tiles:
+          - title: t
+            widget: list

@@ -26,19 +26,22 @@ const (
 const maxStatValues = 3
 
 var widgets = map[string]bool{"stat": true, "timeseries": true, "status": true, "link": true}
+var sourceTypes = map[string]bool{"prometheus": true} // extended via init() in per-milestone files
 
 type rawSettings struct {
-	Title           string `yaml:"title"`
-	Theme           string `yaml:"theme"`
-	DefaultInterval string `yaml:"default_interval"`
+	Title           string     `yaml:"title"`
+	Theme           string     `yaml:"theme"`
+	DefaultInterval string     `yaml:"default_interval"`
+	History         rawHistory `yaml:"history"`
 }
 
 type rawSources struct {
 	Sources map[string]struct {
-		Type    string            `yaml:"type"`
-		URL     string            `yaml:"url"`
-		Headers map[string]string `yaml:"headers"`
-		Timeout string            `yaml:"timeout"`
+		Type        string            `yaml:"type"`
+		URL         string            `yaml:"url"`
+		Headers     map[string]string `yaml:"headers"`
+		Timeout     string            `yaml:"timeout"`
+		rawSourceM2 `yaml:",inline"`
 	} `yaml:"sources"`
 }
 
@@ -148,7 +151,7 @@ func loadSettings(dir string, c *Config) error {
 		return fmt.Errorf("ezdash.yaml: default_interval: %w", err)
 	}
 	c.Settings.DefaultInterval = d
-	return nil
+	return loadHistory(r.History, &c.Settings)
 }
 
 func loadSources(dir string, c *Config, r secrets.Resolver) error {
@@ -158,10 +161,10 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 	}
 	c.Sources = map[string]SourceConfig{}
 	for name, s := range raw.Sources {
-		if s.Type != "prometheus" {
+		if !sourceTypes[s.Type] {
 			return fmt.Errorf("sources.yaml: sources.%s: unknown type %q", name, s.Type)
 		}
-		if s.URL == "" {
+		if s.URL == "" && s.Type != "script" {
 			return fmt.Errorf("sources.yaml: sources.%s: url is required", name)
 		}
 		if err := r.Check(s.URL); err != nil {
@@ -176,7 +179,11 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 		if err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: timeout: %w", name, err)
 		}
-		c.Sources[name] = SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to}
+		sc := SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to}
+		if err := checkSourceM2(dir, name, &sc, s.rawSourceM2, r); err != nil {
+			return err
+		}
+		c.Sources[name] = sc
 	}
 	return nil
 }
@@ -244,6 +251,9 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 	}
 	if t.Widget == "stat" && len(r.Values) > maxStatValues {
 		return t, fmt.Errorf("stat widget allows at most %d values, got %d", maxStatValues, len(r.Values))
+	}
+	if err := checkTileM2(t, r); err != nil {
+		return t, err
 	}
 	if t.Widget == "timeseries" && len(r.Series) == 0 {
 		return t, errors.New("timeseries widget requires series")

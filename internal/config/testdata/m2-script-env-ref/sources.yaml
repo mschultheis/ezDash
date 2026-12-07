@@ -1,0 +1,6 @@
+sources:
+  backup:
+    type: script
+    command: a.sh
+    env:
+      TOKEN: ${HOME}

@@ -1,0 +1,5 @@
+history:
+  retention: 3d
+  raw: 12h
+  resolution: 5m
+  enabled: true

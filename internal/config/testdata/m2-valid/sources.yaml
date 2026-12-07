@@ -1,0 +1,16 @@
+sources:
+  vm:
+    type: prometheus
+    url: http://vm:8428
+  api:
+    type: http
+    url: http://api/${EZDASH_SECRET_API}
+    headers:
+      X-Key: ${EZDASH_SECRET_API}
+  backup:
+    type: script
+    command: backup/age.sh
+    args: ["--repo", "nas"]
+    env:
+      TOKEN: ${EZDASH_SECRET_API}
+    timeout: 10s

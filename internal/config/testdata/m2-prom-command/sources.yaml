@@ -1,0 +1,5 @@
+sources:
+  vm:
+    type: prometheus
+    url: http://x
+    command: a.sh

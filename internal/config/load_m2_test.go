@@ -1,0 +1,87 @@
+package config
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mschultheis/ezdash/internal/secrets"
+	"github.com/mschultheis/ezdash/internal/testutil"
+)
+
+func testResolver(t *testing.T) secrets.Resolver {
+	return secrets.Resolver{Env: func(string) (string, bool) { return "", false }, Dir: t.TempDir()}
+}
+
+func abs(p string) string {
+	a, err := filepath.Abs(p)
+	if err != nil {
+		panic(err)
+	}
+	return a
+}
+
+func TestLoadM2Valid(t *testing.T) {
+	c, err := LoadWith("testdata/m2-valid", testResolver(t))
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, c.Settings.History, History{Retention: 72 * time.Hour, Raw: 12 * time.Hour, Resolution: 5 * time.Minute})
+	h := c.Sources["api"]
+	testutil.Eq(t, h.Type, "http")
+	testutil.Eq(t, h.HTTP.Method, "GET")
+	s := c.Sources["backup"]
+	testutil.Eq(t, s.Script.Command, "backup/age.sh")
+	testutil.Eq(t, s.Script.Dir, filepath.Join(abs("testdata/m2-valid"), "scripts"))
+	testutil.Eq(t, s.Script.Args, []string{"--repo", "nas"})
+	testutil.Eq(t, s.Script.Env["TOKEN"], "${EZDASH_SECRET_API}")
+	testutil.Eq(t, s.Timeout, 10*time.Second)
+	testutil.Eq(t, c.Pages[0].Groups[0].Tiles[0].Widget, "list")
+}
+
+func TestHistoryDefaults(t *testing.T) {
+	c, err := Load("testdata/valid")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, c.Settings.History, History{Retention: 168 * time.Hour, Raw: 24 * time.Hour, Resolution: 5 * time.Minute})
+}
+
+func TestHistoryDisabled(t *testing.T) {
+	var s Settings
+	f := false
+	testutil.Require(t, loadHistory(rawHistory{Enabled: &f}, &s) == nil, "load")
+	testutil.Eq(t, s.History.Disabled, true)
+}
+
+func TestParseLongDuration(t *testing.T) {
+	for in, want := range map[string]time.Duration{"7d": 168 * time.Hour, "36h": 36 * time.Hour, "90d": 90 * 24 * time.Hour} {
+		got, err := ParseLongDuration(in)
+		testutil.Require(t, err == nil, in, ": ", err)
+		testutil.Eq(t, got, want)
+	}
+	for _, bad := range []string{"1.5d", "0d", "d", "-1d", "", "0s"} {
+		_, err := ParseLongDuration(bad)
+		testutil.Require(t, err != nil, "expected error for ", bad)
+	}
+}
+
+func TestLoadM2Rejects(t *testing.T) {
+	cases := map[string]string{
+		"m2-script-dotdot":    `sources.yaml: sources.backup: command: must stay inside the scripts directory`,
+		"m2-script-abs":       `sources.yaml: sources.backup: command: must stay inside the scripts directory`,
+		"m2-script-url":       `sources.yaml: sources.backup: url is not allowed for type script`,
+		"m2-script-env-path":  `sources.yaml: sources.backup: env.PATH: reserved`,
+		"m2-script-env-ref":   `sources.yaml: sources.backup: env.TOKEN: secret reference ${...} not allowed`,
+		"m2-script-timeout":   `sources.yaml: sources.backup: timeout: at most 60s`,
+		"m2-http-no-url":      `sources.yaml: sources.api: url is required`,
+		"m2-http-method":      `sources.yaml: sources.api: method: must be GET or POST`,
+		"m2-prom-command":     `sources.yaml: sources.vm: command is not allowed for type prometheus`,
+		"m2-list-empty":       `dashboard.yaml: pages[0].groups[0].tiles[0]: list widget requires values`,
+		"m2-list-too-many":    `list widget allows at most 20 values, got 21`,
+		"m2-history-bad":      `ezdash.yaml: history: raw must not exceed retention`,
+		"m2-history-too-long": `ezdash.yaml: history: retention: at most 90d`,
+	}
+	for dir, want := range cases {
+		_, err := LoadWith("testdata/"+dir, testResolver(t))
+		testutil.Require(t, err != nil, dir, ": expected error")
+		testutil.Require(t, strings.Contains(err.Error(), want), dir, ": got ", err.Error(), " want ", want)
+	}
+}
