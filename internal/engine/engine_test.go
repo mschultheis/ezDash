@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -395,4 +396,42 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("condition not met in time")
+}
+
+func TestValuesAlwaysJSONArray(t *testing.T) {
+	st := config.Tile{ID: "s", Widget: "status", Interval: iv, Check: &config.Check{HTTP: "http://x"}}
+	e, _ := newEngine(t, cfg(st), map[string]source.Instant{})
+	ch, cancel := e.Subscribe()
+	defer cancel()
+	e.tick(context.Background(), iv)
+	for name, s := range map[string]TileState{"snapshot": e.Snapshot()[0], "event": <-ch} {
+		b, err := json.Marshal(s)
+		testutil.Eq(t, err, nil)
+		testutil.Require(t, strings.Contains(string(b), `"values":[]`), name, ": ", string(b))
+	}
+}
+
+func TestSnapshotIsDeepCopy(t *testing.T) {
+	src := newFake()
+	src.set("q", 1)
+	tile := stat("a", "prom", "q")
+	d := 2
+	tile.Values[0].Decimals, tile.Values[0].Max = &d, f64(100)
+	tile.Check = &config.Check{TCP: "h:1"}
+	e, _ := newEngine(t, cfg(tile), map[string]source.Instant{"prom": src})
+	e.tick(context.Background(), iv)
+	s := e.Snapshot()[0]
+	*s.Values[0].Value, *s.Values[0].Max, *s.Values[0].Decimals = 99, 1, 7
+	s.Check.Up = false
+	a := byID(t, e, "a")
+	testutil.Eq(t, *a.Values[0].Value, 1.0)
+	testutil.Eq(t, *a.Values[0].Max, 100.0)
+	testutil.Eq(t, *a.Values[0].Decimals, 2)
+	testutil.Eq(t, a.Check.Up, true)
+}
+
+func TestEvaluateSkipsUnqueriedBinding(t *testing.T) {
+	old := &TileState{ID: "a", Status: StatusOK, Values: []ValueState{{Value: f64(1), Status: StatusOK}}}
+	got := evaluate(old, stat("a", "prom", "changed"), map[queryKey]*queryResult{}, nil, 1)
+	testutil.Require(t, got == nil, "tile with unqueried binding must be skipped")
 }

@@ -113,8 +113,34 @@ func equalState(a, b TileState) bool {
 func eqF(a, b *float64) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
 func eqI(a, b *int) bool     { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
 
-// clone returns a copy whose slices are not shared with s.
+// clone returns a deep copy of s; Values is never nil so it always encodes
+// as a JSON array.
 func (s TileState) clone() TileState {
-	s.Values = append([]ValueState(nil), s.Values...)
+	vals := make([]ValueState, 0, len(s.Values))
+	for _, v := range s.Values {
+		v.Value, v.Max, v.Decimals = cpF(v.Value), cpF(v.Max), cpI(v.Decimals)
+		vals = append(vals, v)
+	}
+	s.Values = vals
+	if s.Check != nil {
+		c := *s.Check
+		s.Check = &c
+	}
 	return s
+}
+
+func cpF(p *float64) *float64 {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+func cpI(p *int) *int {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }

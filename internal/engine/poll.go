@@ -89,12 +89,16 @@ func (e *Engine) tick(parent context.Context, iv time.Duration) {
 		if !ok || interval(cur) != iv {
 			continue // removed or moved by a concurrent Apply
 		}
-		e.publish(evaluate(e.states[t.ID], cur, results, checks[i], nowMs), iv)
+		if s := evaluate(e.states[t.ID], cur, results, checks[i], nowMs); s != nil {
+			e.publish(s, iv)
+		}
 	}
 }
 
 // evaluate builds the new state of tile t from this tick's results. On a
-// source error the previous values are kept and the state becomes stale.
+// source error the previous values are kept and the state becomes stale. It
+// returns nil if a binding was not queried this tick (a concurrent Apply
+// changed the query); the tile is then left as is until the next tick.
 func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, chk *check.Result, nowMs int64) *TileState {
 	s := &TileState{ID: t.ID, Values: []ValueState{}, Check: chk}
 	if old != nil {
@@ -104,13 +108,14 @@ func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, 
 	failed, polledOK := false, false
 	for i, b := range bindings(t) {
 		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max}
-		r := results[queryKey{b.Source, b.Query}]
+		r, ok := results[queryKey{b.Source, b.Query}]
+		if !ok {
+			return nil
+		}
 		switch {
-		case r == nil || r.err != nil:
+		case r.err != nil:
 			failed = true
-			if r != nil {
-				errs = append(errs, r.err.Error())
-			}
+			errs = append(errs, r.err.Error())
 			if old != nil && i < len(old.Values) {
 				v.Value = old.Values[i].Value
 			}
