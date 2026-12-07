@@ -6,7 +6,7 @@
   import Login from './components/Login.svelte'
   import PageBar from './components/PageBar.svelte'
   import { getDashboard, getState } from './lib/api'
-  import { AUTH_REQUIRED_EVENT, getMe, logout } from './lib/auth'
+  import { AUTH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, getMe, logout } from './lib/auth'
   import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
   import { S4 } from './lib/strings_m4'
@@ -28,6 +28,7 @@
   // Editor UI only for editors, whatever the toggle says.
   const editing = $derived(editRequested && me?.role === 'editor')
   let authError = $state<string | null>(null)
+  let sessionExpired = $state(false)
   let pageName = $state<string | null>(readPage())
 
   function readPage(): string | null {
@@ -160,8 +161,11 @@
     })
     const onAuthRequired = () => void loadMe()
     window.addEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
+    const onExpired = () => (sessionExpired = true)
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
     startStream()
     return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
       stopStream()
       window.removeEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
     }
@@ -180,6 +184,12 @@
     onlogin={() => (showLogin = true)}
     onlogout={doLogout}
   />
+  {#if sessionExpired}
+    <div class="autherr expired" role="alert">
+      <span>{S4.sessionExpired}</span>
+      <button type="button" onclick={() => location.reload()}>{S4.reload}</button>
+    </div>
+  {/if}
   {#if authError}<p class="autherr" role="alert">{authError}</p>{/if}
   {#if needsLogin && me}
     <Login
@@ -216,6 +226,23 @@
     color: var(--ez-bad);
     font-size: 12px;
     margin: 0 0 var(--ez-gap);
+  }
+  .expired {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .expired button {
+    font: inherit;
+    font-size: 12px;
+    color: var(--ez-text);
+    background: transparent;
+    border: 1px solid var(--ez-line);
+    border-radius: var(--ez-radius);
+    min-height: 28px;
+    padding: 0 10px;
+    cursor: pointer;
   }
   .muted {
     color: var(--ez-muted);

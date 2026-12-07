@@ -13,6 +13,7 @@ export const S4 = {
   logout: 'Abmelden',
   userMenu: (name: string) => `Benutzermenü ${name}`,
   edit: 'Bearbeiten',
+  sessionExpired: 'Sitzung abgelaufen – bitte neu laden.',
   back: 'Zurück',
   logoutFailed: 'Abmelden fehlgeschlagen.',
   loginButton: 'Anmelden',

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getDashboard } from './api'
-import { ApiError, apiSend, getMe, lastMe, login, LoginError, logout, reloadOnce, resetReloadGuard } from './auth'
+import { ApiError, apiSend, getMe, lastMe, login, LoginError, logout, reloadOnce, resetReloadGuard, SESSION_EXPIRED_EVENT } from './auth'
 
 const me = {
   user: 'u',
@@ -120,4 +120,33 @@ test('apiSend on 403 csrf error refreshes Me and retries once', async () => {
   await getMe()
   await expect(apiSend('PUT', '/api/x', {})).resolves.toEqual({ ok: 1 })
   expect(f.mock.calls[3][1].headers['X-CSRF-Token']).toBe('new')
+})
+
+test('without usable sessionStorage no reload happens and the expired notice fires', () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { reload })
+  vi.stubGlobal('sessionStorage', {
+    getItem: () => {
+      throw new Error('denied')
+    },
+    setItem: () => {
+      throw new Error('denied')
+    },
+  })
+  const fn = vi.fn()
+  window.addEventListener(SESSION_EXPIRED_EVENT, fn)
+  expect(reloadOnce()).toBe(false)
+  window.removeEventListener(SESSION_EXPIRED_EVENT, fn)
+  expect(reload).not.toHaveBeenCalled()
+  expect(fn).toHaveBeenCalledTimes(1)
+})
+
+test('the 30 s guard also fires the expired notice', () => {
+  vi.stubGlobal('location', { reload: vi.fn() })
+  const fn = vi.fn()
+  window.addEventListener(SESSION_EXPIRED_EVENT, fn)
+  expect(reloadOnce()).toBe(true)
+  expect(reloadOnce()).toBe(false)
+  window.removeEventListener(SESSION_EXPIRED_EVENT, fn)
+  expect(fn).toHaveBeenCalledTimes(1)
 })

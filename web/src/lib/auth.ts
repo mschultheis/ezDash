@@ -39,31 +39,31 @@ export function resetReloadGuard() {
   }
 }
 
+/** The most recently loaded Me (CSRF token source). */
+export const lastMe = (): Me | null => current
+
+export const SESSION_EXPIRED_EVENT = 'ezdash:session-expired'
+
 /**
  * Reloads the page, at most once per 30 s (a redirect loop at the IdP must not
- * make the page reload forever). Concurrent calls reload once.
+ * make the page reload forever). Without usable sessionStorage the guard cannot
+ * survive a reload, so no automatic reload happens at all. Whenever the reload is
+ * withheld, `ezdash:session-expired` fires so the UI can offer a manual reload.
  */
 export function reloadOnce(): boolean {
   const now = Date.now()
-  let last = lastReload
   try {
-    last = Math.max(last, Number(sessionStorage.getItem(RELOAD_KEY)) || 0)
-  } catch {
-    /* storage unavailable: in-memory guard only */
-  }
-  if (last && now - last < RELOAD_MIN_GAP) return false
-  lastReload = now
-  try {
+    const last = Math.max(lastReload, Number(sessionStorage.getItem(RELOAD_KEY)) || 0)
+    if (last && now - last < RELOAD_MIN_GAP) throw new Error('throttled')
     sessionStorage.setItem(RELOAD_KEY, String(now))
   } catch {
-    /* ignore */
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+    return false
   }
+  lastReload = now
   location.reload()
   return true
 }
-
-/** The most recently loaded Me (CSRF token source). */
-export const lastMe = (): Me | null => current
 
 /**
  * Detects a lost session. An expired proxy session answers with a redirect to the
