@@ -1,0 +1,4 @@
+sources:
+  vm:
+    type: influx
+    url: http://vm

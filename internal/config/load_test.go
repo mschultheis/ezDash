@@ -1,0 +1,64 @@
+package config
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mschultheis/ezdash/internal/testutil"
+)
+
+func TestLoadValid(t *testing.T) {
+	c, err := Load("testdata/valid")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, c.Settings.Title, "Home")
+	testutil.Eq(t, c.Settings.Theme, "graphite")
+	testutil.Eq(t, c.Settings.DefaultInterval, 30*time.Second)
+	tile := c.Pages[0].Groups[0].Tiles[0]
+	testutil.Eq(t, tile.ID, "p0-g0-t0")
+	testutil.Eq(t, tile.Size, Size{W: 4, H: 2})
+	testutil.Eq(t, tile.Interval, 30*time.Second)
+	ts := c.Pages[0].Groups[0].Tiles[1]
+	testutil.Eq(t, ts.Range, 6*time.Hour)
+	testutil.Eq(t, ts.Size, Size{W: 4, H: 2})
+	testutil.Eq(t, c.Pages[0].Groups[0].Tiles[2].ID, "svc")
+	testutil.Eq(t, c.Pages[0].Groups[0].Tiles[2].Size, Size{W: 2, H: 2})
+	testutil.Eq(t, c.Sources["vm"].Timeout, 10*time.Second)
+	testutil.Eq(t, c.Sources["vm"].Name, "vm")
+	testutil.Eq(t, *tile.Values[0].Warn, 80.0)
+}
+
+func TestLoadMissingFiles(t *testing.T) {
+	_, err := Load("testdata/does-not-exist")
+	testutil.Require(t, err != nil, "expected error for missing sources.yaml")
+}
+
+func TestParseSize(t *testing.T) {
+	good := map[string]Size{"s": {2, 1}, "m": {2, 2}, "l": {4, 2}, "xl": {8, 2}, "3x1": {3, 1}, "": {2, 2}, "8x6": {8, 6}}
+	for in, want := range good {
+		got, err := ParseSize(in)
+		testutil.Require(t, err == nil, in, ": ", err)
+		testutil.Eq(t, got, want)
+	}
+	for _, bad := range []string{"9x1", "0x2", "4x0", "4x7", "big", "4x", "x2", "4x2x1"} {
+		_, err := ParseSize(bad)
+		testutil.Require(t, err != nil, "expected error for ", bad)
+	}
+}
+
+func TestLoadRejects(t *testing.T) {
+	cases := map[string]string{
+		"unknown-source":       `dashboard.yaml: pages[0].groups[0].tiles[1]: unknown source "vmx"`,
+		"unknown-widget":       `dashboard.yaml: pages[0].groups[0].tiles[1]: unknown widget "gauge"`,
+		"timeseries-no-series": `dashboard.yaml: pages[0].groups[0].tiles[1]: timeseries widget requires series`,
+		"stat-no-values":       `dashboard.yaml: pages[0].groups[0].tiles[1]: stat widget requires values`,
+		"duplicate-id":         `dashboard.yaml: pages[0].groups[0].tiles[2]: duplicate id "a"`,
+		"invalid-size":         `dashboard.yaml: pages[0].groups[0].tiles[1]: size:`,
+		"unknown-source-type":  `sources.yaml: sources.vm: unknown type "influx"`,
+	}
+	for dir, want := range cases {
+		_, err := Load("testdata/" + dir)
+		testutil.Require(t, err != nil, dir, ": expected error")
+		testutil.Require(t, strings.Contains(err.Error(), want), dir, ": got ", err.Error(), " want ", want)
+	}
+}

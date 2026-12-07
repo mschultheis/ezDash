@@ -1,0 +1,5 @@
+.superpowers/
+web/dist/*
+!web/dist/.placeholder
+node_modules/
+/ezdash

@@ -1,0 +1,27 @@
+pages:
+  - name: Overview
+    groups:
+      - name: Cluster
+        show_title: true
+        tiles:
+          - title: CPU
+            widget: stat
+            size: 4x2
+            values:
+              - label: CPU
+                source: vm
+                query: up
+                warn: 80
+                crit: 95
+          - title: Load
+            widget: timeseries
+            size: l
+            series:
+              - label: load
+                source: vm
+                query: node_load1
+          - id: svc
+            title: Service
+            widget: status
+            check:
+              http: http://svc/health

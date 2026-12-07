@@ -1,0 +1,271 @@
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+const (
+	maxW = 8
+	maxH = 6
+)
+
+var widgets = map[string]bool{"stat": true, "timeseries": true, "status": true, "link": true}
+
+type rawSettings struct {
+	Title           string `yaml:"title"`
+	Theme           string `yaml:"theme"`
+	DefaultInterval string `yaml:"default_interval"`
+}
+
+type rawSources struct {
+	Sources map[string]struct {
+		Type    string            `yaml:"type"`
+		URL     string            `yaml:"url"`
+		Headers map[string]string `yaml:"headers"`
+		Timeout string            `yaml:"timeout"`
+	} `yaml:"sources"`
+}
+
+type rawBinding struct {
+	Label    string   `yaml:"label"`
+	Source   string   `yaml:"source"`
+	Query    string   `yaml:"query"`
+	Unit     string   `yaml:"unit"`
+	Decimals *int     `yaml:"decimals"`
+	Warn     *float64 `yaml:"warn"`
+	Crit     *float64 `yaml:"crit"`
+	Max      *float64 `yaml:"max"`
+	Below    bool     `yaml:"below"`
+}
+
+type rawTile struct {
+	ID        string       `yaml:"id"`
+	Title     string       `yaml:"title"`
+	Icon      string       `yaml:"icon"`
+	Href      string       `yaml:"href"`
+	Widget    string       `yaml:"widget"`
+	Size      string       `yaml:"size"`
+	Check     *Check       `yaml:"check"`
+	Values    []rawBinding `yaml:"values"`
+	Sparkline bool         `yaml:"sparkline"`
+	Series    []rawBinding `yaml:"series"`
+	Range     string       `yaml:"range"`
+	Interval  string       `yaml:"interval"`
+}
+
+type rawDashboard struct {
+	Pages []struct {
+		Name   string `yaml:"name"`
+		Groups []struct {
+			Name      string    `yaml:"name"`
+			ShowTitle bool      `yaml:"show_title"`
+			Tiles     []rawTile `yaml:"tiles"`
+		} `yaml:"groups"`
+	} `yaml:"pages"`
+}
+
+// Load reads ezdash.yaml (optional), sources.yaml and dashboard.yaml from dir.
+func Load(dir string) (*Config, error) {
+	c := &Config{}
+	if err := loadSettings(dir, c); err != nil {
+		return nil, err
+	}
+	if err := loadSources(dir, c); err != nil {
+		return nil, err
+	}
+	if err := loadDashboard(dir, c); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func decode(dir, name string, optional bool, out any) (bool, error) {
+	data, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		if optional && errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(out); err != nil && !errors.Is(err, io.EOF) {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	return true, nil
+}
+
+func parseDur(s string, def time.Duration) (time.Duration, error) {
+	if s == "" {
+		return def, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, err
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("duration must be positive: %q", s)
+	}
+	return d, nil
+}
+
+func loadSettings(dir string, c *Config) error {
+	var r rawSettings
+	if _, err := decode(dir, "ezdash.yaml", true, &r); err != nil {
+		return err
+	}
+	c.Settings = Settings{Title: r.Title, Theme: r.Theme}
+	if c.Settings.Title == "" {
+		c.Settings.Title = "Home"
+	}
+	if c.Settings.Theme == "" {
+		c.Settings.Theme = "graphite"
+	}
+	d, err := parseDur(r.DefaultInterval, 30*time.Second)
+	if err != nil {
+		return fmt.Errorf("ezdash.yaml: default_interval: %w", err)
+	}
+	c.Settings.DefaultInterval = d
+	return nil
+}
+
+func loadSources(dir string, c *Config) error {
+	var r rawSources
+	if _, err := decode(dir, "sources.yaml", false, &r); err != nil {
+		return err
+	}
+	c.Sources = map[string]SourceConfig{}
+	for name, s := range r.Sources {
+		if s.Type != "prometheus" {
+			return fmt.Errorf("sources.yaml: sources.%s: unknown type %q", name, s.Type)
+		}
+		if s.URL == "" {
+			return fmt.Errorf("sources.yaml: sources.%s: url is required", name)
+		}
+		to, err := parseDur(s.Timeout, 10*time.Second)
+		if err != nil {
+			return fmt.Errorf("sources.yaml: sources.%s: timeout: %w", name, err)
+		}
+		c.Sources[name] = SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to}
+	}
+	return nil
+}
+
+func loadDashboard(dir string, c *Config) error {
+	var r rawDashboard
+	if _, err := decode(dir, "dashboard.yaml", false, &r); err != nil {
+		return err
+	}
+	ids := map[string]bool{}
+	for pi, rp := range r.Pages {
+		p := Page{Name: rp.Name}
+		for gi, rg := range rp.Groups {
+			g := Group{Name: rg.Name, ShowTitle: rg.ShowTitle}
+			for ti, rt := range rg.Tiles {
+				path := fmt.Sprintf("dashboard.yaml: pages[%d].groups[%d].tiles[%d]", pi, gi, ti)
+				t, err := buildTile(c, rt, fmt.Sprintf("p%d-g%d-t%d", pi, gi, ti))
+				if err != nil {
+					return fmt.Errorf("%s: %w", path, err)
+				}
+				if ids[t.ID] {
+					return fmt.Errorf("%s: duplicate id %q", path, t.ID)
+				}
+				ids[t.ID] = true
+				g.Tiles = append(g.Tiles, t)
+			}
+			p.Groups = append(p.Groups, g)
+		}
+		c.Pages = append(c.Pages, p)
+	}
+	return nil
+}
+
+func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
+	t := Tile{ID: r.ID, Title: r.Title, Icon: r.Icon, Href: r.Href, Widget: r.Widget,
+		Check: r.Check, Sparkline: r.Sparkline}
+	if t.ID == "" {
+		t.ID = autoID
+	}
+	if !widgets[t.Widget] {
+		return t, fmt.Errorf("unknown widget %q", t.Widget)
+	}
+	var err error
+	if t.Size, err = ParseSize(r.Size); err != nil {
+		return t, fmt.Errorf("size: %w", err)
+	}
+	if t.Interval, err = parseDur(r.Interval, c.Settings.DefaultInterval); err != nil {
+		return t, fmt.Errorf("interval: %w", err)
+	}
+	defRange := time.Duration(0)
+	switch {
+	case t.Widget == "timeseries":
+		defRange = 6 * time.Hour
+	case t.Sparkline:
+		defRange = time.Hour
+	}
+	if t.Range, err = parseDur(r.Range, defRange); err != nil {
+		return t, fmt.Errorf("range: %w", err)
+	}
+	if t.Widget == "stat" && len(r.Values) == 0 {
+		return t, errors.New("stat widget requires values")
+	}
+	if t.Widget == "timeseries" && len(r.Series) == 0 {
+		return t, errors.New("timeseries widget requires series")
+	}
+	if t.Values, err = buildBindings(c, r.Values); err != nil {
+		return t, err
+	}
+	if t.Series, err = buildBindings(c, r.Series); err != nil {
+		return t, err
+	}
+	return t, nil
+}
+
+func buildBindings(c *Config, in []rawBinding) ([]Binding, error) {
+	var out []Binding
+	for _, b := range in {
+		if _, ok := c.Sources[b.Source]; !ok {
+			return nil, fmt.Errorf("unknown source %q", b.Source)
+		}
+		if b.Query == "" {
+			return nil, errors.New("binding requires query")
+		}
+		out = append(out, Binding(b))
+	}
+	return out, nil
+}
+
+// ParseSize parses "s", "m", "l", "xl", "WxH" or "" (default m).
+func ParseSize(s string) (Size, error) {
+	switch s {
+	case "", "m":
+		return Size{2, 2}, nil
+	case "s":
+		return Size{2, 1}, nil
+	case "l":
+		return Size{4, 2}, nil
+	case "xl":
+		return Size{8, 2}, nil
+	}
+	ws, hs, ok := strings.Cut(s, "x")
+	w, err1 := strconv.Atoi(ws)
+	h, err2 := strconv.Atoi(hs)
+	if !ok || err1 != nil || err2 != nil {
+		return Size{}, fmt.Errorf("invalid size %q", s)
+	}
+	if w < 1 || w > maxW || h < 1 || h > maxH {
+		return Size{}, fmt.Errorf("size %q out of range (1..%d x 1..%d)", s, maxW, maxH)
+	}
+	return Size{w, h}, nil
+}

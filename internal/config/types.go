@@ -1,0 +1,57 @@
+// Package config loads and validates the ezDash YAML configuration.
+package config
+
+import "time"
+
+// Config is the fully loaded and validated configuration.
+type Config struct {
+	Settings Settings
+	Sources  map[string]SourceConfig
+	Pages    []Page
+}
+
+type Settings struct {
+	Title           string
+	Theme           string
+	DefaultInterval time.Duration
+}
+
+type SourceConfig struct {
+	Name, Type, URL string
+	Headers         map[string]string
+	Timeout         time.Duration
+}
+
+type Page struct {
+	Name   string
+	Groups []Group
+}
+
+type Group struct {
+	Name      string
+	ShowTitle bool
+	Tiles     []Tile
+}
+
+type Tile struct {
+	ID, Title, Icon, Href, Widget string
+	Size                          Size
+	Check                         *Check
+	Values                        []Binding
+	Sparkline                     bool
+	Series                        []Binding
+	Range, Interval               time.Duration
+}
+
+type Size struct{ W, H int }
+
+// Binding ties a query on a source to a displayed value. Below=true means the
+// thresholds apply when the value falls below them.
+type Binding struct {
+	Label, Source, Query, Unit string
+	Decimals                   *int
+	Warn, Crit, Max            *float64
+	Below                      bool
+}
+
+type Check struct{ HTTP, TCP string }

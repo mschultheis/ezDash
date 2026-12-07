@@ -1,0 +1,14 @@
+pages:
+  - name: P
+    groups:
+      - name: G
+        tiles:
+          - title: ok
+            widget: link
+            href: http://x
+          - id: a
+            title: a
+            widget: link
+          - id: a
+            title: b
+            widget: link
