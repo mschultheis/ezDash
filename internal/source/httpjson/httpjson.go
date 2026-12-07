@@ -1,0 +1,306 @@
+// Package httpjson implements the generic "http" source: it fetches a JSON
+// document over HTTP and selects values from it with the jsonpath language.
+package httpjson
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"math"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/jsonpath"
+	"github.com/mschultheis/ezdash/internal/netdesc"
+	"github.com/mschultheis/ezdash/internal/secrets"
+	"github.com/mschultheis/ezdash/internal/source"
+)
+
+const defaultTimeout = 10 * time.Second
+
+// maxBody caps the response size read from a source.
+const maxBody = 4 << 20
+
+// Client queries one HTTP JSON endpoint.
+type Client struct {
+	name    string
+	base    *url.URL
+	method  string
+	body    string
+	headers map[string]string
+	secrets []string // expanded values to redact from errors and texts
+	http    *http.Client
+	shared  *source.Shared[any]
+
+	logMu   sync.Mutex
+	lastLog string // short text of the last logged transport error
+
+	exprMu sync.Mutex
+	exprs  map[string]*jsonpath.Expr
+}
+
+// New builds a Client. URL, header and body values are expanded immediately so
+// that bad secret references fail early (errors name only the reference).
+func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
+	raw, err := r.Expand(cfg.URL)
+	if err != nil {
+		return nil, fmt.Errorf("source %q: url: %w", cfg.Name, err)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return nil, fmt.Errorf("source %q: invalid url", cfg.Name)
+	}
+	c := &Client{
+		name: cfg.Name, base: u, headers: map[string]string{},
+		method: cfg.HTTP.Method, exprs: map[string]*jsonpath.Expr{},
+	}
+	if c.method == "" {
+		c.method = http.MethodGet
+	}
+	if u.User != nil {
+		c.secrets = append(c.secrets, u.User.Username())
+		if pw, ok := u.User.Password(); ok {
+			c.secrets = append(c.secrets, pw)
+		}
+	}
+	c.secrets = append(c.secrets, secretValues(cfg.URL, r)...)
+	for k, v := range cfg.Headers {
+		ev, err := r.Expand(v)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: header %s: %w", cfg.Name, k, err)
+		}
+		c.headers[k] = ev
+		c.secrets = append(c.secrets, secretValues(v, r)...)
+	}
+	if cfg.HTTP.Body != "" {
+		c.body, err = r.Expand(cfg.HTTP.Body)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: body: %w", cfg.Name, err)
+		}
+		c.secrets = append(c.secrets, secretValues(cfg.HTTP.Body, r)...)
+	}
+	timeout := cfg.Timeout
+	if timeout <= 0 {
+		timeout = defaultTimeout
+	}
+	c.http = &http.Client{
+		Timeout: timeout,
+		// Never follow redirects: custom headers (API keys) would be
+		// forwarded to the redirect target.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	if cfg.HTTP.InsecureTLS {
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // opt-in per source
+		c.http.Transport = tr
+	}
+	c.shared = source.NewShared(source.DefaultReuse, time.Now, c.fetch)
+	return c, nil
+}
+
+var refPattern = regexp.MustCompile(`\$\{[^}]*\}`)
+
+// secretValues expands each reference in s individually and returns the
+// values plus their percent-encoded forms (url.Error re-encodes URLs).
+func secretValues(s string, r secrets.Resolver) []string {
+	var out []string
+	for _, ref := range refPattern.FindAllString(s, -1) {
+		v, err := r.Expand(ref)
+		if err != nil || v == "" {
+			continue
+		}
+		out = append(out, v, url.QueryEscape(v), url.PathEscape(v))
+	}
+	return out
+}
+
+func (c *Client) redact(s string) string { return secrets.Redact(s, c.secrets...) }
+
+// transportErr turns a transport-level error (whose text contains the full
+// request URL) into a short generic phrase that is safe to show to viewers.
+// The full redacted error is logged whenever the short phrase changes.
+func (c *Client) transportErr(err error) error {
+	short := "http: " + netdesc.Describe(err)
+	c.logMu.Lock()
+	if short != c.lastLog {
+		c.lastLog = short
+		slog.Warn("source request failed", "source", c.name, "err", c.redact(err.Error()))
+	}
+	c.logMu.Unlock()
+	return errors.New(short)
+}
+
+func (c *Client) transportOK() {
+	c.logMu.Lock()
+	c.lastLog = ""
+	c.logMu.Unlock()
+}
+
+// fetch downloads and decodes the document at key (relative path + query,
+// "" for the base URL).
+func (c *Client) fetch(ctx context.Context, key string) (any, error) {
+	u := *c.base
+	if key != "" {
+		rel, rawQuery, _ := strings.Cut(key, "?")
+		u.Path = strings.TrimRight(u.Path, "/") + rel
+		u.RawPath = ""
+		switch {
+		case rawQuery == "":
+		case u.RawQuery == "":
+			u.RawQuery = rawQuery
+		default:
+			u.RawQuery += "&" + rawQuery
+		}
+	}
+	var body io.Reader
+	if c.body != "" {
+		body = strings.NewReader(c.body)
+	}
+	req, err := http.NewRequestWithContext(ctx, c.method, u.String(), body)
+	if err != nil {
+		return nil, errors.New("http: invalid request")
+	}
+	req.Header.Set("Accept", "application/json")
+	if c.body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range c.headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, c.transportErr(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil {
+		return nil, c.transportErr(err)
+	}
+	c.transportOK()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	if len(data) > maxBody {
+		return nil, errors.New("http: response too large")
+	}
+	var doc any
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&doc); err != nil {
+		return nil, errors.New("http: invalid JSON response")
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("http: invalid JSON response")
+	}
+	return doc, nil
+}
+
+// splitQuery separates the optional leading "/path?query" from the expression.
+func splitQuery(q string) (path, expr string) {
+	q = strings.TrimSpace(q)
+	if strings.HasPrefix(q, "/") {
+		path, expr, _ = strings.Cut(q, " ")
+		return path, strings.TrimSpace(expr)
+	}
+	return "", q
+}
+
+func (c *Client) parse(expr string) (*jsonpath.Expr, error) {
+	c.exprMu.Lock()
+	defer c.exprMu.Unlock()
+	if e, ok := c.exprs[expr]; ok {
+		return e, nil
+	}
+	e, err := jsonpath.Parse(expr)
+	if err != nil {
+		return nil, err
+	}
+	if len(c.exprs) >= 256 {
+		clear(c.exprs)
+	}
+	c.exprs[expr] = e
+	return e, nil
+}
+
+// numericString mirrors the jsonpath rule: plain decimal/exponent notation only.
+func numericString(s string) (float64, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" || strings.Trim(s, "+-.eE0123456789") != "" {
+		return 0, false
+	}
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+		return 0, false
+	}
+	return n, true
+}
+
+// Query implements source.Querier. The query is "[/path?query] expression".
+func (c *Client) Query(ctx context.Context, query string) (source.Result, error) {
+	path, exprText := splitQuery(query)
+	if exprText == "" {
+		return source.Result{}, errors.New("http: query needs a path expression")
+	}
+	expr, err := c.parse(exprText)
+	if err != nil {
+		return source.Result{}, err
+	}
+	doc, err := c.shared.Get(ctx, path)
+	if err != nil {
+		return source.Result{}, err
+	}
+	matches, err := expr.Eval(doc)
+	if err != nil {
+		return source.Result{}, err
+	}
+	res := source.Result{Samples: make([]source.Sample, 0, len(matches))}
+	texts := make([]string, len(matches))
+	anyText := false
+	for i, m := range matches {
+		s := source.Sample{Labels: m.Labels}
+		switch v := m.Value.(type) {
+		case nil:
+		case float64:
+			s.Value = &v
+		case bool:
+			f := 0.0
+			if v {
+				f = 1
+			}
+			s.Value = &f
+		case string:
+			if f, ok := numericString(v); ok {
+				s.Value = &f
+			} else {
+				texts[i] = c.redact(v)
+				anyText = true
+			}
+		default:
+			return source.Result{}, fmt.Errorf("value at %s is not a scalar", exprText)
+		}
+		res.Samples = append(res.Samples, s)
+	}
+	if anyText {
+		res.Texts = texts
+	}
+	return res, nil
+}
+
+// Instant implements source.Instant.
+func (c *Client) Instant(ctx context.Context, query string) ([]source.Sample, error) {
+	res, err := c.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return res.Samples, nil
+}
