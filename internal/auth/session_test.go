@@ -50,12 +50,12 @@ func TestSessionRoundtrip(t *testing.T) {
 	r.TLS = &tls.ConnectionState{}
 	Require(t, issue(t, f, r, "admin").Secure, "not Secure over TLS")
 
-	// X-Forwarded-Proto only counts from a trusted proxy.
+	// X-Forwarded-Proto counts from any peer (spoofing can only add Secure).
 	cfg := loginCfg()
 	cfg.Proxy = proxyCfg().Proxy
 	f2 := newFixture(t, cfg)
 	Require(t, issue(t, f2, req("10.1.2.3:5000", "X-Forwarded-Proto", "https"), "admin").Secure, "trusted XFP ignored")
-	Require(t, !issue(t, f2, req("192.168.1.5:5000", "X-Forwarded-Proto", "https"), "admin").Secure, "untrusted XFP honored")
+	Require(t, issue(t, f2, req("192.168.1.5:5000", "X-Forwarded-Proto", "https"), "admin").Secure, "untrusted XFP ignored")
 
 	// Every login gets a fresh nonce.
 	p2 := f.svc.Identify(withCookie(issue(t, f, req("192.168.1.5:5000"), "admin")))
@@ -256,4 +256,33 @@ func TestKeyFileLoosePermsTightened(t *testing.T) {
 		t.Fatal(err)
 	}
 	Eq(t, dst.Mode().Perm(), os.FileMode(0o700))
+}
+
+// I2: behind a TLS-terminating proxy without a proxy section (login only),
+// the cookie still gets Secure, from X-Forwarded-Proto or the Origin scheme.
+// Logout clears it with the same flag.
+func TestCookieSecureWithoutTrustedProxy(t *testing.T) {
+	f := newFixture(t, loginCfg())
+	secure := map[string]*http.Request{
+		"XFP https":         req("172.18.0.2:5000", "X-Forwarded-Proto", "https"),
+		"XFP HTTPS list":    req("172.18.0.2:5000", "X-Forwarded-Proto", "HTTPS, http"),
+		"Origin https":      req("172.18.0.2:5000", "Origin", "https://dash.example"),
+		"Origin https+port": req("172.18.0.2:5000", "Origin", "https://dash.example:8443"),
+	}
+	for what, r := range secure {
+		Require(t, issue(t, f, r, "admin").Secure, what, ": not Secure")
+		w := httptest.NewRecorder()
+		f.svc.ClearCookie(w, r)
+		cs := w.Result().Cookies()
+		Require(t, len(cs) == 1 && cs[0].Secure, what, ": logout cookie not Secure")
+	}
+	plain := map[string]*http.Request{
+		"no hint":     req("172.18.0.2:5000"),
+		"XFP http":    req("172.18.0.2:5000", "X-Forwarded-Proto", "http"),
+		"Origin http": req("172.18.0.2:5000", "Origin", "http://dash.example"),
+		"Origin null": req("172.18.0.2:5000", "Origin", "null"),
+	}
+	for what, r := range plain {
+		Require(t, !issue(t, f, r, "admin").Secure, what, ": Secure over plain HTTP")
+	}
 }

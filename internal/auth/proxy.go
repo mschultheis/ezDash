@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -112,15 +113,26 @@ func (s *Service) ClientIP(r *http.Request) netip.Addr {
 	return a.Unmap()
 }
 
-// secureRequest reports whether the client connection is HTTPS: directly, or
-// via X-Forwarded-Proto from a trusted proxy.
-func secureRequest(cfg *config.AuthConfig, r *http.Request) bool {
+// secureRequest reports whether the client most likely uses HTTPS, which
+// decides the cookie's Secure flag: a direct TLS connection, any
+// X-Forwarded-Proto value "https", or an Origin with scheme https. The
+// headers count from any peer, trusted proxy or not: a spoofed hint can only
+// add Secure, which costs nothing but the spoofing client's own cookie.
+func secureRequest(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
 	}
-	if !fromTrustedProxy(cfg, r) {
-		return false
+	for _, v := range r.Header.Values("X-Forwarded-Proto") {
+		for _, p := range strings.Split(v, ",") {
+			if strings.EqualFold(strings.TrimSpace(p), "https") {
+				return true
+			}
+		}
 	}
-	v, ok := singleHeader(r, "X-Forwarded-Proto")
-	return ok && strings.EqualFold(strings.TrimSpace(v), "https")
+	for _, o := range r.Header.Values("Origin") {
+		if u, err := url.Parse(strings.TrimSpace(o)); err == nil && strings.EqualFold(u.Scheme, "https") {
+			return true
+		}
+	}
+	return false
 }

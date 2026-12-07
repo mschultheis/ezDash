@@ -210,7 +210,7 @@ func (s *Service) issue(w http.ResponseWriter, r *http.Request, user, nonce stri
 		MaxAge:   int(life / time.Second),
 		Expires:  now.Add(life),
 		HttpOnly: true,
-		Secure:   secureRequest(cfg, r),
+		Secure:   secureRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -224,7 +224,7 @@ func (s *Service) ClearCookie(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   -1,
 		Expires:  time.Unix(0, 0),
 		HttpOnly: true,
-		Secure:   secureRequest(s.config(), r),
+		Secure:   secureRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
