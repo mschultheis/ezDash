@@ -1,0 +1,148 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mschultheis/ezdash/internal/check"
+	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/source"
+)
+
+// maxCheckTimeout caps the timeout of a reachability check.
+const maxCheckTimeout = 10 * time.Second
+
+type queryKey struct{ source, query string }
+
+type queryResult struct {
+	samples []source.Sample
+	err     error
+}
+
+// tick polls all tiles with interval iv once: identical (source, query) pairs
+// are queried only once, all queries and checks run in parallel and the whole
+// tick is bounded by iv so a hung source cannot pile up goroutines.
+func (e *Engine) tick(parent context.Context, iv time.Duration) {
+	e.mu.Lock()
+	var tiles []config.Tile
+	for _, id := range e.order {
+		if t := e.tiles[id]; polled(t) && interval(t) == iv {
+			tiles = append(tiles, t)
+		}
+	}
+	sources := e.sources
+	e.mu.Unlock()
+	if len(tiles) == 0 {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(parent, iv)
+	defer cancel()
+
+	results := map[queryKey]*queryResult{}
+	checks := make([]*check.Result, len(tiles))
+	var wg sync.WaitGroup
+	for i, t := range tiles {
+		for _, b := range bindings(t) {
+			k := queryKey{b.Source, b.Query}
+			if _, ok := results[k]; ok {
+				continue
+			}
+			r := &queryResult{}
+			results[k] = r
+			src, ok := sources[b.Source]
+			if !ok {
+				r.err = fmt.Errorf("unknown source %q", b.Source)
+				continue
+			}
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				r.samples, r.err = src.Instant(ctx, k.query)
+				if r.err == nil && ctx.Err() != nil {
+					r.err = ctx.Err()
+				}
+			}()
+		}
+		if t.Check != nil {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				res := e.runCheck(ctx, *t.Check, min(maxCheckTimeout, iv))
+				checks[i] = &res
+			}()
+		}
+	}
+	wg.Wait()
+	if parent.Err() != nil {
+		return // aborted (shutdown or Apply): results are not meaningful
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	nowMs := e.now().UnixMilli()
+	for i, t := range tiles {
+		cur, ok := e.tiles[t.ID]
+		if !ok || interval(cur) != iv {
+			continue // removed or moved by a concurrent Apply
+		}
+		e.publish(evaluate(e.states[t.ID], cur, results, checks[i], nowMs), iv)
+	}
+}
+
+// evaluate builds the new state of tile t from this tick's results. On a
+// source error the previous values are kept and the state becomes stale.
+func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, chk *check.Result, nowMs int64) *TileState {
+	s := &TileState{ID: t.ID, Values: []ValueState{}, Check: chk}
+	if old != nil {
+		s.Updated = old.Updated
+	}
+	var errs []string
+	failed, polledOK := false, false
+	for i, b := range bindings(t) {
+		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max}
+		r := results[queryKey{b.Source, b.Query}]
+		switch {
+		case r == nil || r.err != nil:
+			failed = true
+			if r != nil {
+				errs = append(errs, r.err.Error())
+			}
+			if old != nil && i < len(old.Values) {
+				v.Value = old.Values[i].Value
+			}
+		case len(r.samples) == 1:
+			polledOK = true
+			v.Value = r.samples[0].Value
+		case len(r.samples) > 1 && t.Widget == "stat":
+			polledOK = true
+			errs = append(errs, fmt.Sprintf("query returned %d series, expected 1", len(r.samples)))
+		default: // no samples, or several series of a timeseries tile
+			polledOK = true
+		}
+		v.Status = valueStatus(b, v.Value)
+		s.Values = append(s.Values, v)
+	}
+	s.Stale = failed
+	s.Error = strings.Join(dedup(errs), "; ")
+	if polledOK || (chk != nil && len(bindings(t)) == 0) {
+		s.Updated = nowMs
+	}
+	s.Status = tileStatus(s)
+	return s
+}
+
+func dedup(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range in {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
