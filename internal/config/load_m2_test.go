@@ -57,10 +57,26 @@ func TestParseLongDuration(t *testing.T) {
 		testutil.Require(t, err == nil, in, ": ", err)
 		testutil.Eq(t, got, want)
 	}
-	for _, bad := range []string{"1.5d", "0d", "d", "-1d", "", "0s"} {
+	for _, bad := range []string{"1.5d", "0d", "d", "-1d", "", "0s", "106752d", "36501d", "9223372036854775807d"} {
 		_, err := ParseLongDuration(bad)
 		testutil.Require(t, err != nil, "expected error for ", bad)
 	}
+}
+
+func TestLoadHistoryBounds(t *testing.T) {
+	cases := map[string]rawHistory{
+		"resolution must not exceed raw":        {Retention: "30d", Raw: "1h", Resolution: "2h"},
+		"resolution: at most 24h":               {Retention: "90d", Raw: "90d", Resolution: "365d"},
+		"history: resolution: invalid duration": {Resolution: "106752d"},
+	}
+	for want, r := range cases {
+		var s Settings
+		err := loadHistory(r, &s)
+		testutil.Require(t, err != nil, want, ": expected error")
+		testutil.Require(t, strings.Contains(err.Error(), want), "got ", err.Error(), " want ", want)
+	}
+	var s Settings
+	testutil.Require(t, loadHistory(rawHistory{Retention: "30d", Raw: "2d", Resolution: "24h"}, &s) == nil, "24h ok")
 }
 
 func TestLoadM2Rejects(t *testing.T) {

@@ -2,6 +2,9 @@ package engine
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"runtime/debug"
 	"strings"
 
 	"github.com/mschultheis/ezdash/internal/config"
@@ -9,7 +12,14 @@ import (
 )
 
 // runQuery queries src, preferring the rich Querier over Instant.
-func runQuery(ctx context.Context, src source.Instant, q string) (source.Result, error) {
+// A panicking source yields a generic error instead of crashing the server.
+func runQuery(ctx context.Context, src source.Instant, q string) (res source.Result, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("panic in source query", "panic", r, "stack", string(debug.Stack()))
+			res, err = source.Result{}, errors.New("internal error in source")
+		}
+	}()
 	if qr, ok := src.(source.Querier); ok {
 		return qr.Query(ctx, q)
 	}

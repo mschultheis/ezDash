@@ -23,6 +23,7 @@ A query is `[<path>] <expression>`.
 
 - Without a path the source URL itself is fetched.
 - If the query starts with `/`, everything up to the first space is a path (it may include `?query`) that is appended to the path of the source URL. Example: with `url: https://host/api`, the query `/v1/apps?all=1 $.items[*].name` requests `https://host/api/v1/apps?all=1`.
+- The path is taken as already escaped (`%2F` stays `%2F`). It can never change the host: `//evil.com/x` and `/@evil.com` are plain paths below the source URL. `..` segments are resolved by the server or normalised on the same host and may climb out of the source's base path, but never to another host.
 - The rest is a JSON path expression.
 
 Fetches are shared per path: several queries against one path within about two seconds cost a single request.

@@ -1,8 +1,10 @@
 package httpjson
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -216,4 +218,74 @@ func TestTextRedacted(t *testing.T) {
 	res, err := c.Query(context.Background(), "$.echo")
 	testutil.Require(t, err == nil, err)
 	testutil.Eq(t, res.Texts, []string{"key=***"})
+}
+
+func TestTransportErrorRedactsSecrets(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close() // connection refused; the error text contains the request URL
+
+	const secret = "p@ss/w rd&x"
+	for _, tc := range []struct{ name, url string }{
+		{"query", srv.URL + "/?k=${EZDASH_SECRET_K}"},
+		{"path", srv.URL + "/${EZDASH_SECRET_K}/x"},
+	} {
+		logs.Reset()
+		c := newClient(t, config.SourceConfig{Name: "h", URL: tc.url}, map[string]string{"EZDASH_SECRET_K": secret})
+		_, err := c.Query(context.Background(), "$.x")
+		testutil.Require(t, err != nil, tc.name, ": error expected")
+		out := err.Error() + "\n" + logs.String()
+		for _, leak := range []string{secret, "p@ss", "p%40ss", "w%20rd", "w+rd", "%2Fw"} {
+			testutil.Require(t, !strings.Contains(out, leak), tc.name, ": leaked ", leak, " in ", out)
+		}
+		testutil.Require(t, strings.Contains(logs.String(), "***"), tc.name, ": redaction marker missing: ", logs.String())
+	}
+}
+
+func TestSubPathCannotEscapeHost(t *testing.T) {
+	var host, path string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, path = r.Host, r.URL.Path
+		_, _ = w.Write([]byte(`{"n":1}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := newClient(t, config.SourceConfig{Name: "h", URL: srv.URL + "/api"}, nil)
+	for _, sub := range []string{"//evil.com/x", "/@evil.com"} {
+		host, path = "", ""
+		_, err := c.Query(context.Background(), sub+" $.n")
+		testutil.Require(t, err == nil, sub, ": ", err)
+		testutil.Eq(t, host, strings.TrimPrefix(srv.URL, "http://"))
+		testutil.Require(t, strings.HasPrefix(path, "/api/"), sub, ": path ", path)
+	}
+}
+
+func TestSubPathKeepsEscapes(t *testing.T) {
+	var raw string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw = r.URL.EscapedPath()
+		_, _ = w.Write([]byte(`{"n":1}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := newClient(t, config.SourceConfig{Name: "h", URL: srv.URL + "/a%2Fb"}, nil)
+	_, err := c.Query(context.Background(), "/x%2Fy/z $.n")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, raw, "/a%2Fb/x%2Fy/z")
+}
+
+func TestLabelsRedacted(t *testing.T) {
+	srv := serve(t, `{"items":[{"name":"key=abc","cpu":1}]}`)
+	c := newClient(t, config.SourceConfig{
+		Name: "h", URL: srv.URL,
+		Headers: map[string]string{"X-Key": "${EZDASH_SECRET_K}"},
+	}, map[string]string{"EZDASH_SECRET_K": "abc"})
+	res, err := c.Query(context.Background(), "$.items[*].cpu by @.name")
+	testutil.Require(t, err == nil && len(res.Samples) == 1, err)
+	for _, v := range res.Samples[0].Labels {
+		testutil.Require(t, !strings.Contains(v, "abc"), res.Samples[0].Labels)
+	}
+	testutil.Require(t, len(res.Samples[0].Labels) > 0, "labels expected")
 }

@@ -129,3 +129,15 @@ func TestMessageChangeEmitsEvent(t *testing.T) {
 	e.tick(context.Background(), iv)
 	testutil.Eq(t, len(ch), 3)
 }
+
+type panicSource struct{}
+
+func (panicSource) Instant(context.Context, string) ([]source.Sample, error) { panic("boom secret") }
+
+func TestPanickingSourceYieldsTileError(t *testing.T) {
+	e, _ := newEngine(t, cfg(stat("a", "p", "q")), map[string]source.Instant{"p": panicSource{}})
+	e.tick(context.Background(), iv)
+	a := byID(t, e, "a")
+	testutil.Require(t, a.Error != "", "tile error expected")
+	testutil.Require(t, !strings.Contains(a.Error, "boom"), a.Error)
+}

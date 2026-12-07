@@ -112,7 +112,8 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 var refPattern = regexp.MustCompile(`\$\{[^}]*\}`)
 
 // secretValues expands each reference in s individually and returns the
-// values plus their percent-encoded forms (url.Error re-encodes URLs).
+// values plus their percent-encoded forms (url.Error re-encodes URLs; a URL
+// path keeps some characters such as @ and & literal).
 func secretValues(s string, r secrets.Resolver) []string {
 	var out []string
 	for _, ref := range refPattern.FindAllString(s, -1) {
@@ -120,7 +121,7 @@ func secretValues(s string, r secrets.Resolver) []string {
 		if err != nil || v == "" {
 			continue
 		}
-		out = append(out, v, url.QueryEscape(v), url.PathEscape(v))
+		out = append(out, v, url.QueryEscape(v), url.PathEscape(v), (&url.URL{Path: v}).EscapedPath())
 	}
 	return out
 }
@@ -153,8 +154,13 @@ func (c *Client) fetch(ctx context.Context, key string) (any, error) {
 	u := *c.base
 	if key != "" {
 		rel, rawQuery, _ := strings.Cut(key, "?")
-		u.Path = strings.TrimRight(u.Path, "/") + rel
-		u.RawPath = ""
+		// rel is taken as an already-escaped path: %2F stays %2F.
+		relPath, err := url.PathUnescape(rel)
+		if err != nil {
+			return nil, errors.New("http: invalid request")
+		}
+		u.RawPath = strings.TrimRight(u.EscapedPath(), "/") + rel
+		u.Path = strings.TrimRight(u.Path, "/") + relPath
 		switch {
 		case rawQuery == "":
 		case u.RawQuery == "":
@@ -267,7 +273,11 @@ func (c *Client) Query(ctx context.Context, query string) (source.Result, error)
 	texts := make([]string, len(matches))
 	anyText := false
 	for i, m := range matches {
-		s := source.Sample{Labels: m.Labels}
+		labels := make(map[string]string, len(m.Labels))
+		for k, v := range m.Labels {
+			labels[k] = c.redact(v)
+		}
+		s := source.Sample{Labels: labels}
 		switch v := m.Value.(type) {
 		case nil:
 		case float64:

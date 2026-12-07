@@ -178,3 +178,28 @@ func TestSharedMaxKeys(t *testing.T) {
 	_, _ = s.Get(ctx, "A") // oldest was evicted, so this fetches again
 	testutil.Eq(t, calls.Load(), before+1)
 }
+
+func TestSharedPanicReachesAllWaiters(t *testing.T) {
+	release := make(chan struct{})
+	s := NewShared(DefaultReuse, newClock().Now, func(ctx context.Context, key string) (int, error) {
+		<-release
+		panic("boom secret")
+	})
+	const n = 5
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = s.Get(context.Background(), "a")
+		}()
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	for _, err := range errs {
+		testutil.Require(t, err != nil, "error expected")
+		testutil.Eq(t, err.Error(), "internal error in source")
+	}
+}

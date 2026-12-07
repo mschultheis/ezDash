@@ -2,6 +2,9 @@ package source
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"runtime/debug"
 	"sync"
 	"time"
 )
@@ -73,8 +76,15 @@ func (s *Shared[T]) Get(ctx context.Context, key string) (T, error) {
 }
 
 func (s *Shared[T]) run(ctx context.Context, key string, e *sharedEntry[T]) {
+	defer s.finish(e)
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("panic in source fetch", "panic", r, "stack", string(debug.Stack()))
+			var zero T
+			e.val, e.err = zero, errors.New("internal error in source")
+		}
+	}()
 	e.val, e.err = s.fetch(ctx, key)
-	s.finish(e)
 }
 
 func (s *Shared[T]) finish(e *sharedEntry[T]) {

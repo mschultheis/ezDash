@@ -13,7 +13,10 @@ import (
 )
 
 const (
-	maxRetention    = 90 * 24 * time.Hour
+	maxRetention  = 90 * 24 * time.Hour
+	maxResolution = 24 * time.Hour
+	// maxDurationDays keeps "<n>d" far from time.Duration overflow.
+	maxDurationDays = 36500
 	maxScriptTime   = 60 * time.Second
 	maxListValues   = 20
 	scriptsDirName  = "scripts"
@@ -31,7 +34,7 @@ var reservedEnv = map[string]bool{"PATH": true, "HOME": true, "LANG": true, "EZD
 func ParseLongDuration(s string) (time.Duration, error) {
 	if n, ok := strings.CutSuffix(s, "d"); ok {
 		days, err := strconv.Atoi(n)
-		if err != nil || days <= 0 {
+		if err != nil || days <= 0 || days > maxDurationDays {
 			return 0, fmt.Errorf("invalid duration %q", s)
 		}
 		return time.Duration(days) * 24 * time.Hour, nil
@@ -75,6 +78,12 @@ func loadHistory(r rawHistory, s *Settings) error {
 	}
 	if h.Raw > h.Retention {
 		return errors.New("ezdash.yaml: history: raw must not exceed retention")
+	}
+	if h.Resolution > maxResolution {
+		return errors.New("ezdash.yaml: history: resolution: at most 24h")
+	}
+	if h.Resolution > h.Raw {
+		return errors.New("ezdash.yaml: history: resolution must not exceed raw")
 	}
 	s.History = h
 	return nil

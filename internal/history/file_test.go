@@ -138,7 +138,12 @@ func TestPolicyClamp(t *testing.T) {
 	testutil.Eq(t, Policy{Retention: time.Second, Raw: time.Millisecond, Resolution: -time.Hour}.clamp(),
 		Policy{Retention: time.Second, Raw: time.Second, Resolution: time.Second})
 	testutil.Eq(t, Policy{Retention: time.Hour, Raw: 2 * time.Hour, Resolution: 1500 * time.Millisecond}.clamp(),
-		Policy{Retention: 2 * time.Hour, Raw: 2 * time.Hour, Resolution: time.Second})
+		Policy{Retention: time.Hour, Raw: time.Hour, Resolution: time.Second})
+	// A resolution beyond raw shrinks; retention and raw are never grown.
+	testutil.Eq(t, Policy{Retention: 7 * 24 * time.Hour, Raw: time.Hour, Resolution: 365 * 24 * time.Hour}.clamp(),
+		Policy{Retention: 7 * 24 * time.Hour, Raw: time.Hour, Resolution: time.Hour})
+	testutil.Eq(t, Policy{Retention: 24 * time.Hour, Raw: 48 * time.Hour, Resolution: time.Minute}.clamp(),
+		Policy{Retention: 24 * time.Hour, Raw: 24 * time.Hour, Resolution: time.Minute})
 }
 
 func TestUnchangedPointNotAppended(t *testing.T) {

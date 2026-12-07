@@ -48,8 +48,9 @@ const (
 	defaultResolution = 5 * time.Minute
 )
 
-// clamp makes a policy usable: Resolution is whole seconds and at least 1s,
-// Raw ≥ Resolution and Retention ≥ Raw. Zero fields take the defaults.
+// clamp makes a policy usable: zero fields take the defaults, Raw is at least
+// 1s and at most Retention, and Resolution (whole seconds, at least 1s) shrinks
+// to fit Raw. Retention and Raw are never grown beyond what was configured.
 func (p Policy) clamp() Policy {
 	if p.Retention == 0 {
 		p.Retention = defaultRetention
@@ -60,9 +61,9 @@ func (p Policy) clamp() Policy {
 	if p.Resolution == 0 {
 		p.Resolution = defaultResolution
 	}
-	p.Resolution = max(p.Resolution.Truncate(time.Second), time.Second)
-	p.Raw = max(p.Raw, p.Resolution)
-	p.Retention = max(p.Retention, p.Raw)
+	p.Retention = max(p.Retention, time.Second)
+	p.Raw = min(max(p.Raw, time.Second), p.Retention)
+	p.Resolution = max(min(p.Resolution, p.Raw).Truncate(time.Second), time.Second)
 	return p
 }
 

@@ -35,7 +35,7 @@ The names `PATH`, `HOME`, `LANG` and `EZDASH_SCRIPT_FORMAT` cannot be set in `en
 
 ## Limits
 
-- Runtime: `timeout` (default 10s, at most 60s). When it expires, the script and every process it started (its whole process group) are killed and the tile shows `script: timeout`. After every run, processes the script left behind in its process group (for example `cmd &`) are killed as well; a script cannot start long-running background services.
+- Runtime: `timeout` (default 10s, at most 60s). When it expires, the script and every process it started (its whole process group) are killed and the tile shows `script: timeout`. After every run, processes the script left behind in its process group (for example `cmd &`) are killed as well; a script cannot start long-running background services. On shutdown a run that is already in progress is not interrupted; only its timeout bounds it.
 - stdout: at most 1 MiB, otherwise `script: output too large`.
 - stderr: at most 4 KiB are kept. It is only written to the ezDash log when a run fails, with secret values replaced by `***`; it never appears in a tile.
 - At most 4 scripts run at the same time (across all script sources); further runs wait, within their timeout.
@@ -68,7 +68,7 @@ Rules:
 - Names match `[A-Za-z0-9_.-]{1,64}` and are unique across `values` and `texts` (a series may share the name of a value).
 - At most 200 values and texts together.
 - Numbers must be finite JSON numbers; strings, `null` and other types fail with an error naming the entry. Point times are integers.
-- Unknown fields and trailing data after the document are errors.
+- Unknown fields and trailing data after the document are errors. Field names match case-insensitively (`Values` is read as `values`), so only names that differ in more than case count as unknown.
 - `message` and `texts` are redacted: every expanded secret value from `env` is replaced by `***`.
 
 An invalid document fails the run with `script: invalid output: <reason>`; a non-zero exit with `script: exit status N`.
@@ -80,7 +80,7 @@ An invalid document fails the run with `script: invalid output: <reason>`; a non
 | `<name>` of a value | one sample with the number |
 | `<name>` of a text | one sample without a number; the string is its text |
 | `<name>` of a series only | one sample without a number, with the series as history |
-| `*` | every value and text as one sample each, labelled `name=<name>`, sorted by name |
+| `*` | every value and text as one sample each, labelled `name=<name>`, sorted by name; names that exist only in `series` are not included |
 
 An unknown name fails with `script output has no value "<name>"`. Every query also carries `status` and `message` from the output.
 
