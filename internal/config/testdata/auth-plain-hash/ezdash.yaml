@@ -1,0 +1,2 @@
+auth:
+  login: { password_hash: "$2a$10$abc" }

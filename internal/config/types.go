@@ -14,6 +14,7 @@ type Settings struct {
 	Title           string
 	Theme           string
 	DefaultInterval time.Duration
+	Auth            AuthConfig
 }
 
 type SourceConfig struct {

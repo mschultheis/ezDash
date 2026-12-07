@@ -1,0 +1,2 @@
+auth:
+  login: { password_hash: "${EZDASH_SECRET_H}", session: -1h }

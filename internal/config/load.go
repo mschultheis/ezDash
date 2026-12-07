@@ -28,9 +28,10 @@ const maxStatValues = 3
 var widgets = map[string]bool{"stat": true, "timeseries": true, "status": true, "link": true}
 
 type rawSettings struct {
-	Title           string `yaml:"title"`
-	Theme           string `yaml:"theme"`
-	DefaultInterval string `yaml:"default_interval"`
+	Title           string  `yaml:"title"`
+	Theme           string  `yaml:"theme"`
+	DefaultInterval string  `yaml:"default_interval"`
+	Auth            rawAuth `yaml:"auth"`
 }
 
 type rawSources struct {
@@ -89,7 +90,7 @@ func Load(dir string) (*Config, error) { return LoadWith(dir, secrets.FromEnv())
 // existence), never expanded: Config keeps the unexpanded ${...} strings.
 func LoadWith(dir string, r secrets.Resolver) (*Config, error) {
 	c := &Config{}
-	if err := loadSettings(dir, c); err != nil {
+	if err := loadSettings(dir, c, r); err != nil {
 		return nil, err
 	}
 	if err := loadSources(dir, c, r); err != nil {
@@ -131,7 +132,16 @@ func parseDur(s string, def time.Duration) (time.Duration, error) {
 	return d, nil
 }
 
-func loadSettings(dir string, c *Config) error {
+// LoadSettings loads and validates only ezdash.yaml.
+func LoadSettings(dir string, r secrets.Resolver) (Settings, error) {
+	c := &Config{}
+	if err := loadSettings(dir, c, r); err != nil {
+		return Settings{}, err
+	}
+	return c.Settings, nil
+}
+
+func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 	var r rawSettings
 	if _, err := decode(dir, "ezdash.yaml", true, &r); err != nil {
 		return err
@@ -148,6 +158,9 @@ func loadSettings(dir string, c *Config) error {
 		return fmt.Errorf("ezdash.yaml: default_interval: %w", err)
 	}
 	c.Settings.DefaultInterval = d
+	if c.Settings.Auth, err = buildAuth(r.Auth, sr); err != nil {
+		return err
+	}
 	return nil
 }
 
