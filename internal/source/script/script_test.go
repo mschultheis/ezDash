@@ -1,8 +1,10 @@
 package script
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -287,4 +289,78 @@ func TestBackgroundChildHoldingStdout(t *testing.T) {
 	testutil.Eq(t, value(t, res.Samples[0]), 1.0)
 	testutil.Require(t, time.Since(start) < 2*time.Second, "took ", time.Since(start))
 	waitGroupGone(t, pgidFile)
+}
+
+func TestBackgroundChildKilledAfterFailure(t *testing.T) {
+	pgidFile := filepath.Join(t.TempDir(), "pgid")
+	s := newScript(t, config.ScriptOptions{Command: "bg.sh", Args: []string{pgidFile, "1"}}, 0, nil)
+	_, err := s.Query(context.Background(), "a")
+	testutil.Require(t, err != nil && err.Error() == "script: exit status 1", err)
+	waitGroupGone(t, pgidFile)
+}
+
+func TestBackgroundChildWithoutPipesKilled(t *testing.T) {
+	pgidFile := filepath.Join(t.TempDir(), "pgid")
+	s := newScript(t, config.ScriptOptions{Command: "bgnull.sh", Args: []string{pgidFile}}, 0, nil)
+	res, err := s.Query(context.Background(), "a")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, value(t, res.Samples[0]), 1.0)
+	waitGroupGone(t, pgidFile)
+}
+
+func TestReadOnlyHomeRemoved(t *testing.T) {
+	homeFile := filepath.Join(t.TempDir(), "home")
+	s := newScript(t, config.ScriptOptions{Command: "rohome.sh", Args: []string{homeFile}}, 0, nil)
+	_, err := s.Query(context.Background(), "a")
+	testutil.Require(t, err == nil, err)
+	b, err := os.ReadFile(homeFile)
+	testutil.Require(t, err == nil, err)
+	home := strings.TrimSpace(string(b))
+	testutil.Require(t, strings.Contains(home, "ezdash-script-"), home)
+	_, err = os.Stat(home)
+	testutil.Require(t, os.IsNotExist(err), "HOME not removed: ", err)
+}
+
+func TestStderrRedactedInLog(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	dir := t.TempDir()
+	body := "#!/bin/sh\necho \"bad token $TOKEN\" >&2\nexit 2\n"
+	testutil.Require(t, os.WriteFile(filepath.Join(dir, "fail.sh"), []byte(body), 0o755) == nil)
+	s := newScript(t, config.ScriptOptions{Dir: dir, Command: "fail.sh", Env: map[string]string{"TOKEN": "${EZDASH_SECRET_T}"}}, 0,
+		map[string]string{"EZDASH_SECRET_T": "tok123"})
+	_, err := s.Query(context.Background(), "a")
+	testutil.Require(t, err != nil && err.Error() == "script: exit status 2", err)
+	log := buf.String()
+	testutil.Require(t, strings.Contains(log, "bad token ***"), log)
+	testutil.Require(t, !strings.Contains(log, "tok123"), log)
+}
+
+func TestStderrRedactedBeforeCut(t *testing.T) {
+	secret := strings.Repeat("S", 50)
+	s := &Script{secrets: []string{secret, "ab"}}
+	// A secret straddling the 4 KiB boundary must not leave a fragment.
+	pre := strings.Repeat("x", maxStderr-10)
+	w := s.stderrWriter()
+	_, _ = w.Write([]byte(pre + secret + strings.Repeat("y", 1000)))
+	got := s.stderrText(w)
+	testutil.Require(t, len(got) <= maxStderr, len(got))
+	testutil.Require(t, !strings.Contains(got, "S"), got[len(got)-20:])
+	testutil.Require(t, len(got) >= maxStderr-100, len(got))
+
+	// Earlier redactions shrink the text; a partial secret at the end of the
+	// captured bytes must not move into the kept part.
+	w = s.stderrWriter()
+	_, _ = w.Write([]byte(strings.Repeat(secret, 20) + strings.Repeat("x", maxStderr-1000+12) + secret))
+	got = s.stderrText(w)
+	testutil.Require(t, len(got) <= maxStderr, len(got))
+	testutil.Require(t, !strings.Contains(got, "SS"), "fragment left")
+
+	// Short stderr is redacted in full.
+	w = s.stderrWriter()
+	_, _ = w.Write([]byte("tok ab end"))
+	testutil.Eq(t, s.stderrText(w), "tok *** end")
 }

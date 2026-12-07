@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -122,12 +123,13 @@ func (s *Script) resolve() (string, error) {
 	return p, nil
 }
 
-// limitWriter keeps at most max bytes. With fail set, exceeding the limit
+// limitWriter keeps at most max bytes; full records that more was written. With fail set, exceeding the limit
 // closes overflow once and makes Write fail (the script then gets EPIPE);
 // otherwise the excess is discarded silently.
 type limitWriter struct {
 	buf      bytes.Buffer
 	max      int
+	full     bool
 	fail     bool
 	overflow chan struct{}
 	once     sync.Once
@@ -136,6 +138,7 @@ type limitWriter struct {
 func (w *limitWriter) Write(p []byte) (int, error) {
 	if room := w.max - w.buf.Len(); len(p) > room {
 		w.buf.Write(p[:max(room, 0)])
+		w.full = true
 		if w.fail {
 			w.once.Do(func() { close(w.overflow) })
 			return 0, errTooLarge
@@ -160,25 +163,28 @@ func (s *Script) run(ctx context.Context) (Output, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
-	path, err := s.resolve()
-	if err != nil {
-		return Output{}, "", err
-	}
 	select {
 	case running <- struct{}{}:
 		defer func() { <-running }()
 	case <-ctx.Done():
 		return Output{}, "", errTimeout
 	}
+	// The path is checked right before the start. The file could still be
+	// swapped between this check and exec; doing so requires write access to
+	// the scripts directory, which already allows running arbitrary code.
+	path, err := s.resolve()
+	if err != nil {
+		return Output{}, "", err
+	}
 
 	home, err := os.MkdirTemp("", "ezdash-script-")
 	if err != nil {
 		return Output{}, "", errors.New("script: cannot create home directory")
 	}
-	defer os.RemoveAll(home)
+	defer s.removeHome(home)
 
 	stdout := &limitWriter{max: maxStdout, fail: true, overflow: make(chan struct{})}
-	stderr := &limitWriter{max: maxStderr}
+	stderr := s.stderrWriter()
 	cmd := exec.Command(path, s.args...)
 	cmd.Dir = s.dir
 	// The configured variables come first so the fixed ones always win
@@ -208,12 +214,16 @@ func (s *Script) run(ctx context.Context) (Output, string, error) {
 		killGroup(pid)
 		err = <-done
 	}
+	// Kill whatever the script left behind (background children), whether
+	// it succeeded or not, so nothing piles up across runs. The group is
+	// gone already (ESRCH) if no member is left.
+	killGroup(pid)
 	select {
 	case <-stdout.overflow:
 		tooLarge = true
 	default:
 	}
-	errText := stderr.buf.String()
+	errText := s.stderrText(stderr)
 	var exitErr *exec.ExitError
 	switch {
 	case tooLarge:
@@ -221,8 +231,8 @@ func (s *Script) run(ctx context.Context) (Output, string, error) {
 	case timedOut:
 		return Output{}, errText, errTimeout
 	case errors.Is(err, exec.ErrWaitDelay):
-		// The script exited but left children holding its output open.
-		killGroup(pid)
+		// The script exited but left children holding its output open;
+		// they have been killed above. Use the output read so far.
 	case errors.As(err, &exitErr):
 		if code := exitErr.ExitCode(); code >= 0 {
 			return Output{}, errText, fmt.Errorf("script: exit status %d", code)
@@ -241,6 +251,48 @@ func (s *Script) run(ctx context.Context) (Output, string, error) {
 		out.Texts[k] = s.redact(v)
 	}
 	return out, errText, nil
+}
+
+// stderrWriter captures stderr plus enough extra bytes that a secret starting
+// within the first maxStderr bytes is captured completely.
+func (s *Script) stderrWriter() *limitWriter {
+	longest := 0
+	for _, sec := range s.secrets {
+		longest = max(longest, len(sec))
+	}
+	return &limitWriter{max: maxStderr + longest}
+}
+
+// stderrText redacts the captured stderr and only then cuts it to maxStderr
+// bytes. If the capture was cut, a secret fragment can only remain in its
+// last longest-1 bytes (text after the last replacement is unchanged), so
+// that many bytes are dropped first.
+func (s *Script) stderrText(w *limitWriter) string {
+	text := s.redact(w.buf.String())
+	if w.full {
+		text = text[:max(len(text)-(w.max-maxStderr), 0)]
+	}
+	if len(text) > maxStderr {
+		text = text[:maxStderr]
+	}
+	return strings.ToValidUTF8(text, "")
+}
+
+// removeHome deletes the per-run home directory. A script may leave
+// read-only directories behind; they are made writable and removal retried.
+func (s *Script) removeHome(home string) {
+	if os.RemoveAll(home) == nil {
+		return
+	}
+	_ = filepath.WalkDir(home, func(p string, d fs.DirEntry, err error) error {
+		if d != nil && d.IsDir() {
+			_ = os.Chmod(p, 0o700)
+		}
+		return nil
+	})
+	if err := os.RemoveAll(home); err != nil {
+		slog.Warn("script home directory not removed", "source", s.name, "err", err)
+	}
 }
 
 func truncate(s string, n int) string {
