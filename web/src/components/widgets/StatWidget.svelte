@@ -50,6 +50,7 @@
           unit={v.unit}
           decimals={v.decimals}
           status={v.status}
+          text={v.text}
           {variant}
         />
         {#if v.max != null && v.max > 0}

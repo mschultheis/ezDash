@@ -2,6 +2,7 @@
   import TileHeader from './TileHeader.svelte'
   import LinkWidget from './widgets/LinkWidget.svelte'
   import StatusWidget from './widgets/StatusWidget.svelte'
+  import ListWidget from './widgets/ListWidget.svelte'
   import StatWidget from './widgets/StatWidget.svelte'
   import TimeseriesWidget from './widgets/TimeseriesWidget.svelte'
   import { mobileSpan } from '../lib/size'
@@ -35,6 +36,7 @@
     status={state?.status ?? 'unknown'}
     {age}
     error={state?.error}
+    message={state?.message}
     showDot={tile.widget !== 'link'}
   />
   <div class="body">
@@ -44,6 +46,8 @@
       <TimeseriesWidget {tile} {state} />
     {:else if tile.widget === 'status'}
       <StatusWidget {tile} {state} />
+    {:else if tile.widget === 'list'}
+      <ListWidget {tile} {state} />
     {:else if tile.widget === 'link'}
       <LinkWidget {tile} />
     {:else}

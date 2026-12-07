@@ -23,6 +23,7 @@ export const S = {
   reachable: 'erreichbar',
   unreachable: 'nicht erreichbar',
   unknownWidget: (w: string) => `unbekanntes Widget „${w}“`,
+  moreRows: (n: number) => `+${n} weitere`,
   openLink: (title: string) => `${title} öffnen`,
 }
 

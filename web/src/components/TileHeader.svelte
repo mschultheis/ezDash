@@ -13,13 +13,17 @@
     age?: string
     /** error detail, shown as tooltip on the status dot */
     error?: string
+    /** source note, shown after the error */
+    message?: string
     showDot?: boolean
   }
-  let { title, icon, href, status, age, error, showDot = true }: Props = $props()
+  let { title, icon, href, status, age, error, message, showDot = true }: Props = $props()
 
   const ic = $derived(iconText(icon, title))
   const link = $derived(safeHref(href))
-  const dotLabel = $derived(error ? `${S.status[status]}: ${error}` : S.status[status])
+  const dotLabel = $derived(
+    [error ? `${S.status[status]}: ${error}` : S.status[status], message].filter(Boolean).join(' – '),
+  )
 </script>
 
 <header class="hd">
