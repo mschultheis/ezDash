@@ -1,0 +1,7 @@
+params:
+  url: { required: true }
+layout: grid
+tile:
+  title: x
+  widget: stat
+  values: [ { label: up, source: vm, query: up } ]

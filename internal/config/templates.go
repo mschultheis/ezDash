@@ -88,19 +88,28 @@ func loadTemplate(dir, name string) (*template, error) {
 }
 
 func parseTemplate(data []byte) (*template, error) {
+	// Check the format version before the strict decode, so a newer (or
+	// unversioned) template with unknown fields reports the version problem
+	// instead of an unknown-field error.
+	var probe struct {
+		Version *int `yaml:"ezdash_template"`
+	}
+	if err := yaml.Unmarshal(data, &probe); err != nil {
+		return nil, err
+	}
+	switch {
+	case probe.Version == nil:
+		return nil, fmt.Errorf("missing ezdash_template (current format version is %d)", templateVersion)
+	case *probe.Version > templateVersion:
+		return nil, fmt.Errorf("format version %d is newer than supported (%d); update ezDash", *probe.Version, templateVersion)
+	case *probe.Version < 1:
+		return nil, fmt.Errorf("invalid format version %d", *probe.Version)
+	}
 	var t template
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&t); err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
-	}
-	switch {
-	case t.Version == nil:
-		return nil, fmt.Errorf("missing ezdash_template (current format version is %d)", templateVersion)
-	case *t.Version > templateVersion:
-		return nil, fmt.Errorf("format version %d is newer than supported (%d); update ezDash", *t.Version, templateVersion)
-	case *t.Version < 1:
-		return nil, fmt.Errorf("invalid format version %d", *t.Version)
 	}
 	for _, n := range sortedKeys(t.Params) {
 		p := t.Params[n]

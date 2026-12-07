@@ -74,21 +74,23 @@ func TestTemplateUserOverridesBuiltin(t *testing.T) {
 
 func TestTemplateErrors(t *testing.T) {
 	cases := map[string]string{
-		"tpl-unknown":          `pages[0].groups[0].tiles[0]: template "nope": unknown template (looked in widgets/ and built-ins)`,
-		"tpl-missing-param":    `dashboard.yaml: pages[0].groups[0].tiles[0]: template "t": missing required param "url"`,
-		"tpl-unknown-param":    `template "t": unknown param "colour"`,
-		"tpl-placeholder":      `template "t": unknown placeholder {{hots}}`,
-		"tpl-no-version":       `template "t": widgets/t.yaml: missing ezdash_template (current format version is 1)`,
-		"tpl-new-version":      `widgets/t.yaml: format version 2 is newer than supported (1); update ezDash`,
-		"tpl-old-version":      `widgets/t.yaml: invalid format version 0`,
-		"tpl-secret-plain":     `template "t": param "token" must be a secret reference like ${EZDASH_SECRET_NAME}`,
-		"tpl-nonsecret-ref":    `param "url": secret references are only allowed in params marked secret: true`,
-		"tpl-widget-override":  `template "t": widget, values, series and sparkline come from the template`,
-		"tpl-sparkline":        `widget, values, series and sparkline come from the template`,
-		"tpl-required-default": `widgets/t.yaml: params.url: required and default are mutually exclusive`,
-		"tpl-bad-param-name":   `widgets/t.yaml: params.Host: invalid param name`,
-		"tpl-bad-yaml":         `template "t": widgets/t.yaml: yaml: line`,
-		"tpl-source-type":      `template "t": sources.s: unknown type "influx"`,
+		"tpl-unknown":           `pages[0].groups[0].tiles[0]: template "nope": unknown template (looked in widgets/ and built-ins)`,
+		"tpl-missing-param":     `dashboard.yaml: pages[0].groups[0].tiles[0]: template "t": missing required param "url"`,
+		"tpl-unknown-param":     `template "t": unknown param "colour"`,
+		"tpl-placeholder":       `template "t": unknown placeholder {{hots}}`,
+		"tpl-no-version":        `template "t": widgets/t.yaml: missing ezdash_template (current format version is 1)`,
+		"tpl-new-version":       `widgets/t.yaml: format version 2 is newer than supported (1); update ezDash`,
+		"tpl-new-version-extra": `template "t": widgets/t.yaml: format version 2 is newer than supported (1); update ezDash`,
+		"tpl-no-version-extra":  `template "t": widgets/t.yaml: missing ezdash_template (current format version is 1)`,
+		"tpl-old-version":       `widgets/t.yaml: invalid format version 0`,
+		"tpl-secret-plain":      `template "t": param "token" must be a secret reference like ${EZDASH_SECRET_NAME}`,
+		"tpl-nonsecret-ref":     `param "url": secret references are only allowed in params marked secret: true`,
+		"tpl-widget-override":   `template "t": widget, values, series and sparkline come from the template`,
+		"tpl-sparkline":         `widget, values, series and sparkline come from the template`,
+		"tpl-required-default":  `widgets/t.yaml: params.url: required and default are mutually exclusive`,
+		"tpl-bad-param-name":    `widgets/t.yaml: params.Host: invalid param name`,
+		"tpl-bad-yaml":          `template "t": widgets/t.yaml: yaml: line`,
+		"tpl-source-type":       `template "t": sources.s: unknown type "influx"`,
 	}
 	for dir, want := range cases {
 		_, err := LoadWith("testdata/"+dir, testResolver(t))
