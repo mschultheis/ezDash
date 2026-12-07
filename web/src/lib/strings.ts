@@ -10,6 +10,7 @@ export const S = {
   connecting: 'verbinde…',
   noAuth: 'Keine Anmeldung eingerichtet – jeder im Netz kann dieses Dashboard sehen.',
   configError: 'Konfigurationsfehler – die letzte gültige Konfiguration bleibt aktiv:',
+  configErrorNoConfig: 'Konfigurationsfehler – Dashboard kann nicht geladen werden:',
   loadError: 'Dashboard konnte nicht geladen werden:',
   loading: 'lade…',
   noData: 'keine Daten',

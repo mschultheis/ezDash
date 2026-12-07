@@ -7,12 +7,14 @@
     /** sign-in disabled on purpose (auth.mode: none): no banner */
     noAuthAcknowledged?: boolean
     configError: string | null
+    /** a valid config was loaded and stays active despite configError */
+    hasValidConfig?: boolean
     /** error loading the dashboard itself */
     loadError?: string | null
     /** editors in degraded mode: open the raw file editor */
     onedit?: () => void
   }
-  let { noAuth, noAuthAcknowledged = false, configError, loadError = null, onedit }: Props = $props()
+  let { noAuth, noAuthAcknowledged = false, configError, hasValidConfig = true, loadError = null, onedit }: Props = $props()
 </script>
 
 {#if loadError}
@@ -20,7 +22,7 @@
 {/if}
 {#if configError}
   <div class="banner bad" role="alert">
-    <b>{S.configError}</b> <code>{configError}</code>
+    <b>{hasValidConfig ? S.configError : S.configErrorNoConfig}</b> <code>{configError}</code>
     {#if onedit}<button type="button" onclick={onedit}>{S4.editFile}</button>{/if}
   </div>
 {/if}

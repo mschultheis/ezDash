@@ -347,6 +347,7 @@
     noAuth={dashboard?.noAuth ?? false}
     noAuthAcknowledged={dashboard?.noAuthAcknowledged ?? false}
     configError={dashboard?.configError ?? null}
+    hasValidConfig={(dashboard?.pages.length ?? 0) > 0}
     {loadError}
     onedit={degradedEditor && !panels.open ? () => openPanel('files', fileOfError(dashboard?.configError)) : undefined}
   />
