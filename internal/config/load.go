@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mschultheis/ezdash/internal/secrets"
 	"gopkg.in/yaml.v3"
 )
 
@@ -75,13 +76,19 @@ type rawDashboard struct {
 	} `yaml:"pages"`
 }
 
-// Load reads ezdash.yaml (optional), sources.yaml and dashboard.yaml from dir.
-func Load(dir string) (*Config, error) {
+// Load reads ezdash.yaml (optional), sources.yaml and dashboard.yaml from dir,
+// resolving secret references against the process environment.
+func Load(dir string) (*Config, error) { return LoadWith(dir, secrets.FromEnv()) }
+
+// LoadWith is Load with an explicit secrets Resolver. Secret references in
+// source URLs and headers are only checked (syntax and allowed namespace, not
+// existence), never expanded: Config keeps the unexpanded ${...} strings.
+func LoadWith(dir string, r secrets.Resolver) (*Config, error) {
 	c := &Config{}
 	if err := loadSettings(dir, c); err != nil {
 		return nil, err
 	}
-	if err := loadSources(dir, c); err != nil {
+	if err := loadSources(dir, c, r); err != nil {
 		return nil, err
 	}
 	if err := loadDashboard(dir, c); err != nil {
@@ -140,18 +147,26 @@ func loadSettings(dir string, c *Config) error {
 	return nil
 }
 
-func loadSources(dir string, c *Config) error {
-	var r rawSources
-	if _, err := decode(dir, "sources.yaml", false, &r); err != nil {
+func loadSources(dir string, c *Config, r secrets.Resolver) error {
+	var raw rawSources
+	if _, err := decode(dir, "sources.yaml", false, &raw); err != nil {
 		return err
 	}
 	c.Sources = map[string]SourceConfig{}
-	for name, s := range r.Sources {
+	for name, s := range raw.Sources {
 		if s.Type != "prometheus" {
 			return fmt.Errorf("sources.yaml: sources.%s: unknown type %q", name, s.Type)
 		}
 		if s.URL == "" {
 			return fmt.Errorf("sources.yaml: sources.%s: url is required", name)
+		}
+		if err := r.Check(s.URL); err != nil {
+			return fmt.Errorf("sources.yaml: sources.%s: url: %w", name, err)
+		}
+		for h, v := range s.Headers {
+			if err := r.Check(v); err != nil {
+				return fmt.Errorf("sources.yaml: sources.%s: headers.%s: %w", name, h, err)
+			}
 		}
 		to, err := parseDur(s.Timeout, 10*time.Second)
 		if err != nil {

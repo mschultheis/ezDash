@@ -1,10 +1,13 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/testutil"
 )
 
@@ -61,4 +64,21 @@ func TestLoadRejects(t *testing.T) {
 		testutil.Require(t, err != nil, dir, ": expected error")
 		testutil.Require(t, strings.Contains(err.Error(), want), dir, ": got ", err.Error(), " want ", want)
 	}
+}
+
+func TestLoadSecretRefs(t *testing.T) {
+	write := func(headers string) string {
+		d := t.TempDir()
+		testutil.Require(t, os.WriteFile(filepath.Join(d, "dashboard.yaml"), []byte("pages: []\n"), 0o600) == nil, "write")
+		src := "sources:\n  vm:\n    type: prometheus\n    url: http://vm\n    headers:\n      X-Key: \"" + headers + "\"\n"
+		testutil.Require(t, os.WriteFile(filepath.Join(d, "sources.yaml"), []byte(src), 0o600) == nil, "write")
+		return d
+	}
+	r := secrets.Resolver{Env: func(string) (string, bool) { return "", false }, Dir: t.TempDir()}
+	_, err := LoadWith(write("${HOME}"), r)
+	testutil.Require(t, err != nil, "expected error for ${HOME}")
+	testutil.Require(t, strings.Contains(err.Error(), "${HOME}"), err)
+	c, err := LoadWith(write("${EZDASH_SECRET_X}"), r)
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, c.Sources["vm"].Headers["X-Key"], "${EZDASH_SECRET_X}")
 }
