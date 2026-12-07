@@ -38,6 +38,53 @@
     },
     "tile": {
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "params": false,
+            "template": false,
+            "values": {
+              "maxItems": 3
+            },
+            "widget": {
+              "enum": [
+                "stat"
+              ]
+            }
+          },
+          "required": [
+            "widget"
+          ]
+        },
+        {
+          "properties": {
+            "params": false,
+            "template": false,
+            "widget": {
+              "enum": [
+                "timeseries",
+                "status",
+                "link",
+                "list"
+              ]
+            }
+          },
+          "required": [
+            "widget"
+          ]
+        },
+        {
+          "properties": {
+            "series": false,
+            "sparkline": false,
+            "values": false,
+            "widget": false
+          },
+          "required": [
+            "template"
+          ]
+        }
+      ],
       "properties": {
         "check": {
           "additionalProperties": false,
@@ -72,13 +119,21 @@
           "type": "string",
           "x-ezdash-label": "Intervall"
         },
+        "params": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "x-ezdash-label": "Vorlagen-Parameter"
+        },
         "range": {
           "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
           "type": "string",
           "x-ezdash-label": "Zeitraum",
           "x-ezdash-widgets": [
             "stat",
-            "timeseries"
+            "timeseries",
+            "list"
           ]
         },
         "series": {
@@ -143,8 +198,14 @@
           "type": "boolean",
           "x-ezdash-label": "Sparkline",
           "x-ezdash-widgets": [
-            "stat"
+            "stat",
+            "list"
           ]
+        },
+        "template": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "type": "string",
+          "x-ezdash-label": "Vorlage"
         },
         "title": {
           "type": "string",
@@ -197,11 +258,12 @@
             ],
             "type": "object"
           },
-          "maxItems": 3,
+          "maxItems": 20,
           "type": "array",
           "x-ezdash-label": "Werte",
           "x-ezdash-widgets": [
-            "stat"
+            "stat",
+            "list"
           ]
         },
         "widget": {
@@ -209,15 +271,13 @@
             "stat",
             "timeseries",
             "status",
-            "link"
+            "link",
+            "list"
           ],
           "type": "string",
           "x-ezdash-label": "Widget-Typ"
         }
       },
-      "required": [
-        "widget"
-      ],
       "type": "object"
     }
   },

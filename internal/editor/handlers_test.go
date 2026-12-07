@@ -1,7 +1,9 @@
 package editor
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -50,6 +52,7 @@ type apiEnv struct {
 	t   *testing.T
 	dir string
 	h   http.Handler
+	log bytes.Buffer
 }
 
 func newAPIEnv(t *testing.T) *apiEnv {
@@ -65,7 +68,9 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		return "", false
 	}, Dir: t.TempDir()}
 	st := NewStore(dir, r, fakeClock(time.Second))
-	return &apiEnv{t: t, dir: dir, h: NewHandler(st, func(h http.Handler) http.Handler { return h })}
+	e := &apiEnv{t: t, dir: dir}
+	e.h = NewHandler(st, slog.New(slog.NewTextHandler(&e.log, nil)), func(h http.Handler) http.Handler { return h })
+	return e
 }
 
 func (e *apiEnv) do(method, target string, body any) (int, map[string]any) {
@@ -200,8 +205,9 @@ func TestTileOps(t *testing.T) {
 	testutil.Eq(t, code, 400)
 	code, _ = e.do("PUT", "/api/editor/tiles/lnk", `{"tile":`)
 	testutil.Eq(t, code, 400)
-	code, _ = e.do("PUT", "/api/editor/tiles/lnk", `{"tile":{"title":"x"}}`)
-	testutil.Eq(t, code, 409) // missing version never matches
+	code, out = e.do("PUT", "/api/editor/tiles/lnk", `{"tile":{"title":"x"}}`)
+	testutil.Eq(t, code, 400)
+	testutil.Eq(t, out["error"], "version required")
 }
 
 func TestAPITileAnchorsRefused(t *testing.T) {
@@ -373,7 +379,151 @@ func TestSchemaEndpoint(t *testing.T) {
 	testutil.Eq(t, code, 200)
 	testutil.Require(t, out["tile"] != nil, "tile schema")
 	testutil.Require(t, out["sources"].(map[string]any)["prometheus"] != nil, "prometheus schema")
-	testutil.Eq(t, out["sourceTypes"].([]any)[0], "prometheus")
+	testutil.Eq(t, out["sourceTypes"], []any{"http", "netdata", "prometheus", "script", "zabbix"})
+	testutil.Eq(t, out["sources"].(map[string]any)["script"].(map[string]any)["x-ezdash-readonly"], true)
 	code, _ = e.do("GET", "/api/editor/unknown", nil)
 	testutil.Eq(t, code, 404)
+}
+
+const scriptSources = `sources:
+  vm:
+    type: prometheus
+    url: http://vm:8428
+  demo:
+    type: script
+    command: demo.sh # the demo script
+    args: [a, b]
+    timeout: 5s
+`
+
+const scriptLocked = "script sources cannot be created or changed in the editor"
+
+func TestScriptSourcesLocked(t *testing.T) {
+	e := newAPIEnv(t)
+	must(t, os.WriteFile(filepath.Join(e.dir, "sources.yaml"), []byte(scriptSources), 0o644))
+	v := e.version("sources.yaml")
+	locked := func(code int, out map[string]any, what string) {
+		t.Helper()
+		testutil.Require(t, code == 422, what, ": ", code, " ", out)
+		testutil.Eq(t, out["error"], scriptLocked)
+		testutil.Eq(t, e.file("sources.yaml"), scriptSources)
+	}
+
+	// Source API: create, change, type change to and from script, delete.
+	code, out := e.do("POST", "/api/editor/sources", map[string]any{"name": "s2", "version": v,
+		"source": map[string]any{"type": "script", "command": "x.sh"}})
+	locked(code, out, "create")
+	code, out = e.do("PUT", "/api/editor/sources/vm", map[string]any{"version": v,
+		"source": map[string]any{"type": "script", "command": "x.sh"}})
+	locked(code, out, "prometheus->script")
+	code, out = e.do("PUT", "/api/editor/sources/demo", map[string]any{"version": v,
+		"source": map[string]any{"type": "script", "command": "other.sh"}})
+	locked(code, out, "change command")
+	code, out = e.do("PUT", "/api/editor/sources/demo", map[string]any{"version": v,
+		"source": map[string]any{"type": "script", "command": "demo.sh", "args": []any{"a", "b"}, "timeout": "5s"}})
+	locked(code, out, "unchanged script via API")
+	code, out = e.do("PUT", "/api/editor/sources/demo", map[string]any{"version": v,
+		"source": map[string]any{"type": "prometheus", "url": "http://p"}})
+	locked(code, out, "script->prometheus")
+	code, out = e.do("DELETE", "/api/editor/sources/demo?version="+v, nil)
+	locked(code, out, "delete")
+
+	// Raw file: changed command, added and removed script sources.
+	for what, content := range map[string]string{
+		"raw change": strings.Replace(scriptSources, "demo.sh", "evil.sh", 1),
+		"raw args":   strings.Replace(scriptSources, "[a, b]", "[a, c]", 1),
+		"raw add":    scriptSources + "  s2:\n    type: script\n    command: x.sh\n",
+		"raw remove": strings.Split(scriptSources, "  demo:")[0],
+		"raw retype": strings.Replace(scriptSources, "type: prometheus\n    url: http://vm:8428", "type: script\n    command: x.sh", 1),
+		"raw rename": strings.Replace(scriptSources, "  demo:", "  demo2:", 1),
+	} {
+		code, out = e.do("PUT", "/api/editor/files/sources.yaml", map[string]any{"version": v, "content": content})
+		locked(code, out, what)
+	}
+
+	// Allowed: other sources change; the script block is reordered and
+	// commented but decodes to the same value.
+	content := `sources:
+  # moved first, comment changed
+  demo:
+    timeout: 5s
+    args:
+      - a
+      - b
+    command: "demo.sh" # still the demo script
+    type: script
+  vm:
+    type: prometheus
+    url: http://vm2:8428
+`
+	code, out = e.do("PUT", "/api/editor/files/sources.yaml", map[string]any{"version": v, "content": content})
+	testutil.Eq(t, code, 200)
+	testutil.Eq(t, e.file("sources.yaml"), content)
+
+	// Other sources through the API stay editable next to a script source.
+	v = out["version"].(string)
+	code, out = e.do("PUT", "/api/editor/sources/vm", map[string]any{"version": v,
+		"source": map[string]any{"type": "prometheus", "url": "http://vm3:8428"}})
+	testutil.Eq(t, code, 200)
+	v = out["version"].(string)
+	code, _ = e.do("GET", "/api/editor/sources/demo", nil)
+	testutil.Eq(t, code, 200)
+
+	// Restoring a history entry with a different script block is refused too.
+	must(t, os.WriteFile(filepath.Join(e.dir, "sources.yaml"), []byte(scriptSources), 0o644))
+	v = e.version("sources.yaml")
+	code, _ = e.do("PUT", "/api/editor/files/sources.yaml", map[string]any{"version": v,
+		"content": strings.Replace(scriptSources, "vm:8428", "vm9:8428", 1)})
+	testutil.Eq(t, code, 200)
+	_, out = e.do("GET", "/api/editor/history/sources.yaml", nil)
+	id := out["entries"].([]any)[0].(map[string]any)["id"].(string)
+	must(t, os.WriteFile(filepath.Join(e.dir, "sources.yaml"), []byte("sources:\n  vm:\n    type: prometheus\n    url: http://vm\n"), 0o644))
+	v = e.version("sources.yaml")
+	code, out = e.do("POST", "/api/editor/history/sources.yaml/"+id+"/restore", map[string]any{"version": v})
+	testutil.Eq(t, code, 422)
+	testutil.Eq(t, out["error"], scriptLocked)
+}
+
+func TestVersionRequired(t *testing.T) {
+	e := newAPIEnv(t)
+	tile := map[string]any{"id": "n", "widget": "link", "href": "http://n"}
+	pos := map[string]any{"page": 0, "group": 0, "index": 0}
+	for _, c := range []struct {
+		method, target string
+		body           any
+	}{
+		{"PUT", "/api/editor/files/dashboard.yaml", map[string]any{"content": "pages: []\n"}},
+		{"POST", "/api/editor/tiles", map[string]any{"tile": tile, "pos": pos}},
+		{"PUT", "/api/editor/tiles/lnk", map[string]any{"tile": tile}},
+		{"DELETE", "/api/editor/tiles/lnk", nil},
+		{"POST", "/api/editor/tiles/lnk/move", map[string]any{"pos": pos}},
+		{"POST", "/api/editor/sources", map[string]any{"name": "n", "source": map[string]any{"type": "prometheus", "url": "http://n"}}},
+		{"PUT", "/api/editor/sources/vm", map[string]any{"source": map[string]any{"type": "prometheus", "url": "http://n"}}},
+		{"DELETE", "/api/editor/sources/vm", nil},
+		{"POST", "/api/editor/history/dashboard.yaml/20260101T000000.000000000Z-0000000000000000/restore", map[string]any{}},
+	} {
+		code, out := e.do(c.method, c.target, c.body)
+		testutil.Require(t, code == 400, c.method, " ", c.target, " -> ", code)
+		testutil.Eq(t, out["error"], "version required")
+	}
+	testutil.Eq(t, e.file("dashboard.yaml"), apiDashboard)
+	testutil.Eq(t, e.file("sources.yaml"), apiSources)
+}
+
+func TestInternalErrorLogged(t *testing.T) {
+	e := newAPIEnv(t)
+	p := filepath.Join(e.dir, "sources.yaml")
+	must(t, os.Remove(p))
+	must(t, os.Symlink(filepath.Join(e.dir, "dashboard.yaml"), p))
+	code, out := e.do("GET", "/api/editor/sources", nil)
+	testutil.Eq(t, code, 500)
+	testutil.Eq(t, out["error"], "internal error")
+	log := e.log.String()
+	testutil.Require(t, strings.Contains(log, "sources.yaml is not a regular file"), log)
+	testutil.Require(t, strings.Contains(log, "/api/editor/sources"), log)
+	// Classified errors are not logged.
+	e.log.Reset()
+	code, _ = e.do("GET", "/api/editor/tiles/nope", nil)
+	testutil.Eq(t, code, 404)
+	testutil.Eq(t, e.log.String(), "")
 }

@@ -88,7 +88,8 @@ func (s *Store) Read(name string) ([]byte, string, error) {
 }
 
 // Write replaces name with content if its current version is baseVersion.
-// The content must pass the secret guard and the full config validation; the
+// The content must pass the secret guard, leave the script sources of
+// sources.yaml unchanged and pass the full config validation; the
 // previous content is kept in the history. Returns the new version.
 func (s *Store) Write(name, baseVersion string, content []byte) (string, error) {
 	if !ValidName(name) {
@@ -125,8 +126,13 @@ func (s *Store) writeLocked(name, baseVersion string, content []byte) (string, e
 	if err := checkSingleDocument(name, content); err != nil {
 		return "", err
 	}
-	if err := CheckSecrets(name, content); err != nil {
+	if err := CheckSecrets(s.dir, name, content); err != nil {
 		return "", err
+	}
+	if name == "sources.yaml" {
+		if err := checkScriptsUnchanged(cur, content); err != nil {
+			return "", err
+		}
 	}
 	if err := s.validate(name, content); err != nil {
 		return "", err

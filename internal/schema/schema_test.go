@@ -12,7 +12,8 @@ import (
 )
 
 func TestSchemaFilesUpToDate(t *testing.T) {
-	for _, n := range []string{"ezdash", "sources", "dashboard"} {
+	testutil.Eq(t, Names(), []string{"dashboard", "ezdash", "sources", "template"})
+	for _, n := range Names() {
 		s, ok := File(n)
 		testutil.Require(t, ok, n)
 		testutil.Eq(t, s["$schema"], "https://json-schema.org/draft/2020-12/schema")
@@ -91,6 +92,32 @@ func TestSchemaRejects(t *testing.T) {
 		{"sources", "sources:\n  vm:\n    type: prometheus\n", `sources.vm: missing required property "url"`},
 		{"sources", "sources:\n  vm:\n    type: influx\n    url: http://x\n", `sources.vm`},
 		{"ezdash", "auth:\n  mode: login\n", `auth.mode:`},
+		{"ezdash", "history:\n  retention: 1w\n", `history.retention:`},
+		{"ezdash", "history:\n  enabled: yes please\n", `history.enabled:`},
+		{"ezdash", "history:\n  keep: 1d\n", `history: unknown property "keep"`},
+		{"sources", "sources:\n  z:\n    type: zabbix\n    url: http://z\n", `sources.z: missing required property "token"`},
+		{"sources", "sources:\n  s:\n    type: script\n    command: a.sh\n    url: http://x\n", `sources.s: unknown property "url"`},
+		{"sources", "sources:\n  s:\n    type: script\n", `sources.s: missing required property "command"`},
+		{"sources", "sources:\n  s:\n    type: script\n    command: a.sh\n    env:\n      bad-name: x\n", `sources.s.env: property name "bad-name"`},
+		{"sources", "sources:\n  h:\n    type: http\n    url: http://x\n    method: PUT\n", `sources.h.method:`},
+		{"sources", "sources:\n  p:\n    type: prometheus\n    url: http://x\n    command: a.sh\n", `sources.p: unknown property "command"`},
+		{"sources", "sources:\n  n:\n    type: netdata\n    url: http://x\n    method: GET\n", `sources.n: unknown property "method"`},
+		{"dashboard", tile("      template: zabbix-host\n"), `property "template" is not allowed here`},
+		{"dashboard", tile("      params: {a: b}\n"), `property "params" is not allowed here`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - params: {a: b}\n", `missing required property "template"`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - widget: stat\n      template: x\n", `property "template" is not allowed here`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - widget: chart\n", `does not match any of the 3 allowed schemas`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - template: x\n      values: []\n", `property "values" is not allowed here`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - template: Bad_Name\n", `.template:`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - template: x\n      params: {a: [1]}\n", `.params.a:`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - widget: stat\n      values: [{source: a, query: q}, {source: a, query: q}, {source: a, query: q}, {source: a, query: q}]\n", `.values: must have at most 3 items`},
+		{"template", "description: x\n", `missing required property "ezdash_template"`},
+		{"template", "ezdash_template: 2\ntile: {widget: stat}\n", `ezdash_template:`},
+		{"template", "ezdash_template: 1\nparams:\n  Bad: {}\ntile: {widget: stat}\n", `params: property name "Bad"`},
+		{"template", "ezdash_template: 1\nparams:\n  a: {secret: 1}\ntile: {widget: stat}\n", `params.a.secret:`},
+		{"template", "ezdash_template: 1\nsources:\n  s: {type: zabbix}\ntile: {widget: stat}\n", `sources.s: missing required property "url"`},
+		{"template", "ezdash_template: 1\ntile: {widget: stat, id: x}\n", `tile: unknown property "id"`},
+		{"template", "ezdash_template: 1\ntile: {title: x}\n", `tile: missing required property "widget"`},
 		{"ezdash", "auth:\n  public_view: 1\n", `auth.public_view:`},
 	}
 	for _, c := range cases {
@@ -112,7 +139,17 @@ func TestSecretMarked(t *testing.T) {
 	s, _ := File("ezdash")
 	ph := s["properties"].(map[string]any)["auth"].(map[string]any)["properties"].(map[string]any)["login"].(map[string]any)["properties"].(map[string]any)["password_hash"].(map[string]any)
 	testutil.Eq(t, ph["x-ezdash-secret"], true)
-	testutil.Eq(t, SourceTypes(), []string{"prometheus"})
+	testutil.Eq(t, SourceTypes(), []string{"http", "netdata", "prometheus", "script", "zabbix"})
+	for _, typ := range []string{"zabbix", "netdata"} {
+		s, _ := Source(typ)
+		testutil.Eq(t, s["properties"].(map[string]any)["token"].(map[string]any)["x-ezdash-secret"], true)
+	}
+	sc, _ := Source("script")
+	testutil.Eq(t, sc["x-ezdash-readonly"], true)
+	testutil.Eq(t, sc["properties"].(map[string]any)["env"].(map[string]any)["x-ezdash-secret-keys"], SecretKeys)
+	tp := Tile()["properties"].(map[string]any)
+	_, has := tp["params"].(map[string]any)["x-ezdash-secret-keys"]
+	testutil.Eq(t, has, false)
 	_, ok = Source("nope")
 	testutil.Eq(t, ok, false)
 }
@@ -124,7 +161,11 @@ func TestTileWidgetsAndLabels(t *testing.T) {
 		testutil.Eq(t, props[name].(map[string]any)["x-ezdash-label"], want)
 	}
 	testutil.Eq(t, props["series"].(map[string]any)["x-ezdash-widgets"], []any{"timeseries"})
-	testutil.Eq(t, props["sparkline"].(map[string]any)["x-ezdash-widgets"], []any{"stat"})
+	testutil.Eq(t, props["sparkline"].(map[string]any)["x-ezdash-widgets"], []any{"stat", "list"})
+	testutil.Eq(t, props["values"].(map[string]any)["x-ezdash-widgets"], []any{"stat", "list"})
+	testutil.Eq(t, props["widget"].(map[string]any)["enum"], []any{"stat", "timeseries", "status", "link", "list"})
+	testutil.Eq(t, props["template"].(map[string]any)["type"], "string")
+	testutil.Eq(t, props["params"].(map[string]any)["type"], "object")
 	_, has := props["title"].(map[string]any)["x-ezdash-widgets"]
 	testutil.Eq(t, has, false)
 }
@@ -172,4 +213,41 @@ func TestNullIsAbsent(t *testing.T) {
 	testutil.Require(t, !strings.Contains(hrefPattern, "(?"))
 	s, _ = File("dashboard")
 	testutil.Eq(t, len(Validate(s, doc(t, "pages:\n- groups:\n  - tiles:\n    - widget: link\n      href: HTTPS://x.y\n"))), 0)
+}
+
+func TestBuiltinTemplatesValidate(t *testing.T) {
+	m, err := filepath.Glob("../config/widgets/*.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.Require(t, len(m) >= 2, m)
+	s, ok := File("template")
+	testutil.Require(t, ok)
+	for _, f := range m {
+		if errs := Validate(s, loadYAML(t, f)); len(errs) > 0 {
+			t.Errorf("%s: %v", f, errs)
+		}
+	}
+}
+
+func TestTemplateTilesValidate(t *testing.T) {
+	s, _ := File("dashboard")
+	for _, y := range []string{
+		"pages:\n- groups:\n  - tiles:\n    - template: zabbix-host\n      params: {url: http://z, token: \"${EZDASH_SECRET_T}\", host: web1}\n      title: Web\n      size: 4x2\n",
+		"pages:\n- groups:\n  - tiles:\n    - widget: list\n      values: [{source: a, query: q}, {source: a, query: q}, {source: a, query: q}, {source: a, query: q}]\n",
+	} {
+		testutil.Eq(t, Validate(s, doc(t, y)), []string(nil))
+	}
+}
+
+func TestValidatePropertyNamesAndFalse(t *testing.T) {
+	s := map[string]any{
+		"type":          "object",
+		"propertyNames": map[string]any{"pattern": "^[a-z]+$"},
+		"properties":    map[string]any{"no": false},
+	}
+	out := strings.Join(Validate(s, map[string]any{"ok": 1, "Bad": 1, "no": 1}), "\n")
+	testutil.Require(t, strings.Contains(out, `property name "Bad"`), out)
+	testutil.Require(t, strings.Contains(out, `property "no" is not allowed here`), out)
+	testutil.Require(t, !strings.Contains(out, `"ok"`), out)
 }

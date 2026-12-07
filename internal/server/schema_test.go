@@ -13,7 +13,7 @@ func TestSchemaRoute(t *testing.T) {
 	plain := New(newFakeEngine(), st, t.TempDir(), testStatic)
 	authed := newAuthServer(t, st, loginAuth(false))
 	for name, h := range map[string]*Server{"no auth": plain, "auth, anonymous": authed} {
-		for _, n := range []string{"ezdash", "sources", "dashboard"} {
+		for _, n := range []string{"ezdash", "sources", "dashboard", "template"} {
 			w := serve(h, "GET", "/api/schema/"+n+".schema.json", nil, "")
 			testutil.Eq(t, w.Code, 200)
 			testutil.Eq(t, w.Header().Get("Content-Type"), "application/schema+json")

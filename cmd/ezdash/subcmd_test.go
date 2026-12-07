@@ -101,7 +101,7 @@ func TestSchemaSubcommand(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "out")
 	var out, errOut bytes.Buffer
 	testutil.Eq(t, runSubcommand([]string{"schema", "-out", dir}, strings.NewReader(""), &out, &errOut), 0)
-	for _, n := range []string{"ezdash", "sources", "dashboard"} {
+	for _, n := range []string{"ezdash", "sources", "dashboard", "template"} {
 		want, _ := schema.FileJSON(n)
 		got, err := os.ReadFile(filepath.Join(dir, n+".schema.json"))
 		if err != nil {

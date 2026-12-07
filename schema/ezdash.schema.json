@@ -97,6 +97,32 @@
       "type": "string",
       "x-ezdash-label": "Standard-Intervall"
     },
+    "history": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "x-ezdash-label": "Verlauf speichern"
+        },
+        "raw": {
+          "pattern": "^([0-9]+d|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$",
+          "type": "string",
+          "x-ezdash-label": "Rohdaten"
+        },
+        "resolution": {
+          "pattern": "^([0-9]+d|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$",
+          "type": "string",
+          "x-ezdash-label": "Auflösung"
+        },
+        "retention": {
+          "pattern": "^([0-9]+d|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$",
+          "type": "string",
+          "x-ezdash-label": "Aufbewahrung"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Verlauf"
+    },
     "theme": {
       "type": "string",
       "x-ezdash-label": "Theme"

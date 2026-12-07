@@ -9,6 +9,8 @@
 //	                               widgets only (UI relevance, not what the
 //	                               loader accepts)
 //	x-ezdash-label: "..."          German form label
+//	x-ezdash-readonly: true        the editor shows sources of this type
+//	                               but cannot create, change or delete them
 package schema
 
 import (
@@ -22,8 +24,14 @@ const (
 	idFmt = "https://ezdash.dev/schema/"
 
 	durationPattern = `^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$`
-	sizePattern     = `^(s|m|l|xl|[1-8]x[1-6])$`
-	hrefPattern     = `^[hH][tT][tT][pP][sS]?://[^\s/?#]+\S*$`
+	// longDurationPattern also takes whole days ("7d"), see
+	// config.ParseLongDuration.
+	longDurationPattern = `^([0-9]+d|([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$`
+	templateNamePattern = `^[a-z0-9][a-z0-9-]*$`
+	paramNamePattern    = `^[a-z_][a-z0-9_]*$`
+	envNamePattern      = `^[A-Z_][A-Z0-9_]*$`
+	sizePattern         = `^(s|m|l|xl|[1-8]x[1-6])$`
+	hrefPattern         = `^[hH][tT][tT][pP][sS]?://[^\s/?#]+\S*$`
 
 	// SecretKeys matches header names whose values may only be secret references.
 	SecretKeys = `(?i)authorization|token|key|secret|pass|cookie|auth`
@@ -32,15 +40,20 @@ const (
 type obj = map[string]any
 
 // Widgets lists the tile widgets in the order the editor offers them.
-var Widgets = []string{"stat", "timeseries", "status", "link"}
+var Widgets = []string{"stat", "timeseries", "status", "link", "list"}
 
 // sourceTypes is the table of source types: adding a type is one entry that
 // returns the schema of its sources.yaml entry.
 var sourceTypes = map[string]func() obj{
 	"prometheus": prometheusSource,
+	"http":       httpSource,
+	"script":     scriptSource,
+	"zabbix":     func() obj { return tokenSource("zabbix", true) },
+	"netdata":    func() obj { return tokenSource("netdata", false) },
 }
 
-// File returns the schema of "ezdash", "sources" or "dashboard".
+// File returns the schema of "ezdash", "sources", "dashboard" or "template"
+// (widget template files, widgets/*.yaml).
 func File(name string) (map[string]any, bool) {
 	var s obj
 	switch name {
@@ -50,6 +63,8 @@ func File(name string) (map[string]any, bool) {
 		s = sourcesFile()
 	case "dashboard":
 		s = dashboardFile()
+	case "template":
+		s = templateFile()
 	default:
 		return nil, false
 	}
@@ -59,7 +74,7 @@ func File(name string) (map[string]any, bool) {
 }
 
 // Names lists the schema file names.
-func Names() []string { return []string{"dashboard", "ezdash", "sources"} }
+func Names() []string { return []string{"dashboard", "ezdash", "sources", "template"} }
 
 // Marshal renders a schema as the canonical file content: 2-space indent,
 // sorted keys, trailing newline.
@@ -103,23 +118,85 @@ func Source(typ string) (map[string]any, bool) {
 	return f(), true
 }
 
-func prometheusSource() obj {
+// source builds the schema of one source type: type, the given properties
+// and the required ones besides type.
+func source(typ string, props obj, required ...string) obj {
+	props["type"] = obj{"type": "string", "enum": []any{typ}, "x-ezdash-label": "Typ"}
+	req := []any{"type"}
+	for _, r := range required {
+		req = append(req, r)
+	}
 	return obj{
 		"type":                 "object",
 		"additionalProperties": false,
-		"required":             []any{"type", "url"},
-		"properties": obj{
-			"type": obj{"type": "string", "enum": []any{"prometheus"}, "x-ezdash-label": "Typ"},
-			"url":  obj{"type": "string", "x-ezdash-label": "URL"},
-			"headers": obj{
-				"type":                 "object",
-				"additionalProperties": obj{"type": "string"},
-				"x-ezdash-secret-keys": SecretKeys,
-				"x-ezdash-label":       "Header",
-			},
-			"timeout": duration("Timeout"),
-		},
+		"required":             req,
+		"properties":           props,
 	}
+}
+
+func headers() obj {
+	return obj{
+		"type":                 "object",
+		"additionalProperties": obj{"type": "string"},
+		"x-ezdash-secret-keys": SecretKeys,
+		"x-ezdash-label":       "Header",
+	}
+}
+
+func prometheusSource() obj {
+	return source("prometheus", obj{
+		"url":     str("URL"),
+		"headers": headers(),
+		"timeout": duration("Timeout"),
+	}, "url")
+}
+
+func httpSource() obj {
+	return source("http", obj{
+		"url":          str("URL"),
+		"headers":      headers(),
+		"timeout":      duration("Timeout"),
+		"method":       obj{"type": "string", "enum": []any{"GET", "POST"}, "x-ezdash-label": "Methode"},
+		"body":         str("Body"),
+		"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "TLS-Zertifikat nicht prüfen"},
+	}, "url")
+}
+
+// scriptSource is read-only in the editor: scripts run on the server, so
+// they are only configured by hand.
+func scriptSource() obj {
+	s := source("script", obj{
+		"command": str("Skript (in scripts/)"),
+		"args":    strList("Argumente"),
+		"env": obj{
+			"type":                 "object",
+			"propertyNames":        obj{"pattern": envNamePattern},
+			"additionalProperties": obj{"type": "string"},
+			"x-ezdash-secret-keys": SecretKeys,
+			"x-ezdash-label":       "Umgebungsvariablen",
+		},
+		"timeout": duration("Timeout"),
+	}, "command")
+	s["x-ezdash-readonly"] = true
+	return s
+}
+
+// tokenSource is a zabbix or netdata source with an API token.
+func tokenSource(typ string, tokenRequired bool) obj {
+	req := []string{"url"}
+	if tokenRequired {
+		req = append(req, "token")
+	}
+	return source(typ, obj{
+		"url":     str("URL"),
+		"headers": headers(),
+		"timeout": duration("Timeout"),
+		"token":   obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": "API-Token (Secret-Verweis)"},
+	}, req...)
+}
+
+func longDuration(label string) obj {
+	return obj{"type": "string", "pattern": longDurationPattern, "x-ezdash-label": label}
 }
 
 func duration(label string) obj {
@@ -183,6 +260,17 @@ func ezdashFile() obj {
 					"public_view": obj{"type": "boolean", "x-ezdash-label": "Öffentliche Ansicht"},
 				},
 			},
+			"history": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Verlauf",
+				"properties": obj{
+					"enabled":    obj{"type": "boolean", "x-ezdash-label": "Verlauf speichern"},
+					"retention":  longDuration("Aufbewahrung"),
+					"raw":        longDuration("Rohdaten"),
+					"resolution": longDuration("Auflösung"),
+				},
+			},
 		},
 	}
 }
@@ -234,6 +322,51 @@ func dashboardFile() obj {
 				},
 			},
 			"tile": Tile(),
+		},
+	}
+}
+
+// templateFile is the schema of a widget template (widgets/<name>.yaml).
+// Template strings may hold {{param}} placeholders, so the tile fields are
+// checked without their patterns; widget is used literally.
+func templateFile() obj {
+	tsrc := obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required":             []any{"type", "url"},
+		"properties": obj{
+			"type":    str("Typ"),
+			"url":     str("URL"),
+			"headers": headers(),
+			"timeout": str("Timeout"),
+			"token":   obj{"type": "string", "x-ezdash-label": "API-Token"},
+		},
+	}
+	param := obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"properties": obj{
+			"required":    obj{"type": "boolean", "x-ezdash-label": "Pflicht"},
+			"secret":      obj{"type": "boolean", "x-ezdash-label": "Secret (nur Verweise)"},
+			"default":     str("Standardwert"),
+			"description": str("Beschreibung"),
+		},
+	}
+	return obj{
+		"title":                "ezDash widget template",
+		"type":                 "object",
+		"additionalProperties": false,
+		"required":             []any{"ezdash_template", "tile"},
+		"properties": obj{
+			"ezdash_template": obj{"type": "integer", "enum": []any{1}, "x-ezdash-label": "Formatversion"},
+			"description":     str("Beschreibung"),
+			"params": obj{
+				"type":                 "object",
+				"propertyNames":        obj{"pattern": paramNamePattern},
+				"additionalProperties": param,
+			},
+			"sources": obj{"type": "object", "additionalProperties": tsrc},
+			"tile":    templateTile(),
 		},
 	}
 }

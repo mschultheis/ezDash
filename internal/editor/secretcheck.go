@@ -3,11 +3,13 @@ package editor
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/mschultheis/ezdash/internal/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -22,11 +24,18 @@ var secretHeader = regexp.MustCompile(`(?i)authorization|token|key|secret|pass|c
 var refOnly = regexp.MustCompile(`^(?:[A-Za-z]+ )?(?:\$\{[^{}]+\})+$`)
 
 // CheckSecrets rejects plaintext values in secret fields of an editable
-// file: header values with secret-like names and URL userinfo passwords in
-// sources.yaml, auth.login.password_hash in ezdash.yaml. The error names the
-// field path, never the value. Unparseable YAML passes (validation reports
-// it).
-func CheckSecrets(name string, content []byte) error {
+// file of config directory dir:
+//
+//   - sources.yaml: header values and script env values with secret-like
+//     names, URL userinfo passwords and tokens;
+//   - ezdash.yaml: auth.login.password_hash;
+//   - dashboard.yaml: params of template tiles that the template marks
+//     secret: true (templates resolved like the loader: <dir>/widgets, then
+//     the built-ins; dir "" means built-ins only).
+//
+// The error names the field path, never the value. Unparseable YAML and
+// unknown templates pass (validation reports them).
+func CheckSecrets(dir, name string, content []byte) error {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(content, &doc); err != nil || len(doc.Content) == 0 {
 		return nil
@@ -49,15 +58,24 @@ func CheckSecrets(name string, content []byte) error {
 			if u := scalar(get(src, "url")); u != nil && !urlPasswordOK(u.Value) {
 				return fail("sources." + srcName + ".url")
 			}
-			for _, hp := range pairs(get(src, "headers")) {
-				h := hp[0].Value
-				if !secretHeader.MatchString(h) {
-					continue
-				}
-				if v := scalar(hp[1]); v != nil && !refOnly.MatchString(v.Value) {
-					return fail("sources." + srcName + ".headers." + h)
+			if v := scalar(src, "token"); v != nil && !refOnly.MatchString(v.Value) {
+				return fail("sources." + srcName + ".token")
+			}
+			for _, field := range []string{"headers", "env"} {
+				for _, hp := range pairs(get(src, field)) {
+					h := hp[0].Value
+					if !secretHeader.MatchString(h) {
+						continue
+					}
+					if v := scalar(hp[1]); v != nil && !refOnly.MatchString(v.Value) {
+						return fail("sources." + srcName + "." + field + "." + h)
+					}
 				}
 			}
+		}
+	case "dashboard.yaml":
+		if path, bad := templateParamSecrets(dir, root); bad {
+			return fail(path)
 		}
 	case "ezdash.yaml":
 		if v := scalar(get(get(root, "auth"), "login"), "password_hash"); v != nil && !refOnly.MatchString(v.Value) {
@@ -65,6 +83,41 @@ func CheckSecrets(name string, content []byte) error {
 		}
 	}
 	return nil
+}
+
+// templateParamSecrets finds the first plaintext value of a secret template
+// param in the dashboard root and returns its path.
+func templateParamSecrets(dir string, root *yaml.Node) (string, bool) {
+	for pi, page := range items(get(root, "pages")) {
+		for gi, group := range items(get(page, "groups")) {
+			for ti, tile := range items(get(group, "tiles")) {
+				tpl := scalar(tile, "template")
+				if tpl == nil {
+					continue
+				}
+				secret, ok := config.TemplateSecretParams(dir, tpl.Value)
+				if !ok {
+					continue
+				}
+				for _, pp := range pairs(get(tile, "params")) {
+					p := pp[0].Value
+					if v := scalar(pp[1]); secret[p] && v != nil && !refOnly.MatchString(v.Value) {
+						return fmt.Sprintf("pages[%d].groups[%d].tiles[%d].params.%s", pi, gi, ti, p), true
+					}
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+// items returns the elements of sequence n (aliases resolved), or nil.
+func items(n *yaml.Node) []*yaml.Node {
+	n = resolve(n)
+	if n == nil || n.Kind != yaml.SequenceNode {
+		return nil
+	}
+	return n.Content
 }
 
 // urlPasswordOK reports whether the userinfo password of u, if any, is a

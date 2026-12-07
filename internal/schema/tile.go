@@ -17,7 +17,7 @@ func w(ws ...string) []any {
 
 func num(label string) obj { return obj{"type": "number", "x-ezdash-label": label} }
 
-// binding is one value (stat) or series (timeseries) entry.
+// binding is one value (stat, list) or series (timeseries) entry.
 func binding() obj {
 	return obj{
 		"type":                 "object",
@@ -41,17 +41,24 @@ func binding() obj {
 //
 // The widgets of a field (x-ezdash-widgets) say where the editor form shows
 // it (UI relevance), not what the loader accepts; fields without it show for
-// every widget. values keeps maxItems 3 because only stat tiles use it.
+// every widget. values allows the list maximum (20); the stat limit of 3 is
+// in the per-widget alternatives of Tile.
 func tileFields() []field {
 	return []field{
 		{name: "id", schema: str("ID")},
+		{name: "template", schema: obj{"type": "string", "pattern": templateNamePattern, "x-ezdash-label": "Vorlage"}},
+		{name: "params", schema: obj{
+			"type":                 "object",
+			"additionalProperties": obj{"type": "string"},
+			"x-ezdash-label":       "Vorlagen-Parameter",
+		}},
 		{name: "title", schema: str("Titel")},
 		{name: "icon", schema: str("Icon")},
 		{name: "href", schema: obj{"type": "string", "pattern": hrefPattern, "x-ezdash-label": "Link"}},
 		{name: "widget", schema: obj{"type": "string", "enum": w(Widgets...), "x-ezdash-label": "Widget-Typ"}},
 		{name: "size", schema: obj{"type": "string", "pattern": sizePattern, "x-ezdash-label": "Größe"}},
 		{name: "interval", schema: duration("Intervall")},
-		{name: "range", schema: duration("Zeitraum"), widgets: w("stat", "timeseries")},
+		{name: "range", schema: duration("Zeitraum"), widgets: w("stat", "timeseries", "list")},
 		{name: "check", schema: obj{
 			"type":                 "object",
 			"additionalProperties": false,
@@ -61,21 +68,82 @@ func tileFields() []field {
 				"tcp":  str("TCP (Host:Port)"),
 			},
 		}},
-		{name: "values", widgets: w("stat"), schema: obj{
-			"type": "array", "maxItems": 3, "items": binding(), "x-ezdash-label": "Werte",
+		{name: "values", widgets: w("stat", "list"), schema: obj{
+			"type": "array", "maxItems": maxListValues, "items": binding(), "x-ezdash-label": "Werte",
 		}},
-		{name: "sparkline", widgets: w("stat"), schema: obj{"type": "boolean", "x-ezdash-label": "Sparkline"}},
+		{name: "sparkline", widgets: w("stat", "list"), schema: obj{"type": "boolean", "x-ezdash-label": "Sparkline"}},
 		{name: "series", widgets: w("timeseries"), schema: obj{
 			"type": "array", "items": binding(), "x-ezdash-label": "Reihen",
 		}},
 	}
 }
 
-// Tile returns the schema of one dashboard tile.
+const (
+	maxStatValues = 3
+	maxListValues = 20
+)
+
+// templateOnly are the tile fields that only a template tile has;
+// fromTemplate are the ones a template tile takes from its template.
+var (
+	templateOnly = []string{"template", "params"}
+	fromTemplate = []string{"widget", "values", "series", "sparkline"}
+)
+
+// forbid returns properties that must not be present (boolean schema false).
+func forbid(names ...string) obj {
+	out := obj{}
+	for _, n := range names {
+		out[n] = false
+	}
+	return out
+}
+
+// Tile returns the schema of one dashboard tile: either a tile with widget
+// (stat with at most 3 values, or another widget) or a template tile, which
+// takes widget, values, series and sparkline from its template.
 func Tile() map[string]any {
 	props := obj{}
 	for _, f := range tileFields() {
 		s := f.schema
+		if f.widgets != nil {
+			s["x-ezdash-widgets"] = f.widgets
+		}
+		props[f.name] = s
+	}
+	stat := forbid(templateOnly...)
+	stat["widget"] = obj{"enum": []any{"stat"}}
+	stat["values"] = obj{"maxItems": maxStatValues}
+	other := forbid(templateOnly...)
+	var others []any
+	for _, wd := range Widgets {
+		if wd != "stat" {
+			others = append(others, wd)
+		}
+	}
+	other["widget"] = obj{"enum": others}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"properties":           props,
+		"oneOf": []any{
+			obj{"required": []any{"widget"}, "properties": stat},
+			obj{"required": []any{"widget"}, "properties": other},
+			obj{"required": []any{"template"}, "properties": forbid(fromTemplate...)},
+		},
+	}
+}
+
+// templateTile is the tile of a widget template: no id, template or params,
+// and no patterns on strings (they may hold {{param}} placeholders).
+func templateTile() obj {
+	props := obj{}
+	for _, f := range tileFields() {
+		if f.name == "id" || f.name == "template" || f.name == "params" {
+			continue
+		}
+		s := f.schema
+		delete(s, "pattern")
 		if f.widgets != nil {
 			s["x-ezdash-widgets"] = f.widgets
 		}

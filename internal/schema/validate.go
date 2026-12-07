@@ -11,8 +11,13 @@ import (
 
 // Validate checks doc (decoded YAML or JSON) against schema and returns one
 // "path: message" string per problem. It supports type, properties, required,
-// additionalProperties (bool or schema), items, minItems, maxItems, enum,
-// pattern, minimum, maximum, oneOf and $ref to "#/$defs/...".
+// additionalProperties (bool or schema), propertyNames, items, minItems,
+// maxItems, enum, pattern, minimum, maximum, oneOf and $ref to
+// "#/$defs/...". A property schema may be the boolean false (the property
+// is not allowed).
+//
+// When no oneOf alternative matches, the errors of the intended one are
+// reported (see oneOf).
 func Validate(schema map[string]any, doc any) []string {
 	v := &validator{root: schema}
 	v.check(schema, doc, "")
@@ -86,28 +91,76 @@ func (v *validator) check(s map[string]any, doc any, path string) {
 	}
 }
 
+// oneOf requires exactly one matching alternative. If none matches, it
+// reports the errors of the intended alternative: alternatives whose
+// required enum property (a discriminator like a source's type) has another
+// value in doc are ruled out; an alternative is intended if such a
+// discriminator matches or doc has all its required properties. Of the
+// intended ones (or, if none is ruled out, of all) the one with the fewest
+// errors wins, the first on a tie. Otherwise a generic error is reported.
 func (v *validator) oneOf(alts []any, doc any, path string) {
 	var matched int
-	var firstErrs []string
-	for i, a := range alts {
+	var intended, fewest []string
+	ruledOut := false
+	for _, a := range alts {
 		as, _ := a.(map[string]any)
 		sub := &validator{root: v.root}
 		sub.check(as, doc, path)
 		if len(sub.errs) == 0 {
 			matched++
-		} else if i == 0 || len(alts) == 1 {
-			firstErrs = sub.errs
+			continue
+		}
+		mismatch, isIntended := discriminate(as, doc)
+		switch {
+		case mismatch:
+			ruledOut = true
+		case isIntended && (intended == nil || len(sub.errs) < len(intended)):
+			intended = sub.errs
+		}
+		if !mismatch && (fewest == nil || len(sub.errs) < len(fewest)) {
+			fewest = sub.errs
 		}
 	}
 	switch {
 	case matched == 1:
-	case len(alts) == 1 && matched == 0:
-		v.errs = append(v.errs, firstErrs...)
+	case matched == 0 && intended != nil:
+		v.errs = append(v.errs, intended...)
+	case matched == 0 && !ruledOut && fewest != nil:
+		v.errs = append(v.errs, fewest...)
 	case matched == 0:
 		v.errf(path, "does not match any of the %d allowed schemas", len(alts))
 	default:
 		v.errf(path, "matches more than one of the allowed schemas")
 	}
+}
+
+// discriminate checks doc against the required properties of s: mismatch
+// if a required enum property has a value outside the enum, intended if
+// one matches its enum or all required properties are present.
+func discriminate(s map[string]any, doc any) (mismatch, intended bool) {
+	d, ok := doc.(map[string]any)
+	if !ok {
+		return false, false
+	}
+	props, _ := s["properties"].(map[string]any)
+	req, _ := s["required"].([]any)
+	all := true
+	for _, r := range req {
+		k, _ := r.(string)
+		val, has := d[k]
+		if !has {
+			all = false
+			continue
+		}
+		ps, _ := props[k].(map[string]any)
+		if en, ok := ps["enum"].([]any); ok {
+			if !contains(en, val) {
+				return true, false
+			}
+			intended = true
+		}
+	}
+	return false, intended || all
 }
 
 func (v *validator) object(s map[string]any, d map[string]any, path string) {
@@ -121,7 +174,17 @@ func (v *validator) object(s map[string]any, d map[string]any, path string) {
 			}
 		}
 	}
+	pn, _ := s["propertyNames"].(map[string]any)
 	for _, k := range sortedKeys(d) {
+		if p, ok := pn["pattern"].(string); ok {
+			if re, err := regexp.Compile(p); err != nil || !re.MatchString(k) {
+				v.errf(path, "property name %q does not match pattern %s", k, p)
+			}
+		}
+		if b, ok := props[k].(bool); ok && !b {
+			v.errf(path, "property %q is not allowed here", k)
+			continue
+		}
 		if ps, ok := props[k].(map[string]any); ok {
 			v.check(ps, d[k], join(path, k))
 			continue

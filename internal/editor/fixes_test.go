@@ -26,7 +26,7 @@ func TestCheckSecretsBinary(t *testing.T) {
 		{"ezdash.yaml", "auth.login.password_hash", "$2a$", "auth:\n  login:\n    username: a\n    password_hash: !!binary " + b64("$2a$10$x") + "\n"},
 	}
 	for _, c := range cases {
-		err := CheckSecrets(c.name, []byte(c.content))
+		err := CheckSecrets("", c.name, []byte(c.content))
 		var ve *ValidationError
 		if !errors.As(err, &ve) {
 			t.Fatalf("%q: want ValidationError, got %v", c.content, err)

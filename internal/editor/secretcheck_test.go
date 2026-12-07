@@ -2,6 +2,8 @@ package editor
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -29,7 +31,7 @@ func TestCheckSecrets(t *testing.T) {
 		{"ezdash.yaml", "auth.login.password_hash", "$2a$10$abcdef", []byte("auth:\n  login:\n    username: a\n    password_hash: $2a$10$abcdef\n")},
 	}
 	for _, c := range bad {
-		err := CheckSecrets(c.name, c.content)
+		err := CheckSecrets("", c.name, c.content)
 		var ve *ValidationError
 		if !errors.As(err, &ve) {
 			t.Fatalf("%s %q: want ValidationError, got %v", c.name, c.content, err)
@@ -58,8 +60,67 @@ func TestCheckSecrets(t *testing.T) {
 		{"dashboard.yaml", []byte("token: plain\n")},
 	}
 	for _, c := range good {
-		if err := CheckSecrets(c.name, c.content); err != nil {
+		if err := CheckSecrets("", c.name, c.content); err != nil {
 			t.Errorf("%s %q: unexpected %v", c.name, c.content, err)
 		}
 	}
+}
+
+func tplTile(tpl, params string) []byte {
+	return []byte("pages:\n  - groups:\n      - tiles:\n          - id: a\n            widget: link\n            href: http://a\n          - template: " + tpl + "\n            params: " + params + "\n")
+}
+
+func TestCheckSecretsM2M3(t *testing.T) {
+	const msg = "secret fields only accept ${EZDASH_SECRET_…} or ${file:…} references"
+	dir := t.TempDir()
+	must(t, os.MkdirAll(filepath.Join(dir, "widgets"), 0o755))
+	// User template with its own secret param, and an override of a
+	// built-in whose token is not secret (the user file wins, like the loader).
+	must(t, os.WriteFile(filepath.Join(dir, "widgets", "mine.yaml"), []byte(
+		"ezdash_template: 1\nparams:\n  pw: {secret: true}\n  host: {}\nsources:\n  s: {type: netdata, url: \"http://{{host}}\", token: \"{{pw}}\"}\ntile: {widget: stat, values: [{source: s, query: q}]}\n"), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "widgets", "netdata-host.yaml"), []byte(
+		"ezdash_template: 1\nparams:\n  url: {}\n  token: {}\nsources:\n  nd: {type: netdata, url: \"{{url}}\"}\ntile: {widget: stat, values: [{source: nd, query: q}]}\n"), 0o644))
+
+	bad := []struct {
+		name, path, secret string
+		content            []byte
+	}{
+		{"sources.yaml", "sources.zbx.token", "abc", []byte("sources:\n  zbx:\n    type: zabbix\n    url: http://z\n    token: abc\n")},
+		{"sources.yaml", "sources.zbx.token", "abc", []byte("sources:\n  zbx:\n    type: zabbix\n    url: http://z\n    token: \"abc${EZDASH_SECRET_Z}\"\n")},
+		{"sources.yaml", "sources.s.env.API_TOKEN", "s3cr3t", []byte("sources:\n  s:\n    type: script\n    command: a.sh\n    env:\n      API_TOKEN: s3cr3t\n")},
+		{"sources.yaml", "sources.s.env.DB_PASSWORD", "hunter2", []byte("sources:\n  s:\n    type: script\n    command: a.sh\n    env: {MODE: fast, DB_PASSWORD: hunter2}\n")},
+		{"dashboard.yaml", "pages[0].groups[0].tiles[1].params.token", "abc", tplTile("zabbix-host", "{url: http://z, host: web1, token: abc}")},
+		{"dashboard.yaml", "pages[0].groups[0].tiles[1].params.pw", "plain", tplTile("mine", "{host: h, pw: plain}")},
+	}
+	for _, c := range bad {
+		err := CheckSecrets(dir, c.name, c.content)
+		var ve *ValidationError
+		if !errors.As(err, &ve) {
+			t.Fatalf("%s %q: want ValidationError, got %v", c.name, c.content, err)
+		}
+		testutil.Eq(t, ve.Msg, c.name+": "+c.path+": "+msg)
+		testutil.Require(t, !strings.Contains(err.Error(), c.secret), "secret in message: ", err)
+	}
+
+	good := []struct {
+		name    string
+		content []byte
+	}{
+		{"sources.yaml", []byte("sources:\n  zbx:\n    type: zabbix\n    url: http://z\n    token: ${EZDASH_SECRET_Z}\n")},
+		{"sources.yaml", []byte("sources:\n  nd:\n    type: netdata\n    url: http://n\n    token: ${file:/run/secrets/nd}\n")},
+		{"sources.yaml", []byte("sources:\n  s:\n    type: script\n    command: a.sh\n    env: {MODE: fast, API_TOKEN: \"${EZDASH_SECRET_A}\"}\n")},
+		{"dashboard.yaml", tplTile("zabbix-host", "{url: http://z, host: web1, token: \"${EZDASH_SECRET_Z}\"}")},
+		{"dashboard.yaml", tplTile("zabbix-host", "{url: http://z, host: web1}")},
+		{"dashboard.yaml", tplTile("netdata-host", "{url: http://n, token: plain-not-secret-here}")}, // user override: not secret
+		{"dashboard.yaml", tplTile("mine", "{host: web1, pw: \"${EZDASH_SECRET_P}\"}")},
+		{"dashboard.yaml", tplTile("unknown-tpl", "{token: abc}")}, // validation reports the unknown template
+		{"dashboard.yaml", tplTile("../etc", "{token: abc}")},      // invalid name: validation reports it
+	}
+	for _, c := range good {
+		if err := CheckSecrets(dir, c.name, c.content); err != nil {
+			t.Errorf("%s %q: unexpected %v", c.name, c.content, err)
+		}
+	}
+	// Without a config dir only the built-ins are known.
+	testutil.Require(t, CheckSecrets("", "dashboard.yaml", tplTile("netdata-host", "{url: http://n, token: abc}")) != nil)
 }
