@@ -5,12 +5,25 @@
   import Header from './components/Header.svelte'
   import Login from './components/Login.svelte'
   import PageBar from './components/PageBar.svelte'
+  import EditBar from './components/edit/EditBar.svelte'
+  import TileEditor from './components/edit/TileEditor.svelte'
   import { getDashboard, getState } from './lib/api'
   import { AUTH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, getMe, logout } from './lib/auth'
   import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
   import { S4 } from './lib/strings_m4'
   import { connect } from './lib/stream'
+  import {
+    ConflictError,
+    getSchema,
+    getTile,
+    moveTile,
+    previewDashboard,
+    putTile,
+    type EditorSchema,
+    type Pos,
+    type TileObj,
+  } from './lib/editor'
   import type { Conn, Dashboard, Me, TileState } from './lib/types'
 
   const PAGE_KEY = 'ezdash.page'
@@ -23,10 +36,19 @@
   let me = $state<Me | null>(null)
   // Anonymous viewer chose "Anmelden": show the login view instead of the grid.
   let showLogin = $state(false)
-  /** edit mode toggle (the editing UI is added in Task 9) */
+  /** edit mode toggle */
   let editRequested = $state(false)
   // Editor UI only for editors, whatever the toggle says.
   const editing = $derived(editRequested && me?.role === 'editor')
+  let editSchema = $state<EditorSchema | null>(null)
+  /** open tile editor: a tile id, or a new tile at pos */
+  let editTarget = $state<{ id: string } | { pos: Pos } | null>(null)
+  /** bumped to remount the tile editor (reload its data) */
+  let editorKey = $state(0)
+  /** dashboard with unsaved edits applied (preview) */
+  let preview = $state<Dashboard | null>(null)
+  let editConflict = $state(false)
+  let editError = $state<string | null>(null)
   let authError = $state<string | null>(null)
   let sessionExpired = $state(false)
   let pageName = $state<string | null>(readPage())
@@ -54,7 +76,8 @@
     const i = dashboard?.pages.findIndex((p) => p.name === pageName) ?? -1
     return i >= 0 ? i : 0
   })
-  const page = $derived(dashboard?.pages[pageIdx] ?? null)
+  const shown = $derived(preview ?? dashboard)
+  const page = $derived(shown?.pages[pageIdx] ?? null)
 
   // States of the tiles that exist in the current dashboard (all pages).
   const dashboardStates = $derived.by(() => {
@@ -155,6 +178,90 @@
     })
   }
 
+  // ---- edit mode ----
+
+  $effect(() => {
+    if (!editing) {
+      editTarget = null
+      preview = null
+      editConflict = false
+      editError = null
+      return
+    }
+    if (!editSchema)
+      getSchema().then(
+        (s) => (editSchema = s),
+        (e) => (editError = e instanceof Error && e.message ? e.message : S4.loadFailed),
+      )
+  })
+
+  function closeEditor() {
+    editTarget = null
+    preview = null
+  }
+
+  async function afterWrite() {
+    closeEditor()
+    await load() // the server reloads too and sends SSE "config"
+  }
+
+  /** The single conflict hook (Task 10 replaces the notice with a diff dialog). */
+  function onConflict(_e: ConflictError) {
+    editConflict = true
+  }
+
+  async function reloadEditor() {
+    editConflict = false
+    editError = null
+    preview = null
+    editorKey++
+    await load()
+  }
+
+  function writeError(e: unknown) {
+    if (e instanceof ConflictError) onConflict(e)
+    else editError = e instanceof Error && e.message ? e.message : S4.writeFailed
+  }
+
+  function addTile() {
+    editError = null
+    if (!page || page.groups.length === 0) {
+      editError = S4.noGroup
+      return
+    }
+    editTarget = { pos: { page: pageIdx, group: 0, index: -1 } }
+  }
+
+  async function moveTo(id: string, _from: Pos, to: Pos) {
+    editError = null
+    try {
+      const doc = await getTile(id)
+      await moveTile(id, to, doc.version)
+      await load()
+    } catch (e) {
+      writeError(e)
+    }
+  }
+
+  async function resizeTo(id: string, w: number, h: number) {
+    editError = null
+    if (dashboard) preview = previewDashboard(dashboard, id, { size: `${w}x${h}` })
+    try {
+      const doc = await getTile(id)
+      await putTile(id, { ...doc.tile, size: `${w}x${h}` }, doc.version)
+      await load()
+    } catch (e) {
+      writeError(e)
+    } finally {
+      if (!editTarget) preview = null
+    }
+  }
+
+  function onPreview(t: TileObj, pos: Pos | null) {
+    if (!dashboard || !editTarget) return
+    preview = previewDashboard(dashboard, 'id' in editTarget ? editTarget.id : null, t, pos ?? undefined)
+  }
+
   onMount(() => {
     void loadMe().then(() => {
       if (me?.role !== 'none') void load()
@@ -172,7 +279,7 @@
   })
 </script>
 
-<div class="app">
+<div class="app" class:sheet={editing && !!editTarget}>
   <Header
     title={dashboard?.title || 'ezDash'}
     states={dashboardStates}
@@ -191,6 +298,16 @@
     </div>
   {/if}
   {#if authError}<p class="autherr" role="alert">{authError}</p>{/if}
+  {#if editing && !needsLogin}
+    <EditBar onadd={addTile} ondone={() => (editRequested = false)} />
+    {#if editConflict}
+      <div class="autherr expired" role="alert">
+        <span>{S4.conflict}</span>
+        <button type="button" onclick={reloadEditor}>{S4.reload}</button>
+      </div>
+    {/if}
+    {#if editError}<p class="autherr" role="alert">{editError}</p>{/if}
+  {/if}
   {#if needsLogin && me}
     <Login
       loginEnabled={me.loginEnabled}
@@ -209,11 +326,38 @@
   {/if}
   {#if page}
     {#key pageIdx}
-      <Grid {page} {states} />
+      <Grid
+        {page}
+        {states}
+        {editing}
+        pageIndex={pageIdx}
+        locked={!!editTarget}
+        onopen={(id) => {
+          editError = null
+          preview = null
+          editTarget = { id }
+        }}
+        onmove={moveTo}
+        onresize={resizeTo}
+      />
     {/key}
   {:else if !dashboard && !loadError}
     <p class="muted">{S.loading}</p>
   {/if}
+  {/if}
+  {#if editing && editSchema && editTarget}
+    {#key `${editorKey}|${'id' in editTarget ? editTarget.id : 'new'}`}
+      <TileEditor
+        schema={editSchema}
+        id={'id' in editTarget ? editTarget.id : null}
+        newPos={'pos' in editTarget ? editTarget.pos : undefined}
+        groups={page?.groups.map((g) => g.name) ?? []}
+        onpreview={onPreview}
+        onwritten={afterWrite}
+        onclose={closeEditor}
+        onconflict={onConflict}
+      />
+    {/key}
   {/if}
 </div>
 
@@ -221,6 +365,12 @@
   .app {
     max-width: 1680px;
     margin: 0 auto;
+  }
+  /* keep the grid (preview) visible next to the tile editor sidebar */
+  @media (min-width: 700px) {
+    .app.sheet {
+      padding-right: 420px;
+    }
   }
   .autherr {
     color: var(--ez-bad);
