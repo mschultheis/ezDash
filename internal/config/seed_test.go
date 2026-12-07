@@ -74,3 +74,36 @@ func TestExampleConfigLoads(t *testing.T) {
 	testutil.Eq(t, tiles[0].Widget, "link")
 	testutil.Eq(t, tiles[1].Check.HTTP, "http://localhost:8080/healthz")
 }
+
+func TestSeedIgnoresConfigMapLayoutAndJunk(t *testing.T) {
+	seed := t.TempDir()
+	data := filepath.Join(seed, "..2026_01_01")
+	testutil.Require(t, os.Mkdir(data, 0o755) == nil)
+	testutil.Require(t, os.WriteFile(filepath.Join(data, "dashboard.yaml"), []byte("pages: [] # cm\n"), 0o644) == nil)
+	testutil.Require(t, os.Symlink("..2026_01_01", filepath.Join(seed, "..data")) == nil)
+	testutil.Require(t, os.Symlink("..data/dashboard.yaml", filepath.Join(seed, "dashboard.yaml")) == nil)
+	testutil.Require(t, os.Mkdir(filepath.Join(seed, "lost+found"), 0o755) == nil)
+	testutil.Require(t, os.Mkdir(filepath.Join(seed, "sub.yaml"), 0o755) == nil)
+	testutil.Require(t, os.WriteFile(filepath.Join(seed, "README.md"), []byte("x"), 0o644) == nil)
+
+	dir := t.TempDir()
+	seeded, err := SeedIfEmpty(dir, seed, fallbackFS())
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, seeded, true)
+	b, err := os.ReadFile(filepath.Join(dir, "dashboard.yaml"))
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, string(b), "pages: [] # cm\n")
+	entries, _ := os.ReadDir(dir)
+	testutil.Eq(t, len(entries), 1)
+}
+
+func TestSeedDirWithoutYAMLFallsBack(t *testing.T) {
+	seed := t.TempDir()
+	testutil.Require(t, os.Mkdir(filepath.Join(seed, "lost+found"), 0o755) == nil)
+	dir := t.TempDir()
+	seeded, err := SeedIfEmpty(dir, seed, fallbackFS())
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, seeded, true)
+	_, err = os.Stat(filepath.Join(dir, "ezdash.yaml"))
+	testutil.Require(t, err == nil, err)
+}

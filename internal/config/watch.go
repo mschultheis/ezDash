@@ -72,6 +72,9 @@ func sameSnapshot(a, b map[string]fileSig) bool {
 // config and records the error. onChange (may be nil) is called only after a
 // successful reload. Watch returns when ctx is done.
 func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*Config)) {
+	if every <= 0 {
+		every = 2 * time.Second
+	}
 	last := s.last
 	t := time.NewTicker(every)
 	defer t.Stop()
