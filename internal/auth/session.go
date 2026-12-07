@@ -26,13 +26,16 @@ const (
 	maxClockSkewSec = 60
 )
 
-// claims is the cookie payload: user, expiry and issue time (Unix seconds)
-// and the per-login nonce.
+// claims is the cookie payload: user, expiry and issue time (Unix seconds),
+// the per-login nonce and whether the cookie was issued with Secure. S keeps
+// a renewal Secure even when the renewing request carries no HTTPS hint
+// (same-origin GETs send no Origin header).
 type claims struct {
 	U   string `json:"u"`
 	Exp int64  `json:"exp"`
 	Iat int64  `json:"iat"`
 	N   string `json:"n"`
+	S   bool   `json:"s,omitempty"`
 }
 
 // loadKey reads the session key, creating it (dir 0700, file 0600) if absent.
@@ -183,10 +186,10 @@ func (s *Service) IssueCookie(w http.ResponseWriter, r *http.Request, user strin
 	if _, err := rand.Read(nonce); err != nil {
 		return
 	}
-	s.issue(w, r, user, base64.RawURLEncoding.EncodeToString(nonce))
+	s.issue(w, user, base64.RawURLEncoding.EncodeToString(nonce), secureRequest(r))
 }
 
-func (s *Service) issue(w http.ResponseWriter, r *http.Request, user, nonce string) {
+func (s *Service) issue(w http.ResponseWriter, user, nonce string, secure bool) {
 	cfg := s.config()
 	if cfg == nil || cfg.Login == nil {
 		return
@@ -197,7 +200,7 @@ func (s *Service) issue(w http.ResponseWriter, r *http.Request, user, nonce stri
 	}
 	now := s.now()
 	life := sessionLength(cfg.Login)
-	raw, err := json.Marshal(claims{U: user, Exp: now.Add(life).Unix(), Iat: now.Unix(), N: nonce})
+	raw, err := json.Marshal(claims{U: user, Exp: now.Add(life).Unix(), Iat: now.Unix(), N: nonce, S: secure})
 	if err != nil {
 		return
 	}
@@ -210,7 +213,7 @@ func (s *Service) issue(w http.ResponseWriter, r *http.Request, user, nonce stri
 		MaxAge:   int(life / time.Second),
 		Expires:  now.Add(life),
 		HttpOnly: true,
-		Secure:   secureRequest(r),
+		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -245,6 +248,7 @@ func (s *Service) MaybeRenew(w http.ResponseWriter, r *http.Request, p Principal
 	}
 	left := time.Duration(cl.Exp-s.now().Unix()) * time.Second
 	if left < sessionLength(cfg.Login)/2 {
-		s.issue(w, r, cl.U, cl.N)
+		// Once Secure, always Secure: the flag is in the signed claims.
+		s.issue(w, cl.U, cl.N, cl.S || secureRequest(r))
 	}
 }

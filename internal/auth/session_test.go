@@ -286,3 +286,20 @@ func TestCookieSecureWithoutTrustedProxy(t *testing.T) {
 		Require(t, !issue(t, f, r, "admin").Secure, what, ": Secure over plain HTTP")
 	}
 }
+
+// A renewal keeps Secure even when the renewing request has no HTTPS hint:
+// same-origin GETs (GET /api/auth/me) send no Origin, and a plain nginx
+// proxy_pass sends no X-Forwarded-Proto.
+func TestRenewKeepsSecure(t *testing.T) {
+	f := newFixture(t, loginCfg())
+	c := issue(t, f, req("172.18.0.2:5000", "Origin", "https://dash.example"), "admin")
+	Require(t, c.Secure, "login cookie not Secure")
+	p := f.svc.Identify(withCookie(c))
+	f.advance(16 * 24 * time.Hour)
+	w := httptest.NewRecorder()
+	f.svc.MaybeRenew(w, withCookie(c), p)
+	cs := w.Result().Cookies()
+	Require(t, len(cs) == 1, "no renewal")
+	Require(t, cs[0].Secure, "renewed cookie lost Secure")
+	Eq(t, f.svc.Identify(withCookie(cs[0])), p)
+}
