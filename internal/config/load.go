@@ -26,20 +26,24 @@ const (
 const maxStatValues = 3
 
 var widgets = map[string]bool{"stat": true, "timeseries": true, "status": true, "link": true}
+var sourceTypes = map[string]bool{"prometheus": true} // extended via init() in per-milestone files
 
 type rawSettings struct {
-	Title           string  `yaml:"title"`
-	Theme           string  `yaml:"theme"`
-	DefaultInterval string  `yaml:"default_interval"`
-	Auth            rawAuth `yaml:"auth"`
+	Title           string     `yaml:"title"`
+	Theme           string     `yaml:"theme"`
+	DefaultInterval string     `yaml:"default_interval"`
+	Auth            rawAuth    `yaml:"auth"`
+	History         rawHistory `yaml:"history"`
 }
 
 type rawSources struct {
 	Sources map[string]struct {
-		Type    string            `yaml:"type"`
-		URL     string            `yaml:"url"`
-		Headers map[string]string `yaml:"headers"`
-		Timeout string            `yaml:"timeout"`
+		Type        string            `yaml:"type"`
+		URL         string            `yaml:"url"`
+		Headers     map[string]string `yaml:"headers"`
+		Timeout     string            `yaml:"timeout"`
+		Token       string            `yaml:"token"`
+		rawSourceM2 `yaml:",inline"`
 	} `yaml:"sources"`
 }
 
@@ -68,6 +72,10 @@ type rawTile struct {
 	Series    []rawBinding `yaml:"series"`
 	Range     string       `yaml:"range"`
 	Interval  string       `yaml:"interval"`
+
+	// Widget template (see templates.go); expanded before buildTile.
+	Template string            `yaml:"template"`
+	Params   map[string]string `yaml:"params"`
 }
 
 type rawDashboard struct {
@@ -96,7 +104,7 @@ func LoadWith(dir string, r secrets.Resolver) (*Config, error) {
 	if err := loadSources(dir, c, r); err != nil {
 		return nil, err
 	}
-	if err := loadDashboard(dir, c); err != nil {
+	if err := loadDashboard(dir, c, r); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -161,7 +169,7 @@ func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 	if c.Settings.Auth, err = buildAuth(r.Auth, sr); err != nil {
 		return err
 	}
-	return nil
+	return loadHistory(r.History, &c.Settings)
 }
 
 func loadSources(dir string, c *Config, r secrets.Resolver) error {
@@ -171,10 +179,10 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 	}
 	c.Sources = map[string]SourceConfig{}
 	for name, s := range raw.Sources {
-		if s.Type != "prometheus" {
+		if !sourceTypes[s.Type] {
 			return fmt.Errorf("sources.yaml: sources.%s: unknown type %q", name, s.Type)
 		}
-		if s.URL == "" {
+		if s.URL == "" && s.Type != "script" {
 			return fmt.Errorf("sources.yaml: sources.%s: url is required", name)
 		}
 		if err := r.Check(s.URL); err != nil {
@@ -185,28 +193,44 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 				return fmt.Errorf("sources.yaml: sources.%s: headers.%s: %w", name, h, err)
 			}
 		}
+		if err := checkToken(s.Token, r); err != nil {
+			return fmt.Errorf("sources.yaml: sources.%s: token: %w", name, err)
+		}
 		to, err := parseDur(s.Timeout, 10*time.Second)
 		if err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: timeout: %w", name, err)
 		}
-		c.Sources[name] = SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to}
+		sc := SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token}
+		if err := checkSourceM2(dir, name, &sc, s.rawSourceM2, r); err != nil {
+			return err
+		}
+		c.Sources[name] = sc
 	}
 	return nil
 }
 
-func loadDashboard(dir string, c *Config) error {
+func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
 	var r rawDashboard
 	if _, err := decode(dir, "dashboard.yaml", false, &r); err != nil {
 		return err
 	}
 	ids := map[string]bool{}
+	tpls := map[string]*template{}
 	for pi, rp := range r.Pages {
 		p := Page{Name: rp.Name}
 		for gi, rg := range rp.Groups {
 			g := Group{Name: rg.Name, ShowTitle: rg.ShowTitle}
 			for ti, rt := range rg.Tiles {
 				path := fmt.Sprintf("dashboard.yaml: pages[%d].groups[%d].tiles[%d]", pi, gi, ti)
+				tplName := rt.Template
+				rt, err := expandTemplate(dir, c, res, rt, tpls)
+				if err != nil {
+					return fmt.Errorf("%s: %w", path, err)
+				}
 				t, err := buildTile(c, rt, fmt.Sprintf("p%d-g%d-t%d", pi, gi, ti))
+				if err != nil && tplName != "" {
+					err = fmt.Errorf("template %q: %w", tplName, err)
+				}
 				if err != nil {
 					return fmt.Errorf("%s: %w", path, err)
 				}
@@ -257,6 +281,9 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 	}
 	if t.Widget == "stat" && len(r.Values) > maxStatValues {
 		return t, fmt.Errorf("stat widget allows at most %d values, got %d", maxStatValues, len(r.Values))
+	}
+	if err := checkTileM2(t, r); err != nil {
+		return t, err
 	}
 	if t.Widget == "timeseries" && len(r.Series) == 0 {
 		return t, errors.New("timeseries widget requires series")

@@ -1,0 +1,29 @@
+pages:
+  - name: P
+    groups:
+      - name: G
+        tiles:
+          - title: t
+            widget: list
+            values:
+              - {label: a1, source: vm, query: up}
+              - {label: a2, source: vm, query: up}
+              - {label: a3, source: vm, query: up}
+              - {label: a4, source: vm, query: up}
+              - {label: a5, source: vm, query: up}
+              - {label: a6, source: vm, query: up}
+              - {label: a7, source: vm, query: up}
+              - {label: a8, source: vm, query: up}
+              - {label: a9, source: vm, query: up}
+              - {label: a10, source: vm, query: up}
+              - {label: a11, source: vm, query: up}
+              - {label: a12, source: vm, query: up}
+              - {label: a13, source: vm, query: up}
+              - {label: a14, source: vm, query: up}
+              - {label: a15, source: vm, query: up}
+              - {label: a16, source: vm, query: up}
+              - {label: a17, source: vm, query: up}
+              - {label: a18, source: vm, query: up}
+              - {label: a19, source: vm, query: up}
+              - {label: a20, source: vm, query: up}
+              - {label: a21, source: vm, query: up}

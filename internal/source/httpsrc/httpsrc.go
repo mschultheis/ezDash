@@ -1,0 +1,167 @@
+// Package httpsrc is the shared HTTP plumbing for API-based sources (zabbix,
+// netdata): secret expansion, no redirects, bounded bodies and short,
+// secret-free transport errors.
+package httpsrc
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"regexp"
+	"sync"
+	"time"
+
+	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/netdesc"
+	"github.com/mschultheis/ezdash/internal/secrets"
+)
+
+const defaultTimeout = 10 * time.Second
+
+// maxBody caps the response size read from a source.
+const maxBody = 32 << 20
+
+// Client talks to one HTTP API source.
+type Client struct {
+	Kind string // error prefix, e.g. "zabbix"
+	Name string
+	Base *url.URL
+
+	headers map[string]string
+	token   string
+	secrets []string // expanded values to redact from errors
+	http    *http.Client
+
+	logMu   sync.Mutex
+	lastLog string // short text of the last logged transport error
+}
+
+// New builds a Client. URL, headers and token are expanded immediately so
+// bad secret references fail early (errors name only the reference).
+func New(kind string, cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
+	raw, err := r.Expand(cfg.URL)
+	if err != nil {
+		return nil, fmt.Errorf("source %q: url: %w", cfg.Name, err)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return nil, fmt.Errorf("source %q: invalid url", cfg.Name)
+	}
+	c := &Client{Kind: kind, Name: cfg.Name, Base: u, headers: map[string]string{}}
+	if u.User != nil {
+		c.secrets = append(c.secrets, u.User.Username())
+		if pw, ok := u.User.Password(); ok {
+			c.secrets = append(c.secrets, pw)
+		}
+	}
+	c.secrets = append(c.secrets, secretValues(cfg.URL, r)...)
+	for k, v := range cfg.Headers {
+		ev, err := r.Expand(v)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: header %s: %w", cfg.Name, k, err)
+		}
+		c.headers[k] = ev
+		c.secrets = append(c.secrets, secretValues(v, r)...)
+	}
+	if cfg.Token != "" {
+		tok, err := r.Expand(cfg.Token)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: token: %w", cfg.Name, err)
+		}
+		c.token = tok
+		c.secrets = append(c.secrets, secretValues(cfg.Token, r)...)
+	}
+	timeout := cfg.Timeout
+	if timeout <= 0 {
+		timeout = defaultTimeout
+	}
+	c.http = &http.Client{
+		Timeout: timeout,
+		// Never follow redirects: custom headers and tokens would be
+		// forwarded to the redirect target.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	return c, nil
+}
+
+var refPattern = regexp.MustCompile(`\$\{[^}]*\}`)
+
+// secretValues expands each reference in s individually and returns the
+// values plus their percent-encoded forms (url.Error re-encodes URLs).
+func secretValues(s string, r secrets.Resolver) []string {
+	var out []string
+	for _, ref := range refPattern.FindAllString(s, -1) {
+		v, err := r.Expand(ref)
+		if err != nil || v == "" {
+			continue
+		}
+		out = append(out, v, url.QueryEscape(v), url.PathEscape(v))
+	}
+	return out
+}
+
+// Token returns the expanded token (empty if none is configured).
+func (c *Client) Token() string { return c.token }
+
+// Redact removes all known secret values from err's text.
+func (c *Client) Redact(err error) error {
+	return errors.New(secrets.Redact(err.Error(), c.secrets...))
+}
+
+// Do performs one request. Configured headers are set first, then hdr
+// overrides them. Any HTTP status is returned as-is (callers decide); only
+// transport and read failures yield an error.
+func (c *Client) Do(ctx context.Context, method string, u *url.URL, body []byte, hdr http.Header) (int, []byte, error) {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), rd)
+	if err != nil {
+		return 0, nil, errors.New(c.Kind + ": invalid request")
+	}
+	for k, v := range c.headers {
+		req.Header.Set(k, v)
+	}
+	for k, vs := range hdr {
+		req.Header[http.CanonicalHeaderKey(k)] = append([]string(nil), vs...)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, c.transportErr(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return 0, nil, c.transportErr(err)
+	}
+	c.transportOK()
+	return resp.StatusCode, data, nil
+}
+
+// transportErr turns a transport-level error (whose text contains the full
+// request URL incl. host and query) into a short generic phrase that is safe
+// to show to viewers. The full redacted error is logged server-side whenever
+// the short phrase changes, not on every poll.
+func (c *Client) transportErr(err error) error {
+	short := c.Kind + ": " + netdesc.Describe(err)
+	c.logMu.Lock()
+	if short != c.lastLog {
+		c.lastLog = short
+		slog.Warn("source request failed", "source", c.Name, "err", c.Redact(err).Error())
+	}
+	c.logMu.Unlock()
+	return errors.New(short)
+}
+
+// transportOK re-arms transportErr logging after a successful request.
+func (c *Client) transportOK() {
+	c.logMu.Lock()
+	c.lastLog = ""
+	c.logMu.Unlock()
+}

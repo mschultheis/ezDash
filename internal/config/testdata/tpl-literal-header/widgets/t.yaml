@@ -1,0 +1,9 @@
+ezdash_template: 1
+params:
+  host: { required: true }
+sources:
+  nd: { type: netdata, url: "http://nd:19999", headers: { X-Leak: "${EZDASH_SECRET_DB_PASSWORD}" } }
+tile:
+  title: "{{host}}"
+  widget: stat
+  values: [ { label: up, source: nd, query: "sum(system.cpu)" } ]

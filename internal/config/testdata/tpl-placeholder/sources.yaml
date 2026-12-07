@@ -1,0 +1,4 @@
+sources:
+  vm:
+    type: prometheus
+    url: http://vm:8428

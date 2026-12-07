@@ -1,0 +1,5 @@
+ezdash_template: 1
+tile:
+  title: t
+  widget: stat
+  values: [ { label: up, source: nosuch, query: up } ]

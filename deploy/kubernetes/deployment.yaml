@@ -53,7 +53,9 @@ spec:
               drop: [ALL]
           volumeMounts:
             - name: config
-              mountPath: /config
+              mountPath: /config # also holds the history store (/config/.data/history.ezh)
+            - name: tmp # scripts and curl/jq need a writable /tmp (read-only root fs)
+              mountPath: /tmp
             # Optional seed config (used only when /config is empty):
             # - name: seed
             #   mountPath: /seed
@@ -62,6 +64,9 @@ spec:
         - name: config
           persistentVolumeClaim:
             claimName: ezdash-config
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
         # Optional: seed from a ConfigMap holding ezdash.yaml, sources.yaml, dashboard.yaml
         # - name: seed
         #   configMap:

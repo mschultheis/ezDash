@@ -15,12 +15,16 @@ type Settings struct {
 	Theme           string
 	DefaultInterval time.Duration
 	Auth            AuthConfig
+	History         History
 }
 
 type SourceConfig struct {
 	Name, Type, URL string
 	Headers         map[string]string
 	Timeout         time.Duration
+	HTTP            HTTPOptions
+	Script          ScriptOptions
+	Token           string // unexpanded secret reference
 }
 
 type Page struct {

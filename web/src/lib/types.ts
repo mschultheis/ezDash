@@ -53,6 +53,7 @@ export interface ValueState {
   decimals?: number
   max?: number
   status: Status
+  text?: string
 }
 
 export interface CheckResult {
@@ -68,6 +69,8 @@ export interface TileState {
   updated: number
   stale: boolean
   error?: string
+  /** source note, e.g. "+3 rows hidden" */
+  message?: string
   values: ValueState[]
   check?: CheckResult
 }

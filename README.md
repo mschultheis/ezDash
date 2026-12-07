@@ -125,6 +125,56 @@ Never write secrets into the YAML files. Reference them instead:
 Those are the only two forms. Secret values never appear in API responses, logs
 or error messages.
 
+## Zabbix
+
+Source type `zabbix` reads item history (up to 48 h) and trends from the
+Zabbix JSON-RPC API. Create an API token in Zabbix and reference it as a secret:
+
+```yaml
+sources:
+  zbx:
+    type: zabbix
+    url: https://zabbix.example.com
+    token: ${EZDASH_SECRET_ZABBIX_TOKEN}
+```
+
+A query is `<host>:<item key>`, e.g. `nas01:system.cpu.util`; a `*` in the key
+searches for several items. See [docs/widget-templates.md](docs/widget-templates.md).
+
+## Netdata
+
+Source type `netdata` queries the Netdata v1 data API (`/api/v1/data`); the
+bearer `token` is optional:
+
+```yaml
+sources:
+  nd:
+    type: netdata
+    url: http://nas:19999
+```
+
+Queries are `chart` or `chart{dim1,dim2}`, optionally wrapped in `sum(...)`,
+`abs(...)` or `pct(...)`, e.g. `pct(system.ram{used})`. Values keep Netdata's
+chart units (`net.*` is kilobits/s). See
+[docs/widget-templates.md](docs/widget-templates.md).
+
+## Widget templates
+
+Instead of repeating sources and queries, a tile can use a template with
+parameters. Built-in templates are `netdata-host` and `zabbix-host`:
+
+```yaml
+- template: zabbix-host
+  params:
+    url: https://zabbix.example.com
+    token: ${EZDASH_SECRET_ZABBIX_TOKEN}
+    host: nas01
+```
+
+Your own templates go into `widgets/<name>.yaml` in the config directory. The
+file format, parameter rules and error messages are described in
+[docs/widget-templates.md](docs/widget-templates.md).
+
 ## Kubernetes
 
 A ready-to-adapt example (Deployment, Service, PVC, hardened security context,
@@ -149,5 +199,13 @@ just test    # go test -race, frontend tests, svelte-check
 just build   # frontend build + ./ezdash binary
 just image   # multi-arch (amd64 + arm64) container build
 ```
+
+## History, http, script, list
+
+- [History](docs/history.md): on-disk time-series history behind graphs
+- [`list` widget](docs/widgets/list.md)
+- [`http` source](docs/sources/http.md)
+- [`script` source](docs/sources/script.md)
+- [JSONPath subset](docs/sources/jsonpath.md)
 
 License: not yet decided.

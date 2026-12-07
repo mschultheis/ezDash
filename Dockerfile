@@ -22,14 +22,17 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 # Empty config dir owned by nonroot so a fresh volume is writable.
 RUN mkdir -p /out/config
 
-# Stage 3: runtime
-FROM gcr.io/distroless/static:nonroot
+# Stage 3: runtime (Alpine for sh, curl and jq in scripts; tini reaps script children)
+FROM alpine:3.25.0
 LABEL org.opencontainers.image.title="ezDash" \
-      org.opencontainers.image.description="Homelab dashboard with live tiles from Prometheus/VictoriaMetrics and health checks" \
+      org.opencontainers.image.description="Homelab dashboard with live tiles from Prometheus/VictoriaMetrics, HTTP/JSON APIs and scripts, and health checks" \
       org.opencontainers.image.source="https://github.com/mschultheis/ezdash"
+RUN apk add --no-cache tini curl jq \
+ && addgroup -g 65532 -S nonroot \
+ && adduser -u 65532 -S -G nonroot -H nonroot
 COPY --from=build /out/ezdash /ezdash
 COPY --from=build --chown=65532:65532 /out/config /config
-USER nonroot
+USER 65532:65532
 VOLUME /config
 EXPOSE 8080
-ENTRYPOINT ["/ezdash"]
+ENTRYPOINT ["/sbin/tini","--","/ezdash"]

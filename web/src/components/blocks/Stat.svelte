@@ -12,11 +12,14 @@
     variant?: 'big' | 'normal' | 'inline'
     /** optional coloured swatch before the label (graph legend) */
     swatch?: string
+    /** shown instead of the number when there is no value */
+    text?: string
   }
-  let { label, value, unit, decimals, status = 'unknown', variant = 'normal', swatch }: Props =
+  let { label, value, unit, decimals, status = 'unknown', variant = 'normal', swatch, text }: Props =
     $props()
 
   const f = $derived(formatValue(value, unit, decimals))
+  const asText = $derived(value == null && !!text)
 </script>
 
 <div class="stat {variant}" class:warn={status === 'warn'} class:bad={status === 'error'}>
@@ -26,7 +29,7 @@
     </div>
   {/if}
   <div class="v">
-    {f.text}{#if f.unit}<span class="unit">{f.unit}</span>{/if}
+    {#if asText}{text}{:else}{f.text}{#if f.unit}<span class="unit">{f.unit}</span>{/if}{/if}
   </div>
 </div>
 

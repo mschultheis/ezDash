@@ -1,0 +1,11 @@
+pages:
+  - name: P
+    groups:
+      - name: G
+        tiles:
+          - title: Backups
+            widget: list
+            values:
+              - label: age
+                source: backup
+                query: age

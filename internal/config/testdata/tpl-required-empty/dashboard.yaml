@@ -1,0 +1,7 @@
+pages:
+  - name: Home
+    groups:
+      - name: G
+        tiles:
+          - template: t
+            params: { url: "" }

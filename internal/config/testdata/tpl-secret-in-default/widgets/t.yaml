@@ -1,0 +1,8 @@
+ezdash_template: 1
+params:
+  token: { secret: true }
+  title: { default: "x{{token}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  values: [ { label: up, source: vm, query: up } ]

@@ -1,0 +1,5 @@
+sources:
+  api:
+    type: http
+    url: http://x
+    method: PUT

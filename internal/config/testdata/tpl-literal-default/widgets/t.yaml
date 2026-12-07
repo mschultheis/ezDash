@@ -1,0 +1,7 @@
+ezdash_template: 1
+params:
+  other: { default: "${EZDASH_SECRET_OTHER}" }
+tile:
+  title: "{{other}}"
+  widget: stat
+  values: [ { label: up, source: vm, query: up } ]

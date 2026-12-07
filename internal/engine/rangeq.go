@@ -84,6 +84,8 @@ func graphBindings(t config.Tile) []config.Binding {
 		return t.Series
 	case t.Widget == "stat" && t.Sparkline && len(t.Values) > 0:
 		return t.Values[:1]
+	case t.Widget == "list" && t.Sparkline:
+		return t.Values
 	}
 	return nil
 }
@@ -97,7 +99,7 @@ func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration
 	e.rmu.Unlock()
 	e.mu.Lock()
 	t, ok := e.tiles[tileID]
-	sources := e.sources
+	sources, hist := e.sources, e.history
 	e.mu.Unlock()
 	if !ok {
 		return RangeResult{}, ErrNotFound
@@ -135,6 +137,9 @@ func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration
 			return RangeResult{}, fmt.Errorf("unknown source %q", b.Source)
 		}
 		r, ok := src.(source.Ranger)
+		if !ok && hist != nil {
+			r, ok = historyRanger{hist, b.Source}, true
+		}
 		if !ok {
 			return RangeResult{}, errors.New("source does not support history")
 		}
@@ -151,7 +156,7 @@ func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration
 		wg.Add(1)
 		go func(i int, b config.Binding) {
 			defer wg.Done()
-			out[i], errs[i] = rangers[i].Range(ctx, b.Query, start, end, step)
+			out[i], errs[i] = runRange(ctx, rangers[i], b.Query, start, end, step)
 		}(i, b)
 	}
 	wg.Wait()
@@ -188,11 +193,7 @@ func align(bs []config.Binding, results [][]source.Series) RangeResult {
 		ss := results[i]
 		var cs []column
 		for _, s := range ss {
-			label := b.Label
-			if len(ss) > 1 {
-				label = strings.TrimSpace(b.Label + " " + labelPairs(s.Labels))
-			}
-			c := column{label: label, unit: b.Unit, vals: make(map[int64]*float64, len(s.Points))}
+			c := column{label: columnLabel(b.Label, s.Labels, len(ss) > 1), unit: b.Unit, vals: make(map[int64]*float64, len(s.Points))}
 			for _, p := range s.Points {
 				c.vals[p.T] = p.V
 				times[p.T] = struct{}{}

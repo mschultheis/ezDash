@@ -1,0 +1,4 @@
+sources:
+  backup:
+    type: script
+    command: /bin/sh

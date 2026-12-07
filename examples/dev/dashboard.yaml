@@ -176,6 +176,57 @@ pages:
                 unit: s
                 decimals: 0
 
+          - id: api
+            title: api
+            icon: J
+            widget: stat
+            size: 3x2
+            sparkline: true
+            values:
+              - label: CPU
+                source: api
+                query: '/status $.cpu'
+                unit: "%"
+                decimals: 0
+              - label: Version
+                source: api
+                query: '/status $.version'
+
+          - id: services
+            title: Dienste
+            icon: ☰
+            widget: list
+            size: 3x2
+            sparkline: true
+            values:
+              - source: api
+                query: '/status $.items[*].cpu by @.name'
+                unit: "%"
+                decimals: 0
+                warn: 70
+
+          - id: script
+            title: Script
+            icon: $
+            widget: list
+            size: 2x2
+            values:
+              - source: demo
+                query: "*"
+                decimals: 1
+
+          - id: queue
+            title: Queue
+            icon: ≡
+            widget: timeseries
+            size: 4x2
+            range: 1h
+            series:
+              - label: queue
+                source: demo
+                query: queue
+                decimals: 0
+
           - id: docs
             title: ezDash Docs
             icon: 📘
@@ -203,3 +254,79 @@ pages:
                 source: vm
                 query: 'rate(wan_tx_bits_total[5m]) # fake 25e6 12e6'
                 unit: bit/s
+
+  - name: Quellen
+    groups:
+      - name: Zabbix
+        show_title: true
+        tiles:
+          - id: zbx-nas
+            title: NAS · Zabbix
+            icon: Z
+            widget: stat
+            size: 3x2
+            sparkline: true
+            range: 6h
+            values:
+              - label: CPU
+                source: zbx
+                query: 'nas01:system.cpu.util'
+                unit: '%'
+                decimals: 0
+              - label: RAM
+                source: zbx
+                query: 'nas01:vm.memory.utilization'
+                unit: '%'
+                decimals: 0
+
+          - id: zbx-net
+            title: Netz · Zabbix
+            icon: Z
+            widget: timeseries
+            size: l
+            range: 6h
+            series:
+              - label: in
+                source: zbx
+                query: 'nas01:net.if.in["eth0"]'
+                unit: bit/s
+
+      - name: Netdata
+        show_title: true
+        tiles:
+          - id: nd-cpu
+            title: CPU · Netdata
+            icon: N
+            widget: stat
+            size: m
+            sparkline: true
+            range: 1h
+            values:
+              - label: CPU
+                source: nd
+                query: 'sum(system.cpu)'
+                unit: '%'
+                decimals: 0
+
+          - id: nd-net
+            title: Netz · Netdata (kbit/s)
+            icon: N
+            widget: timeseries
+            size: l
+            range: 1h
+            series:
+              - label: eth0
+                source: nd
+                query: 'abs(net.eth0)'
+
+      - name: Vorlagen
+        show_title: true
+        tiles:
+          - template: netdata-host
+            params:
+              url: http://localhost:9097
+          - template: zabbix-host
+            params:
+              url: http://localhost:9096
+              token: ${EZDASH_SECRET_ZABBIX_TOKEN}
+              host: pve01
