@@ -1,0 +1,25 @@
+// Package registry constructs data sources by their configured type.
+package registry
+
+import (
+	"fmt"
+
+	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/secrets"
+	"github.com/mschultheis/ezdash/internal/source"
+	"github.com/mschultheis/ezdash/internal/source/prometheus"
+)
+
+// New builds the source for cfg.Type.
+func New(cfg config.SourceConfig, r secrets.Resolver) (source.Instant, error) {
+	switch cfg.Type {
+	case "prometheus":
+		c, err := prometheus.New(cfg, r)
+		if err != nil {
+			return nil, err // avoid a typed-nil interface
+		}
+		return c, nil
+	default:
+		return nil, fmt.Errorf("source %q: unknown type %q", cfg.Name, cfg.Type)
+	}
+}
