@@ -1,0 +1,6 @@
+pages:
+  - name: Home
+    groups:
+      - name: G
+        tiles:
+          - template: nope

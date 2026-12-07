@@ -1,0 +1,9 @@
+ezdash_template: 1
+params:
+  url:   { required: true, default: "u" }
+  token: { secret: true }
+  host:  { default: "h" }
+tile:
+  title: "{{host}} {{url}}"
+  widget: stat
+  values: [ { label: up, source: vm, query: up } ]

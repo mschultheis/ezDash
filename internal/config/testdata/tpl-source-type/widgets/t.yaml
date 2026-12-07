@@ -1,0 +1,6 @@
+ezdash_template: 1
+sources:
+  s: { type: influx, url: http://x }
+tile:
+  widget: stat
+  values: [ { label: up, source: s, query: up } ]

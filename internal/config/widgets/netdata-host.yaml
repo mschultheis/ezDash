@@ -1,0 +1,13 @@
+ezdash_template: 1
+description: CPU usage of a Netdata agent
+params:
+  url:   { required: true, description: "Netdata base URL, e.g. http://nas:19999" }
+  token: { secret: true, description: optional bearer token as a secret reference }
+  title: { default: "Netdata", description: tile title }
+sources:
+  nd: { type: netdata, url: "{{url}}", token: "{{token}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  values:
+    - { label: CPU, source: nd, query: "sum(system.cpu)", unit: "%" }

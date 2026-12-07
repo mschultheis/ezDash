@@ -1,0 +1,7 @@
+ezdash_template: 1
+params:
+  source: { required: true }
+tile:
+  title: Up
+  widget: stat
+  values: [ { label: up, source: "{{source}}", query: up } ]

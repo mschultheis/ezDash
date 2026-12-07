@@ -69,6 +69,10 @@ type rawTile struct {
 	Series    []rawBinding `yaml:"series"`
 	Range     string       `yaml:"range"`
 	Interval  string       `yaml:"interval"`
+
+	// Widget template (see templates.go); expanded before buildTile.
+	Template string            `yaml:"template"`
+	Params   map[string]string `yaml:"params"`
 }
 
 type rawDashboard struct {
@@ -97,7 +101,7 @@ func LoadWith(dir string, r secrets.Resolver) (*Config, error) {
 	if err := loadSources(dir, c, r); err != nil {
 		return nil, err
 	}
-	if err := loadDashboard(dir, c); err != nil {
+	if err := loadDashboard(dir, c, r); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -186,18 +190,23 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 	return nil
 }
 
-func loadDashboard(dir string, c *Config) error {
+func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
 	var r rawDashboard
 	if _, err := decode(dir, "dashboard.yaml", false, &r); err != nil {
 		return err
 	}
 	ids := map[string]bool{}
+	tpls := map[string]*template{}
 	for pi, rp := range r.Pages {
 		p := Page{Name: rp.Name}
 		for gi, rg := range rp.Groups {
 			g := Group{Name: rg.Name, ShowTitle: rg.ShowTitle}
 			for ti, rt := range rg.Tiles {
 				path := fmt.Sprintf("dashboard.yaml: pages[%d].groups[%d].tiles[%d]", pi, gi, ti)
+				rt, err := expandTemplate(dir, c, res, rt, tpls)
+				if err != nil {
+					return fmt.Errorf("%s: %w", path, err)
+				}
 				t, err := buildTile(c, rt, fmt.Sprintf("p%d-g%d-t%d", pi, gi, ti))
 				if err != nil {
 					return fmt.Errorf("%s: %w", path, err)

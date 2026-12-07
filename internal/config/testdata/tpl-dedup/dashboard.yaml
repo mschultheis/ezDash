@@ -1,0 +1,11 @@
+pages:
+  - name: Home
+    groups:
+      - name: G
+        tiles:
+          - template: netdata-host
+            params: { url: "http://nas:19999", title: A }
+          - template: netdata-host
+            params: { url: "http://nas:19999", title: B }
+          - template: netdata-host
+            params: { url: "http://pi:19999" }
