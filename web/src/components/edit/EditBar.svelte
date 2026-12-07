@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Bar under the header in edit mode. Sources, files and history are wired
-  // in Task 10; without a handler their buttons are disabled.
+  // Bar under the header in edit mode. Without a handler a button is
+  // disabled; locked (a tile editor or panel is open) disables all but "Fertig".
   import { S4 } from '../../lib/strings_m4'
 
   interface Props {
@@ -9,15 +9,16 @@
     onfiles?: () => void
     onhistory?: () => void
     ondone: () => void
+    locked?: boolean
   }
-  let { onadd, onsources, onfiles, onhistory, ondone }: Props = $props()
+  let { onadd, onsources, onfiles, onhistory, ondone, locked = false }: Props = $props()
 </script>
 
 <div class="bar" role="toolbar" aria-label={S4.editBar}>
-  <button type="button" class="primary" onclick={onadd}>+ {S4.addTile}</button>
-  <button type="button" disabled={!onsources} onclick={() => onsources?.()}>{S4.sources}</button>
-  <button type="button" disabled={!onfiles} onclick={() => onfiles?.()}>{S4.files}</button>
-  <button type="button" disabled={!onhistory} onclick={() => onhistory?.()}>{S4.history}</button>
+  <button type="button" class="primary" disabled={locked} onclick={onadd}>+ {S4.addTile}</button>
+  <button type="button" disabled={locked || !onsources} onclick={() => onsources?.()}>{S4.sources}</button>
+  <button type="button" disabled={locked || !onfiles} onclick={() => onfiles?.()}>{S4.files}</button>
+  <button type="button" disabled={locked || !onhistory} onclick={() => onhistory?.()}>{S4.history}</button>
   <span class="grow"></span>
   <button type="button" class="done" onclick={ondone}>{S4.done}</button>
 </div>

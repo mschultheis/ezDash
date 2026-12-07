@@ -7,6 +7,11 @@
   import PageBar from './components/PageBar.svelte'
   import EditBar from './components/edit/EditBar.svelte'
   import TileEditor from './components/edit/TileEditor.svelte'
+  import SourcesEditor from './components/edit/SourcesEditor.svelte'
+  import FileEditor from './components/edit/FileEditor.svelte'
+  import HistoryPanel from './components/edit/HistoryPanel.svelte'
+  import ConflictDialog from './components/edit/ConflictDialog.svelte'
+  import { closeConflict, closePanel, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
   import { getDashboard, getState } from './lib/api'
   import { AUTH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, getMe, logout } from './lib/auth'
   import { mergeStates } from './lib/states'
@@ -16,6 +21,7 @@
   import {
     ConflictError,
     canOpenTile,
+    fileOfError,
     getSchema,
     getTile,
     moveTile,
@@ -48,7 +54,6 @@
   let editorKey = $state(0)
   /** dashboard with unsaved edits applied (preview) */
   let preview = $state<Dashboard | null>(null)
-  let editConflict = $state(false)
   let editError = $state<string | null>(null)
   let authError = $state<string | null>(null)
   let sessionExpired = $state(false)
@@ -107,6 +112,7 @@
   async function onAuthChange() {
     showLogin = false
     editRequested = false
+    resetPanels()
     authError = null
     loadError = null
     lastEvent = 0
@@ -185,8 +191,8 @@
     if (!editing) {
       editTarget = null
       preview = null
-      editConflict = false
       editError = null
+      resetPanels()
       return
     }
     if (!editSchema)
@@ -209,13 +215,16 @@
     await load() // the server reloads too and sends SSE "config"
   }
 
-  /** The single conflict hook (Task 10 replaces the notice with a diff dialog). */
-  function onConflict(_e: ConflictError) {
-    editConflict = true
+  /** The single conflict hook: diff dialog (base: content the write was based on). */
+  function onConflict(e: ConflictError, base?: string) {
+    showConflict(e, base)
   }
 
+  /** Conflict "Neu laden": drop own changes, reload the open editor and the dashboard. */
   async function reloadEditor() {
-    editConflict = false
+    const f = panels.conflict?.err.file
+    if (f) panels.file = f // a reopened files/history panel shows the conflicting file
+    closeConflict()
     editError = null
     preview = null
     editorKey++
@@ -225,6 +234,16 @@
   function writeError(e: unknown) {
     if (e instanceof ConflictError) onConflict(e)
     else editError = e instanceof Error && e.message ? e.message : S4.writeFailed
+  }
+
+  /** a sheet (tile editor or panel) is open: no other may open */
+  const sheetOpen = $derived(!!editTarget || !!panels.open)
+  /** config invalid and nothing to show: editors may fix the files directly */
+  const degradedEditor = $derived(me?.role === 'editor' && !!dashboard?.configError && dashboard.pages.length === 0)
+
+  function showPanel(p: Panel) {
+    editError = null
+    openPanel(p)
   }
 
   function addTile() {
@@ -307,13 +326,14 @@
   {/if}
   {#if authError}<p class="autherr" role="alert">{authError}</p>{/if}
   {#if editing && !needsLogin}
-    <EditBar onadd={addTile} ondone={() => (editRequested = false)} />
-    {#if editConflict}
-      <div class="autherr expired" role="alert">
-        <span>{S4.conflict}</span>
-        <button type="button" onclick={reloadEditor}>{S4.reload}</button>
-      </div>
-    {/if}
+    <EditBar
+      locked={sheetOpen}
+      onadd={addTile}
+      onsources={editSchema ? () => showPanel('sources') : undefined}
+      onfiles={() => showPanel('files')}
+      onhistory={() => showPanel('history')}
+      ondone={() => (editRequested = false)}
+    />
     {#if editError}<p class="autherr" role="alert">{editError}</p>{/if}
   {/if}
   {#if needsLogin && me}
@@ -328,6 +348,7 @@
     noAuthAcknowledged={dashboard?.noAuthAcknowledged ?? false}
     configError={dashboard?.configError ?? null}
     {loadError}
+    onedit={degradedEditor && !panels.open ? () => openPanel('files', fileOfError(dashboard?.configError)) : undefined}
   />
   {#if dashboard && dashboard.pages.length > 1}
     <PageBar pages={dashboard.pages} active={pageIdx} onselect={selectPage} />
@@ -339,9 +360,9 @@
         {states}
         {editing}
         pageIndex={pageIdx}
-        locked={!!editTarget}
+        locked={sheetOpen}
         onopen={(id) => {
-          if (!editSchema || !canOpenTile(id, !!editTarget)) return
+          if (!editSchema || !canOpenTile(id, sheetOpen)) return
           editError = null
           preview = null
           editTarget = { id }
@@ -367,6 +388,18 @@
         onconflict={onConflict}
       />
     {/key}
+  {/if}
+  {#key editorKey}
+    {#if panels.open === 'sources' && editing && editSchema}
+      <SourcesEditor schema={editSchema} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {:else if panels.open === 'files' && me?.role === 'editor'}
+      <FileEditor file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {:else if panels.open === 'history' && editing}
+      <HistoryPanel file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {/if}
+  {/key}
+  {#if panels.conflict}
+    <ConflictDialog err={panels.conflict.err} base={panels.conflict.base} onreload={reloadEditor} onclose={closeConflict} />
   {/if}
 </div>
 

@@ -32,7 +32,7 @@
     /** a write succeeded: reload and close */
     onwritten: () => void
     onclose: () => void
-    /** 409: the file changed meanwhile (Task 10: diff dialog) */
+    /** 409: the file changed meanwhile; the App shows the conflict dialog */
     onconflict: (e: ConflictError) => void
   }
   let { schema, id, newPos, groups = [], onpreview, onwritten, onclose, onconflict }: Props = $props()

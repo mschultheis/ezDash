@@ -1,0 +1,36 @@
+// State of the edit-mode side panels (sources, raw files, history) and of
+// the conflict dialog, kept out of App.svelte. At most one panel is open.
+import type { ConflictError, EditFile } from './editor'
+
+export type Panel = 'sources' | 'files' | 'history'
+
+export const panels = $state<{
+  open: Panel | null
+  /** file the files/history panel starts with */
+  file: EditFile
+  /** 409 of a write, with the content it was based on (if the caller had it) */
+  conflict: { err: ConflictError; base: string | null } | null
+}>({ open: null, file: 'dashboard.yaml', conflict: null })
+
+export function openPanel(p: Panel, file?: EditFile) {
+  panels.open = p
+  if (file) panels.file = file
+}
+
+export function closePanel() {
+  panels.open = null
+}
+
+export function showConflict(err: ConflictError, base?: string | null) {
+  panels.conflict = { err, base: base ?? null }
+}
+
+export function closeConflict() {
+  panels.conflict = null
+}
+
+/** Leaving edit mode / signing out: close everything. */
+export function resetPanels() {
+  panels.open = null
+  panels.conflict = null
+}

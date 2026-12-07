@@ -1,5 +1,6 @@
 <script lang="ts">
   import { S } from '../lib/strings'
+  import { S4 } from '../lib/strings_m4'
 
   interface Props {
     noAuth: boolean
@@ -8,15 +9,20 @@
     configError: string | null
     /** error loading the dashboard itself */
     loadError?: string | null
+    /** editors in degraded mode: open the raw file editor */
+    onedit?: () => void
   }
-  let { noAuth, noAuthAcknowledged = false, configError, loadError = null }: Props = $props()
+  let { noAuth, noAuthAcknowledged = false, configError, loadError = null, onedit }: Props = $props()
 </script>
 
 {#if loadError}
   <div class="banner bad" role="alert"><b>{S.loadError}</b> {loadError}</div>
 {/if}
 {#if configError}
-  <div class="banner bad" role="alert"><b>{S.configError}</b> <code>{configError}</code></div>
+  <div class="banner bad" role="alert">
+    <b>{S.configError}</b> <code>{configError}</code>
+    {#if onedit}<button type="button" onclick={onedit}>{S4.editFile}</button>{/if}
+  </div>
 {/if}
 {#if noAuth && !noAuthAcknowledged}
   <div class="banner info" role="note"><span class="ic" aria-hidden="true">!</span>{S.noAuth}</div>
@@ -58,6 +64,17 @@
   .bad b {
     color: var(--ez-bad);
     font-weight: 600;
+  }
+  button {
+    font: inherit;
+    font-size: 12px;
+    color: var(--ez-text);
+    background: transparent;
+    border: 1px solid var(--ez-line);
+    border-radius: var(--ez-radius);
+    min-height: 28px;
+    padding: 0 10px;
+    cursor: pointer;
   }
   code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

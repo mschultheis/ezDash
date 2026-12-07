@@ -4,11 +4,17 @@ import { ApiError, apiSend } from './auth'
 import { clean, type JSONSchema } from './schemaform'
 import type { Dashboard, TileDef } from './types'
 
-/** 409 on a stale version: the file changed meanwhile. */
+/**
+ * 409 on a stale version: the file changed meanwhile. content/version are
+ * the server's current file; file and baseVersion name the write that failed
+ * (the version it was based on).
+ */
 export class ConflictError extends Error {
   constructor(
     public content: string,
     public version: string,
+    public file?: EditFile,
+    public baseVersion?: string,
   ) {
     super('conflict')
     this.name = 'ConflictError'
@@ -56,14 +62,17 @@ export interface HistoryEntry {
   size: number
 }
 
-async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+/** The write a request is: its file and base version (for ConflictError). */
+type WriteOf = [file: EditFile, baseVersion: string]
+
+async function call<T>(method: string, url: string, body?: unknown, write?: WriteOf): Promise<T> {
   try {
     return await apiSend<T>(method, url, body)
   } catch (e) {
     if (e instanceof ApiError) {
       const b = (e.body ?? {}) as { error?: unknown; content?: unknown; version?: unknown }
       if (e.status === 409 && b.error === 'conflict')
-        throw new ConflictError(String(b.content ?? ''), String(b.version ?? ''))
+        throw new ConflictError(String(b.content ?? ''), String(b.version ?? ''), write?.[0], write?.[1])
       if (e.status === 422) throw new ValidationError(typeof b.error === 'string' ? b.error : e.message)
     }
     throw e
@@ -72,37 +81,59 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 
 const enc = encodeURIComponent
 const E = '/api/editor'
+const D: EditFile = 'dashboard.yaml'
+const SRC: EditFile = 'sources.yaml'
+export const EDIT_FILES: EditFile[] = ['dashboard.yaml', 'sources.yaml', 'ezdash.yaml']
 
 export const getSchema = () => call<EditorSchema>('GET', `${E}/schema`)
 
 export const getFile = (name: EditFile) => call<{ name: string; content: string; version: string }>('GET', `${E}/files/${name}`)
 export const putFile = (name: EditFile, content: string, version: string) =>
-  call<Written>('PUT', `${E}/files/${name}`, { content, version })
+  call<Written>('PUT', `${E}/files/${name}`, { content, version }, [name, version])
 
 export const getTile = (id: string) => call<TileDoc>('GET', `${E}/tiles/${enc(id)}`)
 /** tile is the full tile object: missing keys are removed from the YAML. */
-export const putTile = (id: string, tile: TileObj, version: string) => call<Written>('PUT', `${E}/tiles/${enc(id)}`, { tile, version })
-export const createTile = (pos: Pos, tile: TileObj, version: string) => call<Written>('POST', `${E}/tiles`, { pos, tile, version })
+export const putTile = (id: string, tile: TileObj, version: string) => call<Written>('PUT', `${E}/tiles/${enc(id)}`, { tile, version }, [D, version])
+export const createTile = (pos: Pos, tile: TileObj, version: string) => call<Written>('POST', `${E}/tiles`, { pos, tile, version }, [D, version])
 /** pos.index is relative to the list after removing the tile. */
-export const moveTile = (id: string, pos: Pos, version: string) => call<Written>('POST', `${E}/tiles/${enc(id)}/move`, { pos, version })
-export const deleteTile = (id: string, version: string) => call<Written>('DELETE', `${E}/tiles/${enc(id)}?version=${enc(version)}`)
+export const moveTile = (id: string, pos: Pos, version: string) => call<Written>('POST', `${E}/tiles/${enc(id)}/move`, { pos, version }, [D, version])
+export const deleteTile = (id: string, version: string) => call<Written>('DELETE', `${E}/tiles/${enc(id)}?version=${enc(version)}`, undefined, [D, version])
 
 export const listSources = () => call<{ names: string[]; version: string }>('GET', `${E}/sources`)
 export const getSource = (name: string) => call<{ source: TileObj; version: string }>('GET', `${E}/sources/${enc(name)}`)
 export const putSource = (name: string, source: TileObj, version: string) =>
-  call<Written>('PUT', `${E}/sources/${enc(name)}`, { source, version })
+  call<Written>('PUT', `${E}/sources/${enc(name)}`, { source, version }, [SRC, version])
 export const createSource = (name: string, source: TileObj, version: string) =>
-  call<Written>('POST', `${E}/sources`, { name, source, version })
+  call<Written>('POST', `${E}/sources`, { name, source, version }, [SRC, version])
 export const deleteSource = (name: string, version: string) =>
-  call<Written>('DELETE', `${E}/sources/${enc(name)}?version=${enc(version)}`)
+  call<Written>('DELETE', `${E}/sources/${enc(name)}?version=${enc(version)}`, undefined, [SRC, version])
 
 export const listHistory = (name: EditFile) => call<{ entries: HistoryEntry[] }>('GET', `${E}/history/${name}`)
 export const getHistory = (name: EditFile, id: string) =>
   call<{ content: string; version: string }>('GET', `${E}/history/${name}/${enc(id)}`)
 export const restoreHistory = (name: EditFile, id: string, version: string) =>
-  call<Written>('POST', `${E}/history/${name}/${enc(id)}/restore`, { version })
+  call<Written>('POST', `${E}/history/${name}/${enc(id)}/restore`, { version }, [name, version])
+
+/**
+ * The content of file at version, if the history still holds it (a version
+ * replaced by an editor write); null otherwise.
+ */
+export async function contentOfVersion(file: EditFile, version: string): Promise<string | null> {
+  const { entries } = await listHistory(file)
+  const e = entries.find((x) => x.version === version)
+  return e ? (await getHistory(file, e.id)).content : null
+}
 
 // ---- pure helpers ----
+
+/** Name rule of new sources (server: sourceNameRe). */
+export const isSourceName = (s: string) => /^[a-z0-9][a-z0-9_-]{0,62}$/.test(s)
+
+/** The editable file a config error message names (default dashboard.yaml). */
+export function fileOfError(msg: string | null | undefined): EditFile {
+  const m = /\b(ezdash|sources|dashboard)\.yaml\b/.exec(msg ?? '')
+  return m ? (`${m[1]}.yaml` as EditFile) : 'dashboard.yaml'
+}
 
 const SIZES: Record<string, { w: number; h: number }> = {
   '': { w: 2, h: 2 },

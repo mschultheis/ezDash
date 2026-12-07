@@ -4,13 +4,19 @@ import {
   ValidationError,
   NEW_TILE_ID,
   canOpenTile,
+  contentOfVersion,
+  isSourceName,
+  deleteSource,
   deleteTile,
+  fileOfError,
   dropPos,
   getTile,
   moveTile,
   parseSize,
   previewDashboard,
+  putFile,
   putTile,
+  restoreHistory,
   snapSize,
   tileForSave,
 } from './editor'
@@ -32,6 +38,45 @@ test('409 conflict becomes ConflictError with content and version', async () => 
   expect(err).toBeInstanceOf(ConflictError)
   expect(err.content).toBe('pages: []\n')
   expect(err.version).toBe('abcd')
+  expect(err.file).toBe('dashboard.yaml')
+  expect(err.baseVersion).toBe('old')
+})
+
+test('ConflictError names the file of source, raw file and restore writes', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(409, { error: 'conflict', content: '', version: 'n' })))
+  const a = await deleteSource('s', 'v1').catch((e) => e)
+  expect([a.file, a.baseVersion]).toEqual(['sources.yaml', 'v1'])
+  const b = await putFile('ezdash.yaml', 'x', 'v2').catch((e) => e)
+  expect([b.file, b.baseVersion]).toEqual(['ezdash.yaml', 'v2'])
+  const c = await restoreHistory('dashboard.yaml', 'id', 'v3').catch((e) => e)
+  expect([c.file, c.baseVersion]).toEqual(['dashboard.yaml', 'v3'])
+})
+
+test('contentOfVersion finds a version in the history', async () => {
+  const f = vi
+    .fn()
+    .mockResolvedValueOnce(json(200, { entries: [{ id: 'i2', time: '', version: 'v2', size: 1 }, { id: 'i1', time: '', version: 'v1', size: 1 }] }))
+    .mockResolvedValueOnce(json(200, { content: 'old\n', version: 'cur' }))
+    .mockResolvedValueOnce(json(200, { entries: [] }))
+  vi.stubGlobal('fetch', f)
+  expect(await contentOfVersion('sources.yaml', 'v1')).toBe('old\n')
+  expect(f.mock.calls[1][0]).toBe('/api/editor/history/sources.yaml/i1')
+  expect(await contentOfVersion('sources.yaml', 'v9')).toBeNull()
+})
+
+test('isSourceName mirrors the server pattern', () => {
+  expect(isSourceName('prom-1_a')).toBe(true)
+  expect(isSourceName('')).toBe(false)
+  expect(isSourceName('-x')).toBe(false)
+  expect(isSourceName('Prom')).toBe(false)
+  expect(isSourceName('a'.repeat(64))).toBe(false)
+})
+
+test('fileOfError picks the file a config error names', () => {
+  expect(fileOfError('sources.yaml: line 3: bad')).toBe('sources.yaml')
+  expect(fileOfError('/config/ezdash.yaml: auth: x')).toBe('ezdash.yaml')
+  expect(fileOfError('something else')).toBe('dashboard.yaml')
+  expect(fileOfError(null)).toBe('dashboard.yaml')
 })
 
 test('409 source exists stays an ApiError', async () => {
