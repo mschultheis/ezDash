@@ -63,6 +63,12 @@
             "x-ezdash-label": "API-Token"
           },
           "type": {
+            "enum": [
+              "http",
+              "netdata",
+              "prometheus",
+              "zabbix"
+            ],
             "type": "string",
             "x-ezdash-label": "Typ"
           },

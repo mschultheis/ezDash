@@ -117,6 +117,7 @@ func TestSchemaRejects(t *testing.T) {
 		{"template", "ezdash_template: 1\nparams:\n  a: {secret: 1}\ntile: {widget: stat}\n", `params.a.secret:`},
 		{"template", "ezdash_template: 1\nsources:\n  s: {type: zabbix}\ntile: {widget: stat}\n", `sources.s: missing required property "url"`},
 		{"template", "ezdash_template: 1\ntile: {widget: stat, id: x}\n", `tile: unknown property "id"`},
+		{"template", "ezdash_template: 1\nsources:\n  s: {type: script, url: http://x}\ntile: {widget: stat}\n", `sources.s.type: must be one of http, netdata, prometheus, zabbix`},
 		{"template", "ezdash_template: 1\ntile: {title: x}\n", `tile: missing required property "widget"`},
 		{"ezdash", "auth:\n  public_view: 1\n", `auth.public_view:`},
 	}

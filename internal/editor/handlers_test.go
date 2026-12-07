@@ -469,6 +469,16 @@ func TestScriptSourcesLocked(t *testing.T) {
 	code, _ = e.do("GET", "/api/editor/sources/demo", nil)
 	testutil.Eq(t, code, 200)
 
+	// A script block that merges (<<: *base) an anchor from a non-script
+	// source: changing the anchored source changes the decoded script source.
+	merged := "sources:\n  vm: &base\n    type: prometheus\n    url: http://vm:8428\n    timeout: 5s\n  demo:\n    <<: *base\n    type: script\n    command: demo.sh\n    url: null\n"
+	must(t, os.WriteFile(filepath.Join(e.dir, "sources.yaml"), []byte(merged), 0o644))
+	v = e.version("sources.yaml")
+	code, out = e.do("PUT", "/api/editor/files/sources.yaml", map[string]any{"version": v,
+		"content": strings.Replace(merged, "timeout: 5s", "timeout: 9s", 1)})
+	testutil.Eq(t, code, 422)
+	testutil.Eq(t, out["error"], scriptLocked)
+
 	// Restoring a history entry with a different script block is refused too.
 	must(t, os.WriteFile(filepath.Join(e.dir, "sources.yaml"), []byte(scriptSources), 0o644))
 	v = e.version("sources.yaml")

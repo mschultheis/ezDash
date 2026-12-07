@@ -325,16 +325,29 @@ func dashboardFile() obj {
 	}
 }
 
+// templateSourceTypes are the source types a template may define: all but
+// script (the loader refuses script sources from templates).
+func templateSourceTypes() []any {
+	var out []any
+	for _, t := range SourceTypes() {
+		if t != "script" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // templateFile is the schema of a widget template (widgets/<name>.yaml).
 // Template strings may hold {{param}} placeholders, so the tile fields are
-// checked without their patterns; widget is used literally.
+// checked without their patterns; widget is used literally. A source type
+// must be literal too: the schema lists the allowed types without script.
 func templateFile() obj {
 	tsrc := obj{
 		"type":                 "object",
 		"additionalProperties": false,
 		"required":             []any{"type", "url"},
 		"properties": obj{
-			"type":    str("Typ"),
+			"type":    obj{"type": "string", "enum": templateSourceTypes(), "x-ezdash-label": "Typ"},
 			"url":     str("URL"),
 			"headers": headers(),
 			"timeout": str("Timeout"),

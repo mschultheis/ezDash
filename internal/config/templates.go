@@ -400,6 +400,10 @@ func substitute(s string, vals map[string]string) (string, error) {
 // several tiles collapse into one. The hash covers only unexpanded strings,
 // never secret values.
 func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceConfig, error) {
+	if s.Type == "script" {
+		// Scripts run commands on the server; only sources.yaml may define them.
+		return SourceConfig{}, errors.New("templates cannot define script sources")
+	}
 	if !sourceTypes[s.Type] {
 		return SourceConfig{}, fmt.Errorf("unknown type %q", s.Type)
 	}
