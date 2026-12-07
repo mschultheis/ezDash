@@ -146,8 +146,8 @@ widgets/t.yaml: tile.title: param "token" is secret and may only be used in sour
 name. The key may contain `:` and brackets, e.g. `nas01:net.if.in["eth0"]`.
 
 - A `*` in the key is a wildcard search (`nas01:net.if.*`). If several items
-  match, each becomes its own series (or sample), labelled with host, key and
-  item name.
+  match, each becomes its own series (or sample), labelled with the item key and
+  item name (the host is fixed by the query).
 - Ranges up to 48 h use `history.get`; longer ranges use `trend.get`.
 - Auth: a bearer token from Zabbix 6.4 on; older versions take the token in the
   `auth` body field. The `token` is required and only accepted as a secret
@@ -160,6 +160,9 @@ Netdata v1 `/api/v1/data`. A query is a chart, optionally with dimensions:
 - `system.cpu` - all dimensions of the chart
 - `system.ram{used}` - one dimension
 - `net.eth0{received,sent}` - several dimensions
+
+Without `sum(...)` each dimension becomes its own series (or sample), labelled
+with its dimension name; a `sum(...)` result is labelled with the chart.
 
 Wrappers, each usable once and combinable: `sum(...)` adds the dimensions,
 `abs(...)` takes absolute values (net charts report outgoing traffic as

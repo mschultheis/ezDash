@@ -46,8 +46,8 @@ func TestInstantDims(t *testing.T) {
 	s, err := newClient(t, srv.URL, "").Instant(context.Background(), "system.cpu")
 	testutil.Require(t, err == nil, err)
 	testutil.Eq(t, s, []source.Sample{
-		{Labels: map[string]string{"chart": "system.cpu", "dimension": "user"}, Value: fp(2.5)},
-		{Labels: map[string]string{"chart": "system.cpu", "dimension": "system"}, Value: fp(1.0)},
+		{Labels: map[string]string{"dimension": "user"}, Value: fp(2.5)},
+		{Labels: map[string]string{"dimension": "system"}, Value: fp(1.0)},
 	})
 	q := req.URL.Query()
 	testutil.Eq(t, req.URL.Path, "/api/v1/data")
@@ -104,8 +104,8 @@ func TestRangeSortedAndSnapped(t *testing.T) {
 	s, err := newClient(t, srv.URL, "").Range(context.Background(), "system.cpu", start, end, time.Minute)
 	testutil.Require(t, err == nil, err)
 	testutil.Eq(t, s, []source.Series{
-		{Labels: map[string]string{"chart": "system.cpu", "dimension": "user"}, Points: []source.Point{{T: 1080, V: fp(1)}, {T: 1140, V: fp(2)}, {T: 1200, V: fp(3)}}},
-		{Labels: map[string]string{"chart": "system.cpu", "dimension": "system"}, Points: []source.Point{{T: 1080, V: fp(1)}, {T: 1140, V: fp(2)}, {T: 1200, V: nil}}},
+		{Labels: map[string]string{"dimension": "user"}, Points: []source.Point{{T: 1080, V: fp(1)}, {T: 1140, V: fp(2)}, {T: 1200, V: fp(3)}}},
+		{Labels: map[string]string{"dimension": "system"}, Points: []source.Point{{T: 1080, V: fp(1)}, {T: 1140, V: fp(2)}, {T: 1200, V: nil}}},
 	})
 	q := req.URL.Query()
 	testutil.Eq(t, q.Get("after"), "1080")

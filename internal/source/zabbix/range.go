@@ -98,7 +98,7 @@ func (c *Client) Range(ctx context.Context, query string, start, end time.Time, 
 	}
 	out := make([]source.Series, 0, len(items))
 	for _, it := range items {
-		out = append(out, source.Series{Labels: it.labels(q.Host), Points: bucket(byItem[it.ItemID], step)})
+		out = append(out, source.Series{Labels: it.labels(), Points: bucket(byItem[it.ItemID], step)})
 	}
 	return out, nil
 }

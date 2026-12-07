@@ -138,7 +138,7 @@ func (c *Client) Instant(ctx context.Context, query string) ([]source.Sample, er
 	var out []source.Sample
 	for i := 1; i < len(d.Labels); i++ {
 		out = append(out, source.Sample{
-			Labels: map[string]string{"chart": q.Chart, "dimension": d.Labels[i]},
+			Labels: map[string]string{"dimension": d.Labels[i]},
 			Value:  cell(row, i),
 		})
 	}
@@ -192,7 +192,7 @@ func (c *Client) Range(ctx context.Context, query string, start, end time.Time, 
 	var out []source.Series
 	for i := 1; i < len(d.Labels); i++ {
 		i := i
-		out = append(out, build(map[string]string{"chart": q.Chart, "dimension": d.Labels[i]}, func(r []*float64) *float64 { return cell(r, i) }))
+		out = append(out, build(map[string]string{"dimension": d.Labels[i]}, func(r []*float64) *float64 { return cell(r, i) }))
 	}
 	return out, nil
 }

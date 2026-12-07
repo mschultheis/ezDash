@@ -114,7 +114,7 @@ func TestInstantBearer(t *testing.T) {
 	testutil.Require(t, err == nil, err)
 	testutil.Eq(t, len(got), 1)
 	testutil.Require(t, got[0].Value != nil && *got[0].Value == 12.5, "value")
-	testutil.Eq(t, got[0].Labels, map[string]string{"host": "nas01", "key": "system.cpu.util", "name": "CPU util"})
+	testutil.Eq(t, got[0].Labels, map[string]string{"key": "system.cpu.util", "name": "CPU util"})
 
 	v := f.last("apiinfo.version")
 	testutil.Eq(t, v.authHeader, "")

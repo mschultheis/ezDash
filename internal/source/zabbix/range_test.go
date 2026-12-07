@@ -88,7 +88,7 @@ func TestRangeHistoryBucketed(t *testing.T) {
 	got, err := f.client(t).Range(context.Background(), "h:*.k", start, end, time.Minute)
 	testutil.Require(t, err == nil, err)
 	testutil.Require(t, len(got) == 2, got)
-	testutil.Eq(t, got[0].Labels, map[string]string{"host": "h", "key": "a.k", "name": "A"})
+	testutil.Eq(t, got[0].Labels, map[string]string{"key": "a.k", "name": "A"})
 	testutil.Eq(t, got[0].Points, []source.Point{{T: 960, V: fp(1)}, {T: 1020, V: fp(4)}, {T: 1080, V: fp(7)}})
 	testutil.Eq(t, got[1].Labels["key"], "b.k")
 	testutil.Eq(t, got[1].Points, []source.Point{{T: 960, V: fp(10)}, {T: 1020, V: fp(20)}})
