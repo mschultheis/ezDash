@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/source"
@@ -140,4 +141,18 @@ func TestPanickingSourceYieldsTileError(t *testing.T) {
 	a := byID(t, e, "a")
 	testutil.Require(t, a.Error != "", "tile error expected")
 	testutil.Require(t, !strings.Contains(a.Error, "boom"), a.Error)
+}
+
+type panicRanger struct{ panicSource }
+
+func (panicRanger) Range(context.Context, string, time.Time, time.Time, time.Duration) ([]source.Series, error) {
+	panic("boom secret")
+}
+
+func TestPanickingRangerYieldsError(t *testing.T) {
+	e, _ := newEngine(t, cfg(tsTile("t", config.Binding{Label: "P", Source: "p", Query: "q"})),
+		map[string]source.Instant{"p": panicRanger{}})
+	_, err := e.TileRange(context.Background(), "t", time.Hour)
+	testutil.Require(t, err != nil, "range error expected")
+	testutil.Require(t, !strings.Contains(err.Error(), "boom"), err.Error())
 }

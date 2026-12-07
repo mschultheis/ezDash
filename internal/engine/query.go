@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/source"
@@ -56,4 +57,16 @@ func joinMessages(msgs []string) string {
 		}
 	}
 	return strings.Join(out, "; ")
+}
+
+// runRange calls r.Range; a panicking ranger yields a generic error instead
+// of crashing the server.
+func runRange(ctx context.Context, r source.Ranger, q string, start, end time.Time, step time.Duration) (out []source.Series, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			slog.Error("panic in source range", "panic", p, "stack", string(debug.Stack()))
+			out, err = nil, errors.New("internal error in source")
+		}
+	}()
+	return r.Range(ctx, q, start, end, step)
 }
