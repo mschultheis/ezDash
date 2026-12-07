@@ -91,11 +91,19 @@ func TestTemplateErrors(t *testing.T) {
 		"tpl-bad-param-name":    `widgets/t.yaml: params.Host: invalid param name`,
 		"tpl-bad-yaml":          `template "t": widgets/t.yaml: yaml: line`,
 		"tpl-source-type":       `template "t": sources.s: unknown type "influx"`,
+		"tpl-literal-url":       `template "t": widgets/t.yaml: sources.zbx.url: secret references must come from a param marked secret: true`,
+		"tpl-literal-header":    `widgets/t.yaml: sources.nd.headers.X-Leak: secret references must come from a param marked secret: true`,
+		"tpl-literal-default":   `widgets/t.yaml: params.other.default: secret references must come from a param marked secret: true`,
+		"tpl-literal-query":     `widgets/t.yaml: tile.values[0].query: secret references must come from a param marked secret: true`,
+		"tpl-secret-in-title":   `widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (token, headers, url)`,
+		"tpl-secret-in-default": `widgets/t.yaml: params.title.default: param "token" is secret and may only be used in sources (token, headers, url)`,
 	}
 	for dir, want := range cases {
 		_, err := LoadWith("testdata/"+dir, testResolver(t))
-		testutil.Require(t, err != nil, dir, ": expected error")
-		testutil.Require(t, strings.Contains(err.Error(), want), dir, ": got ", err.Error(), " want ", want)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want %q", dir, err, want)
+			continue
+		}
 		testutil.Require(t, !strings.Contains(err.Error(), "abc123"), dir, ": secret leaked: ", err.Error())
 	}
 }
@@ -142,6 +150,29 @@ tile:
 	// User-supplied values are inserted literally (single pass).
 	testutil.Eq(t, b.Title, "pi{{host}}")
 	testutil.Eq(t, c.Sources[b.Values[0].Source].Headers["X-Extra"], "{{host}}")
+}
+
+func TestTemplateSecretParamInSourceURLAndHeader(t *testing.T) {
+	dir := t.TempDir()
+	testutil.Require(t, os.Mkdir(filepath.Join(dir, "widgets"), 0o755) == nil)
+	writeFile(t, filepath.Join(dir, "sources.yaml"), "sources: {}\n")
+	writeFile(t, filepath.Join(dir, "widgets", "t.yaml"), `ezdash_template: 1
+params:
+  key: { secret: true, required: true }
+sources:
+  nd: { type: netdata, url: "http://nd:19999/?k={{key}}", headers: { X-Key: "{{key}}" }, token: "{{key}}" }
+tile:
+  title: T
+  widget: stat
+  values: [ { label: CPU, source: nd, query: q } ]
+`)
+	writeFile(t, filepath.Join(dir, "dashboard.yaml"), "pages:\n  - name: P\n    groups:\n      - name: G\n        tiles:\n"+
+		"          - template: t\n            params: { key: \"${EZDASH_SECRET_K}\" }\n")
+	c, err := LoadWith(dir, testResolver(t))
+	testutil.Require(t, err == nil, err)
+	s := c.Sources[c.Pages[0].Groups[0].Tiles[0].Values[0].Source]
+	testutil.Eq(t, s.URL, "http://nd:19999/?k=${EZDASH_SECRET_K}")
+	testutil.Eq(t, s.Headers["X-Key"], "${EZDASH_SECRET_K}")
 }
 
 func TestTemplateParamsWithoutTemplate(t *testing.T) {

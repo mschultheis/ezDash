@@ -120,7 +120,81 @@ func parseTemplate(data []byte) (*template, error) {
 			return nil, fmt.Errorf("params.%s: required and default are mutually exclusive", n)
 		}
 	}
+	if err := checkTemplateText(&t); err != nil {
+		return nil, err
+	}
 	return &t, nil
+}
+
+// tplField is one literal string of a template file, with its path for
+// error messages. inSource marks a source's url, token or header value: the
+// only places a secret param may be inserted.
+type tplField struct {
+	path     string
+	value    string
+	inSource bool
+}
+
+// checkTemplateText enforces that secrets reach a template only through
+// params marked secret: true (whose values come from dashboard.yaml). The
+// template's own text must not contain secret references, and a secret
+// param may only be inserted into a source's url, token or header values,
+// never into tile fields or other params' defaults.
+func checkTemplateText(t *template) error {
+	var fields []tplField
+	add := func(path, v string, inSource bool) {
+		fields = append(fields, tplField{path, v, inSource})
+	}
+	for _, n := range sortedKeys(t.Params) {
+		add("params."+n+".default", t.Params[n].Default, false)
+	}
+	for _, ln := range sortedKeys(t.Sources) {
+		s, pre := t.Sources[ln], "sources."+ln+"."
+		add(pre+"type", s.Type, false)
+		add(pre+"url", s.URL, true)
+		add(pre+"timeout", s.Timeout, false)
+		add(pre+"token", s.Token, true)
+		for _, h := range sortedKeys(s.Headers) {
+			add(pre+"headers."+h, s.Headers[h], true)
+		}
+	}
+	tt := t.Tile
+	for _, f := range []struct{ n, v string }{
+		{"title", tt.Title}, {"icon", tt.Icon}, {"href", tt.Href}, {"widget", tt.Widget},
+		{"size", tt.Size}, {"range", tt.Range}, {"interval", tt.Interval},
+	} {
+		add("tile."+f.n, f.v, false)
+	}
+	if tt.Check != nil {
+		add("tile.check.http", tt.Check.HTTP, false)
+		add("tile.check.tcp", tt.Check.TCP, false)
+	}
+	for _, l := range []struct {
+		n  string
+		bs []rawBinding
+	}{{"values", tt.Values}, {"series", tt.Series}} {
+		for i, b := range l.bs {
+			pre := fmt.Sprintf("tile.%s[%d].", l.n, i)
+			add(pre+"label", b.Label, false)
+			add(pre+"source", b.Source, false)
+			add(pre+"query", b.Query, false)
+			add(pre+"unit", b.Unit, false)
+		}
+	}
+	for _, f := range fields {
+		if strings.Contains(f.value, "${") {
+			return fmt.Errorf("%s: secret references must come from a param marked secret: true", f.path)
+		}
+		if f.inSource {
+			continue
+		}
+		for _, m := range placeholderRe.FindAllStringSubmatch(f.value, -1) {
+			if p, ok := t.Params[m[1]]; ok && p.Secret {
+				return fmt.Errorf("%s: param %q is secret and may only be used in sources (token, headers, url)", f.path, m[1])
+			}
+		}
+	}
+	return nil
 }
 
 // expandTemplate turns a tile that uses `template:` into an ordinary rawTile

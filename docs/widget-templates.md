@@ -68,15 +68,21 @@ unknown formats.
 
 ## Parameters
 
-- `required: true` - the tile must provide the param, otherwise loading fails.
-  `required` and `default` cannot be combined.
+- `required: true` - the tile must provide the param (a non-empty value),
+  otherwise loading fails. `required` and `default` cannot be combined.
 - `default` - used when the param is not given. A default may itself contain
   `{{other_param}}` placeholders (resolved in one pass against the given values
   and the other params' raw defaults).
 - `secret: true` - the value must be a secret reference
   (`${EZDASH_SECRET_<NAME>}` or `${file:<path>}`, see the README). Plain text is
   rejected. A secret param that is not required may be left empty.
-- Secret references are only accepted in params marked `secret: true`.
+- Secret references are only accepted in params marked `secret: true`. The
+  template file itself must not contain `${...}` anywhere (param defaults,
+  sources, tile fields); secrets always come from the dashboard via a secret
+  param.
+- A secret param may only be used in a source's `token`, `headers` values or
+  `url` - not in tile fields (title, href, queries, labels, ...) or in other
+  params' defaults.
 - Unknown params (not declared by the template) are an error.
 - `params:` on a tile without `template:` is an error.
 
@@ -128,6 +134,8 @@ dashboard.yaml: pages[0].groups[0].tiles[0]: template "zabbix-host": missing req
 ... tiles[0]: params require template
 widgets/t.yaml: params.url: required and default are mutually exclusive
 widgets/t.yaml: params.Host: invalid param name (use [a-z_][a-z0-9_]*)
+widgets/t.yaml: sources.zbx.url: secret references must come from a param marked secret: true
+widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (token, headers, url)
 ```
 
 ## Query syntax
