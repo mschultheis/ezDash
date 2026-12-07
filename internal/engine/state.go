@@ -21,6 +21,7 @@ type TileState struct {
 	Updated int64         `json:"updated"`
 	Stale   bool          `json:"stale"`
 	Error   string        `json:"error,omitempty"`
+	Message string        `json:"message,omitempty"`
 	Values  []ValueState  `json:"values"`
 	Check   *check.Result `json:"check,omitempty"`
 }
@@ -33,6 +34,8 @@ type ValueState struct {
 	Decimals *int     `json:"decimals,omitempty"`
 	Max      *float64 `json:"max,omitempty"`
 	Status   string   `json:"status"`
+	Text     string   `json:"text,omitempty"`
+	bind     int      // index of the binding the value came from
 }
 
 var rank = map[string]int{StatusUnknown: 0, StatusOK: 1, StatusWarn: 2, StatusError: 3}
@@ -91,7 +94,7 @@ func tileStatus(s *TileState) string {
 
 // equalState compares two states ignoring Updated.
 func equalState(a, b TileState) bool {
-	if a.ID != b.ID || a.Status != b.Status || a.Stale != b.Stale || a.Error != b.Error {
+	if a.ID != b.ID || a.Status != b.Status || a.Stale != b.Stale || a.Error != b.Error || a.Message != b.Message {
 		return false
 	}
 	if (a.Check == nil) != (b.Check == nil) || (a.Check != nil && *a.Check != *b.Check) {
@@ -102,7 +105,7 @@ func equalState(a, b TileState) bool {
 	}
 	for i := range a.Values {
 		x, y := a.Values[i], b.Values[i]
-		if x.Label != y.Label || x.Unit != y.Unit || x.Status != y.Status ||
+		if x.Label != y.Label || x.Unit != y.Unit || x.Status != y.Status || x.Text != y.Text ||
 			!eqF(x.Value, y.Value) || !eqF(x.Max, y.Max) || !eqI(x.Decimals, y.Decimals) {
 			return false
 		}

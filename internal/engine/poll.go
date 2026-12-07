@@ -18,8 +18,8 @@ const maxCheckTimeout = 10 * time.Second
 type queryKey struct{ source, query string }
 
 type queryResult struct {
-	samples []source.Sample
-	err     error
+	res source.Result
+	err error
 }
 
 // tick polls all tiles with interval iv once: identical (source, query) pairs
@@ -61,7 +61,7 @@ func (e *Engine) tick(parent context.Context, iv time.Duration) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				r.samples, r.err = src.Instant(ctx, k.query)
+				r.res, r.err = runQuery(ctx, src, k.query)
 				if r.err == nil && ctx.Err() != nil {
 					r.err = ctx.Err()
 				}
@@ -82,8 +82,8 @@ func (e *Engine) tick(parent context.Context, iv time.Duration) {
 	}
 
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	nowMs := e.now().UnixMilli()
+	now := e.now()
+	nowMs := now.UnixMilli()
 	for i, t := range tiles {
 		cur, ok := e.tiles[t.ID]
 		if !ok || interval(cur) != iv {
@@ -93,6 +93,9 @@ func (e *Engine) tick(parent context.Context, iv time.Duration) {
 			e.publish(s, iv)
 		}
 	}
+	h := e.history
+	e.mu.Unlock()
+	record(h, sources, results, now)
 }
 
 // evaluate builds the new state of tile t from this tick's results. On a
@@ -100,14 +103,17 @@ func (e *Engine) tick(parent context.Context, iv time.Duration) {
 // returns nil if a binding was not queried this tick (a concurrent Apply
 // changed the query); the tile is then left as is until the next tick.
 func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, chk *check.Result, nowMs int64) *TileState {
+	if t.Widget == "list" {
+		return evaluateList(old, t, results, chk, nowMs)
+	}
 	s := &TileState{ID: t.ID, Values: []ValueState{}, Check: chk}
 	if old != nil {
 		s.Updated = old.Updated
 	}
-	var errs []string
+	var errs, msgs []string
 	failed, polledOK := false, false
 	for i, b := range bindings(t) {
-		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max}
+		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max, bind: i}
 		r, ok := results[queryKey{b.Source, b.Query}]
 		if !ok {
 			return nil
@@ -117,22 +123,28 @@ func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, 
 			failed = true
 			errs = append(errs, r.err.Error())
 			if old != nil && i < len(old.Values) {
-				v.Value = old.Values[i].Value
+				v.Value, v.Text = old.Values[i].Value, old.Values[i].Text
 			}
-		case len(r.samples) == 1:
+			v.Status = valueStatus(b, v.Value)
+		case len(r.res.Samples) == 1:
 			polledOK = true
-			v.Value = r.samples[0].Value
-		case len(r.samples) > 1 && t.Widget == "stat":
+			sampleValue(&v, b, r.res, 0)
+		case len(r.res.Samples) > 1 && t.Widget == "stat":
 			polledOK = true
-			errs = append(errs, fmt.Sprintf("query returned %d series, expected 1", len(r.samples)))
+			errs = append(errs, fmt.Sprintf("query returned %d series, expected 1", len(r.res.Samples)))
+			sampleValue(&v, b, r.res, -1)
 		default: // no samples, or several series of a timeseries tile
 			polledOK = true
+			sampleValue(&v, b, r.res, -1)
 		}
-		v.Status = valueStatus(b, v.Value)
+		if r.err == nil {
+			msgs = append(msgs, r.res.Message)
+		}
 		s.Values = append(s.Values, v)
 	}
 	s.Stale = failed
 	s.Error = strings.Join(dedup(errs), "; ")
+	s.Message = joinMessages(msgs)
 	if polledOK || (chk != nil && len(bindings(t)) == 0) {
 		s.Updated = nowMs
 	}

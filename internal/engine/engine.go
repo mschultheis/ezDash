@@ -31,6 +31,7 @@ type Engine struct {
 	subs     map[int]chan TileState
 	nextSub  int
 	changed  chan struct{} // closed by Apply to restart the Run loops
+	history  History       // nil = no history
 
 	rmu    sync.Mutex // protects rcache; never held while calling a source
 	rcache map[rangeKey]rangeEntry
@@ -88,14 +89,17 @@ func (e *Engine) Apply(c *config.Config, sources map[string]source.Instant) {
 
 // rebase builds the state for tile t, keeping values of old by position.
 func rebase(old *TileState, t config.Tile) *TileState {
+	if t.Widget == "list" {
+		return rebaseList(old, t)
+	}
 	s := &TileState{ID: t.ID, Status: StatusUnknown, Values: []ValueState{}}
 	if old != nil {
-		s.Updated, s.Stale, s.Error, s.Check = old.Updated, old.Stale, old.Error, old.Check
+		s.Updated, s.Stale, s.Error, s.Check, s.Message = old.Updated, old.Stale, old.Error, old.Check, old.Message
 	}
 	for i, b := range bindings(t) {
-		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max}
+		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max, bind: i}
 		if old != nil && i < len(old.Values) {
-			v.Value = old.Values[i].Value
+			v.Value, v.Text = old.Values[i].Value, old.Values[i].Text
 		}
 		v.Status = valueStatus(b, v.Value)
 		s.Values = append(s.Values, v)
@@ -104,11 +108,12 @@ func rebase(old *TileState, t config.Tile) *TileState {
 	return s
 }
 
-// bindings returns the polled bindings of a tile: values for stat, series for
-// timeseries (instant values for legend/current value), none otherwise.
+// bindings returns the polled bindings of a tile: values for stat and list,
+// series for timeseries (instant values for legend/current value), none
+// otherwise.
 func bindings(t config.Tile) []config.Binding {
 	switch t.Widget {
-	case "stat":
+	case "stat", "list":
 		return t.Values
 	case "timeseries":
 		return t.Series
