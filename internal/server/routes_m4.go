@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mschultheis/ezdash/internal/auth"
+	"github.com/mschultheis/ezdash/internal/schema"
 )
 
 // redactedConfigError replaces config load errors for anonymous callers once
@@ -25,6 +26,7 @@ func WithAuth(a *auth.Service) Option {
 
 // registerM4 adds the routes of milestone 4.
 func (s *Server) registerM4(m *http.ServeMux) {
+	m.HandleFunc("GET /api/schema/{name}", handleSchema)
 	if s.auth == nil {
 		return
 	}
@@ -84,4 +86,19 @@ func (s *Server) applyAuth(d *dashboard, r *http.Request) {
 		msg := redactedConfigError
 		d.ConfigError = &msg
 	}
+}
+
+// handleSchema serves GET /api/schema/{name}.schema.json (public).
+func handleSchema(w http.ResponseWriter, r *http.Request) {
+	name, ok := strings.CutSuffix(r.PathValue("name"), ".schema.json")
+	var b []byte
+	if ok {
+		b, ok = schema.FileJSON(name)
+	}
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+		return
+	}
+	w.Header().Set("Content-Type", "application/schema+json")
+	_, _ = w.Write(b)
 }

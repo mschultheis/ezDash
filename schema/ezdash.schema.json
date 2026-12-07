@@ -1,0 +1,111 @@
+{
+  "$id": "https://ezdash.dev/schema/ezdash.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "auth": {
+      "additionalProperties": false,
+      "properties": {
+        "editors": {
+          "additionalProperties": false,
+          "properties": {
+            "groups": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-ezdash-label": "Gruppen"
+            },
+            "users": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-ezdash-label": "Benutzer"
+            }
+          },
+          "type": "object",
+          "x-ezdash-label": "Bearbeiter"
+        },
+        "login": {
+          "additionalProperties": false,
+          "properties": {
+            "password_hash": {
+              "type": "string",
+              "x-ezdash-label": "Passwort-Hash (Secret-Verweis)",
+              "x-ezdash-secret": true
+            },
+            "session": {
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "type": "string",
+              "x-ezdash-label": "Sitzungsdauer"
+            },
+            "username": {
+              "type": "string",
+              "x-ezdash-label": "Benutzername"
+            }
+          },
+          "required": [
+            "password_hash"
+          ],
+          "type": "object",
+          "x-ezdash-label": "Eingebaute Anmeldung"
+        },
+        "mode": {
+          "enum": [
+            "none"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Modus"
+        },
+        "proxy": {
+          "additionalProperties": false,
+          "properties": {
+            "groups_header": {
+              "type": "string",
+              "x-ezdash-label": "Gruppen-Header"
+            },
+            "trusted": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "x-ezdash-label": "Vertrauenswürdige Netze (CIDR)"
+            },
+            "user_header": {
+              "type": "string",
+              "x-ezdash-label": "Benutzer-Header"
+            }
+          },
+          "required": [
+            "trusted"
+          ],
+          "type": "object",
+          "x-ezdash-label": "Proxy-Anmeldung"
+        },
+        "public_view": {
+          "type": "boolean",
+          "x-ezdash-label": "Öffentliche Ansicht"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Anmeldung"
+    },
+    "default_interval": {
+      "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+      "type": "string",
+      "x-ezdash-label": "Standard-Intervall"
+    },
+    "theme": {
+      "type": "string",
+      "x-ezdash-label": "Theme"
+    },
+    "title": {
+      "type": "string",
+      "x-ezdash-label": "Titel"
+    }
+  },
+  "title": "ezDash settings",
+  "type": "object"
+}

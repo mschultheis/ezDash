@@ -2,14 +2,18 @@ package main
 
 import (
 	"bufio"
+	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/auth"
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/schema"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/server"
 )
@@ -17,6 +21,7 @@ import (
 const usage = `usage:
   ezdash                 serve the dashboard
   ezdash hash-password   read a password (one line) from stdin, print its bcrypt hash
+  ezdash schema -out DIR write the JSON schema files of the config into DIR
 `
 
 // runSubcommand runs the command named by args[0] and returns the exit code.
@@ -24,6 +29,8 @@ func runSubcommand(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	switch {
 	case args[0] == "hash-password" && len(args) == 1:
 		return hashPassword(stdin, stdout, stderr)
+	case args[0] == "schema":
+		return writeSchemas(args[1:], stderr)
 	default:
 		fmt.Fprint(stderr, usage)
 		return 2
@@ -86,4 +93,29 @@ func authSettings(store server.ConfigSource, dir string, r secrets.Resolver, now
 		}
 		return cached, cerr
 	}
+}
+
+// writeSchemas implements "schema -out DIR".
+func writeSchemas(args []string, stderr io.Writer) int {
+	fs := flag.NewFlagSet("schema", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	out := fs.String("out", "", "directory to write the schema files to")
+	if err := fs.Parse(args); err != nil || *out == "" || fs.NArg() != 0 {
+		if err == nil {
+			fmt.Fprint(stderr, usage)
+		}
+		return 2
+	}
+	if err := os.MkdirAll(*out, 0o755); err != nil {
+		fmt.Fprintln(stderr, "schema:", err)
+		return 1
+	}
+	for _, n := range schema.Names() {
+		b, _ := schema.FileJSON(n)
+		if err := os.WriteFile(filepath.Join(*out, n+".schema.json"), b, 0o644); err != nil {
+			fmt.Fprintln(stderr, "schema:", err)
+			return 1
+		}
+	}
+	return 0
 }

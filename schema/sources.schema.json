@@ -1,0 +1,55 @@
+{
+  "$defs": {
+    "source": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "headers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object",
+              "x-ezdash-label": "Header",
+              "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
+            },
+            "timeout": {
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "type": "string",
+              "x-ezdash-label": "Timeout"
+            },
+            "type": {
+              "enum": [
+                "prometheus"
+              ],
+              "type": "string",
+              "x-ezdash-label": "Typ"
+            },
+            "url": {
+              "type": "string",
+              "x-ezdash-label": "URL"
+            }
+          },
+          "required": [
+            "type",
+            "url"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "https://ezdash.dev/schema/sources.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "sources": {
+      "additionalProperties": {
+        "$ref": "#/$defs/source"
+      },
+      "type": "object"
+    }
+  },
+  "title": "ezDash sources",
+  "type": "object"
+}
