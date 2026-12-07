@@ -1,0 +1,7 @@
+ezdash_template: 1
+params:
+  url: { required: true }
+tile:
+  title: "{{url}}"
+  widget: stat
+  values: [ { label: up, source: vm, query: up } ]

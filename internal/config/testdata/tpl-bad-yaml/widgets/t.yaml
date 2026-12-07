@@ -1,0 +1,5 @@
+ezdash_template: 1
+params:
+  url: { required: true
+tile:
+  widget: stat

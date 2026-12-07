@@ -1,0 +1,9 @@
+ezdash_template: 1
+params:
+  url:   { required: true }
+  token: { secret: true }
+  host:  { default: "h" }
+tile:
+  title: "{{ hots }}"
+  widget: stat
+  values: [ { label: up, source: vm, query: up } ]

@@ -1,0 +1,8 @@
+sources:
+  zbx:
+    type: zabbix
+    url: http://zabbix.example/api_jsonrpc.php
+    token: ${EZDASH_SECRET_ZBX}
+  nd:
+    type: netdata
+    url: http://netdata.example:19999
