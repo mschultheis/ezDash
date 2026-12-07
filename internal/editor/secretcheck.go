@@ -1,7 +1,11 @@
 package editor
 
 import (
+	"bytes"
+	"errors"
+	"io"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -30,6 +34,13 @@ func CheckSecrets(name string, content []byte) error {
 	root := doc.Content[0]
 	fail := func(path string) error {
 		return &ValidationError{Msg: name + ": " + path + ": " + secretMsg}
+	}
+	if name == "sources.yaml" || name == "ezdash.yaml" {
+		// The loader decodes !!binary, so raw node values would not match
+		// what it sees; such nodes are refused outright.
+		if path, bad := findBinary(root, ""); bad {
+			return binaryError(name, path)
+		}
 	}
 	switch name {
 	case "sources.yaml":
@@ -132,4 +143,72 @@ func scalar(n *yaml.Node, path ...string) *yaml.Node {
 		return nil
 	}
 	return n
+}
+
+func binaryError(name, path string) error {
+	msg := name + ": "
+	if path != "" {
+		msg += path + ": "
+	}
+	return &ValidationError{Msg: msg + "binary (!!binary) values are not allowed"}
+}
+
+// findBinary reports the path of the first !!binary node (key or value) in
+// n. Alias nodes are not followed: their anchors are visited where defined.
+func findBinary(n *yaml.Node, path string) (string, bool) {
+	if n == nil || n.Kind == yaml.AliasNode {
+		return "", false
+	}
+	if n.Tag == "!!binary" {
+		return path, true
+	}
+	join := func(k string) string {
+		if path == "" {
+			return k
+		}
+		return path + "." + k
+	}
+	switch n.Kind {
+	case yaml.DocumentNode:
+		for _, c := range n.Content {
+			if p, bad := findBinary(c, path); bad {
+				return p, true
+			}
+		}
+	case yaml.SequenceNode:
+		for i, c := range n.Content {
+			if p, bad := findBinary(c, path+"["+strconv.Itoa(i)+"]"); bad {
+				return p, true
+			}
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			if k.Tag == "!!binary" {
+				return path, true
+			}
+			if p, bad := findBinary(k, path); bad {
+				return p, true
+			}
+			if p, bad := findBinary(v, join(k.Value)); bad {
+				return p, true
+			}
+		}
+	}
+	return "", false
+}
+
+// checkSingleDocument rejects content holding more than one YAML document:
+// the loader reads only the first, so later ones would be silently ignored
+// (and escape the secret guard).
+func checkSingleDocument(name string, content []byte) error {
+	dec := yaml.NewDecoder(bytes.NewReader(content))
+	var n yaml.Node
+	if err := dec.Decode(&n); err != nil {
+		return nil // empty input or syntax error: validation reports it
+	}
+	if err := dec.Decode(&n); !errors.Is(err, io.EOF) {
+		return &ValidationError{Msg: name + ": only one YAML document is allowed"}
+	}
+	return nil
 }

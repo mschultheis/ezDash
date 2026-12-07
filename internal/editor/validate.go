@@ -5,11 +5,16 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/secrets"
 )
+
+// quoted matches backtick-quoted spans, in which yaml.v3 type errors echo
+// (possibly secret) values.
+var quoted = regexp.MustCompile("`[^`]*`")
 
 // validate loads the whole config with name replaced by content, using a
 // private temp directory. Loader errors become *ValidationError.
@@ -37,6 +42,7 @@ func (s *Store) validate(name string, content []byte) error {
 	if _, err := config.LoadWith(tmp, s.r); err != nil {
 		msg := strings.ReplaceAll(err.Error(), tmp+string(filepath.Separator), "")
 		msg = strings.ReplaceAll(msg, tmp, "")
+		msg = quoted.ReplaceAllString(msg, "…")
 		return &ValidationError{Msg: secrets.Redact(msg)}
 	}
 	return nil

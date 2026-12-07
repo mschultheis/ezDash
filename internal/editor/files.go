@@ -122,6 +122,9 @@ func (s *Store) writeLocked(name, baseVersion string, content []byte) (string, e
 	if v := Version(cur); v != baseVersion {
 		return "", &ConflictError{Current: cur, Version: v}
 	}
+	if err := checkSingleDocument(name, content); err != nil {
+		return "", err
+	}
 	if err := CheckSecrets(name, content); err != nil {
 		return "", err
 	}

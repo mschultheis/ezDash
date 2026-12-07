@@ -35,6 +35,11 @@ func (s *Store) History(name string) ([]HistoryEntry, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if ok, err := s.historyDirsOK(name); err != nil {
+		return nil, err
+	} else if !ok {
+		return []HistoryEntry{}, nil
+	}
 	ids, err := s.historyIDs(name)
 	if err != nil {
 		return nil, err
@@ -65,6 +70,11 @@ func (s *Store) HistoryRead(name, id string) ([]byte, error) {
 func (s *Store) historyReadLocked(name, id string) ([]byte, error) {
 	if !idRe.MatchString(id) {
 		return nil, fmt.Errorf("%w: invalid history id", ErrNotFound)
+	}
+	if ok, err := s.historyDirsOK(name); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, ErrNotFound
 	}
 	b, _, exists, err := readRegular(filepath.Join(s.historyPath(name), id+".yaml"))
 	if err != nil {
@@ -101,6 +111,25 @@ func (s *Store) historyIDs(name string) ([]string, error) {
 	return ids, nil
 }
 
+// historyDirsOK reports whether name's history directory exists, refusing
+// .history or .history/<name> if either is not a real directory (e.g. a
+// symlink).
+func (s *Store) historyDirsOK(name string) (bool, error) {
+	for _, d := range []string{filepath.Join(s.dir, historyDir), s.historyPath(name)} {
+		fi, err := os.Lstat(d)
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if !fi.IsDir() {
+			return false, fmt.Errorf("%s is not a directory", filepath.Base(d))
+		}
+	}
+	return true, nil
+}
+
 // ensureDir creates dir with mode 0700 if missing and refuses anything that
 // is not a real directory (e.g. a symlink).
 func ensureDir(dir string) error {
@@ -129,8 +158,19 @@ func (s *Store) addHistory(name string, old []byte) error {
 	}
 	v := Version(old)
 	t := s.now().UTC()
+	// Keep ids strictly increasing even if the clock steps back, so pruning
+	// (oldest ids first) never removes the entry written now.
+	ids, err := s.historyIDs(name)
+	if err != nil {
+		return err
+	}
+	if len(ids) > 0 {
+		last := ids[len(ids)-1]
+		if newest, perr := time.Parse(idTime, last[:len(idTime)]); perr == nil && !t.After(newest) {
+			t = newest.Add(time.Nanosecond)
+		}
+	}
 	var f *os.File
-	var err error
 	for range 1000 {
 		p := filepath.Join(dir, t.Format(idTime)+"-"+v+".yaml")
 		f, err = os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
