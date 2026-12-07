@@ -31,6 +31,10 @@ type Engine struct {
 	subs     map[int]chan TileState
 	nextSub  int
 	changed  chan struct{} // closed by Apply to restart the Run loops
+
+	rmu    sync.Mutex // protects rcache; never held while calling a source
+	rcache map[rangeKey]rangeEntry
+	rgen   int // bumped when rcache is dropped
 }
 
 // New creates an empty engine; now is the clock used for timestamps.
@@ -54,6 +58,7 @@ func (e *Engine) Apply(c *config.Config, sources map[string]source.Instant) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.sources = sources
+	e.dropRangeCache()
 	e.tiles = map[string]config.Tile{}
 	e.order = nil
 	states := map[string]*TileState{}
