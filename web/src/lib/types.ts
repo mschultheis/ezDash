@@ -1,0 +1,78 @@
+export type Status = 'ok' | 'warn' | 'error' | 'unknown'
+
+export interface SeriesDef {
+  label: string
+  unit: string
+}
+
+export interface ValueDef {
+  label: string
+  unit: string
+}
+
+export interface TileDef {
+  id: string
+  title: string
+  icon: string
+  href: string
+  widget: string
+  w: number
+  h: number
+  sparkline: boolean
+  /** range in seconds */
+  range: number
+  series: SeriesDef[]
+  values: ValueDef[]
+}
+
+export interface Group {
+  name: string
+  showTitle: boolean
+  tiles: TileDef[]
+}
+
+export interface Page {
+  name: string
+  groups: Group[]
+}
+
+export interface Dashboard {
+  title: string
+  theme: string
+  noAuth: boolean
+  configError: string | null
+  pages: Page[]
+}
+
+export interface ValueState {
+  label: string
+  value: number | null
+  unit: string
+  decimals?: number
+  max?: number
+  status: Status
+}
+
+export interface CheckResult {
+  up: boolean
+  latencyMs: number
+  detail?: string
+}
+
+export interface TileState {
+  id: string
+  status: Status
+  /** unix ms */
+  updated: number
+  stale: boolean
+  error?: string
+  values: ValueState[]
+  check?: CheckResult
+}
+
+export interface RangeResult {
+  labels: string[]
+  units: string[]
+  /** data[0] = timestamps, data[1..] = series values (null = gap) */
+  data: (number | null)[][]
+}

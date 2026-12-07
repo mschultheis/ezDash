@@ -1,0 +1,97 @@
+import { getState } from './api'
+import type { TileState } from './types'
+
+export interface StreamOptions {
+  onState(s: TileState): void
+  onConfig(): void
+  onStatus(s: 'live' | 'reconnecting'): void
+}
+
+export interface StreamDeps {
+  EventSource?: typeof EventSource
+  doc?: Document
+}
+
+const MIN_DELAY = 1000
+const MAX_DELAY = 30000
+
+export function connect(opts: StreamOptions, deps: StreamDeps = {}): () => void {
+  const ES = deps.EventSource ?? EventSource
+  const doc = deps.doc ?? document
+
+  let es: EventSource | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let delay = MIN_DELAY
+  let disposed = false
+
+  const closeStream = () => {
+    if (es) {
+      es.onopen = null
+      es.onerror = null
+      es.close()
+      es = null
+    }
+  }
+
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+
+  const open = () => {
+    if (disposed) return
+    closeStream()
+    const cur = new ES('/api/stream')
+    es = cur
+    cur.onopen = () => {
+      delay = MIN_DELAY
+      opts.onStatus('live')
+    }
+    cur.onerror = () => {
+      closeStream()
+      opts.onStatus('reconnecting')
+      clearTimer()
+      timer = setTimeout(() => {
+        timer = null
+        open()
+      }, delay)
+      delay = Math.min(delay * 2, MAX_DELAY)
+    }
+    cur.addEventListener('state', (e) => {
+      let s: TileState
+      try {
+        s = JSON.parse((e as MessageEvent).data) as TileState
+      } catch {
+        return
+      }
+      opts.onStatus('live')
+      opts.onState(s)
+    })
+    cur.addEventListener('config', () => opts.onConfig())
+  }
+
+  const onVisibility = () => {
+    if (disposed || doc.visibilityState !== 'visible') return
+    clearTimer()
+    open()
+    getState()
+      .then((states) => {
+        if (!disposed) states.forEach((s) => opts.onState(s))
+      })
+      .catch(() => {
+        /* stream state events will catch up */
+      })
+  }
+
+  doc.addEventListener('visibilitychange', onVisibility)
+  open()
+
+  return () => {
+    disposed = true
+    clearTimer()
+    closeStream()
+    doc.removeEventListener('visibilitychange', onVisibility)
+  }
+}
