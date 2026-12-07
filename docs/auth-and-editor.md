@@ -1,0 +1,118 @@
+# Authentication and editor
+
+ezDash has two roles: **viewer** (sees the dashboard) and **editor** (also changes the configuration in the browser). Authentication is configured in the `auth` section of `ezdash.yaml`. Without a sign-in method everybody is a viewer and editing is locked.
+
+## Settings
+
+```yaml
+auth:
+  # mode: none            # no sign-in on purpose; hides the "no auth" banner (see below)
+  proxy:                  # identity headers from a reverse proxy
+    trusted: [172.18.0.0/16]   # required: CIDRs of the proxies (IPv4 or IPv6)
+    user_header: Remote-User   # default Remote-User
+    groups_header: Remote-Groups   # default Remote-Groups, comma separated
+  login:                  # built-in single account
+    username: admin       # default admin
+    password_hash: ${EZDASH_SECRET_ADMIN_HASH}   # required, must be a secret reference
+    session: 720h         # default 720h (30 days)
+  editors:                # who may edit; everybody else signed in is a viewer
+    users: [alice]
+    groups: [ops]
+  public_view: false      # true: anonymous visitors may view (never edit)
+```
+
+- `proxy` and `login` can be combined. A request from a trusted proxy with a user header is identified by the proxy; otherwise the session cookie counts.
+- Every account signed in with `login` is an editor. `editors.users` and `editors.groups` only apply to proxy identities.
+- With a sign-in method set and `public_view: false`, anonymous visitors see only the login page (API calls answer 401).
+- `mode: none` cannot be combined with `proxy` or `login`; any other `mode` value is an error.
+
+## Built-in login
+
+Create the hash (bcrypt, cost 12; the password is read from stdin and not echoed; max 72 bytes):
+
+```sh
+printf '%s\n' 'my password' | ezdash hash-password
+```
+
+Pass the hash as a secret, never in the YAML itself (a plaintext value is rejected on load and by the editor):
+
+```yaml
+auth:
+  login:
+    password_hash: ${EZDASH_SECRET_ADMIN_HASH}      # environment variable
+    # password_hash: ${file:/secrets/admin_hash}    # or a file in the secrets directory
+```
+
+The hash contains `$` characters: in a Compose file write them as `$$`, in a shell single-quote them. Changing the hash or username signs everybody out.
+
+- **Cookie:** `ezdash_session`, `HttpOnly`, `SameSite=Lax`, path `/`. It carries a signature over user, expiry and the password hash; renewed when less than half of its lifetime is left. Shortening `session` also applies to existing cookies.
+- **HTTPS:** the cookie gets `Secure` when the request came in over TLS, or over a trusted proxy that sends `X-Forwarded-Proto: https`. Behind a TLS proxy, list the proxy in `proxy.trusted` (with or without header login) so the flag is set. Plain HTTP works but is only sensible on a trusted network.
+- **Session key:** `<config-dir>/.ezdash/session.key` (32 random bytes, created on first start with mode `0600`). Keep it on the persistent volume, otherwise sessions end at every restart. Deleting it signs everybody out.
+- **Rate limit:** 5 failed logins per client IP in 15 minutes, and 30 login attempts per minute in total; beyond that the login answers 429 with `Retry-After`. The client IP is the last `X-Forwarded-For` entry when the request comes from a trusted proxy, else the peer address.
+- **CSRF:** every state-changing `/api/` request must be JSON (`application/json`, at most 1 MiB), must not be cross-origin or `Sec-Fetch-Site: cross-site`, and needs the `X-CSRF-Token` header from `GET /api/auth/me` (the web UI does this).
+
+## Reverse proxy
+
+ezDash trusts the user and groups headers only when the TCP peer address is inside `proxy.trusted`; the same headers from anywhere else are ignored. Make sure the proxy strips them from incoming client requests, and that ezDash is not reachable directly from untrusted networks. If a header is sent several times with different values the request is treated as anonymous.
+
+oauth2-proxy (`--set-xauthrequest`, with the auth request or upstream mode):
+
+```yaml
+auth:
+  proxy:
+    trusted: [10.0.0.0/8]
+    user_header: X-Forwarded-User
+    groups_header: X-Forwarded-Groups
+  editors:
+    groups: [ops]
+```
+
+Authelia and Authentik send `Remote-User` and `Remote-Groups`, which are the defaults:
+
+```yaml
+auth:
+  proxy:
+    trusted: [172.18.0.0/16]
+  editors:
+    users: [alice]
+```
+
+## No authentication
+
+Without `auth` (or with an `auth` section that sets neither `proxy` nor `login`) everybody can view and a banner says so. **Editing is always locked then** (403 "editing requires sign-in"), because anyone who can reach the server would otherwise be able to rewrite its configuration. `mode: none` is the same behaviour with the banner switched off, for setups where an outer layer (VPN, network policy) is the access control.
+
+## What the editor does
+
+Editors get an edit mode in the web UI: tile forms generated from the JSON schema, drag and drop, resizing, sources, and the raw YAML of `ezdash.yaml`, `sources.yaml` and `dashboard.yaml`. These three files are the only ones the editor can read or write.
+
+- **Validation:** a change is saved only if the whole configuration still loads. Saving is atomic.
+- **Conflicts:** each file has a version; saving a file that was changed on disk or by someone else in the meantime is refused with a conflict view instead of overwriting.
+- **Secrets:** secret fields accept only references (`${EZDASH_SECRET_…}` or `${file:…}`, optionally after one word such as `Bearer `), never plain text. This covers `sources.*.token`, header values whose names contain `authorization`, `token`, `key`, `secret`, `pass`, `cookie` or `auth`, the password in a source URL, template params marked `secret: true` by the template, and `auth.login.password_hash`. Errors name the field, not the value.
+- **Scripts:** `script` sources run commands on the server, so the editor shows them but never creates, changes, renames or deletes them, neither in the source forms nor in the raw `sources.yaml`. Edit them by hand on the server. Tiles may reference an existing script source like any other.
+- **Comments:** edits through forms keep comments and formatting of the rest of the file where possible.
+
+## History and rollback
+
+Every saved change first stores the previous content in `<config-dir>/.history/<file>/` (one `.yaml` per version, named by timestamp). The newest 50 per file are kept. The UI lists them, shows a diff and restores one; a restore is itself a change and goes through validation and is itself recorded. Not to be confused with the time-series [history](history.md) of polled values.
+
+## Degraded start
+
+If the configuration is invalid at startup, ezDash still starts (`config invalid, serving degraded` in the log), serves an empty dashboard with the error, and keeps retrying while the files change. The auth settings are then read from `ezdash.yaml` on its own (cached for 2 seconds), so sign-in keeps working as long as that file is valid. If even these settings cannot be read, nobody is signed in and anonymous access is denied. Editors can open the raw file editor from the error banner and fix the file; the dashboard recovers on save.
+
+Once a sign-in method is configured, anonymous visitors do not see the error text, only `configuration invalid – see server log`.
+
+## Schema in your editor
+
+The JSON schemas of the config files are served without sign-in at `/api/schema/<name>.schema.json` (`ezdash`, `sources`, `dashboard`, `template`) and can be written to disk:
+
+```sh
+ezdash schema -out schema       # or: just schema
+```
+
+For VS Code with the YAML extension, add a modeline to the top of each file:
+
+```yaml
+# yaml-language-server: $schema=http://localhost:8080/api/schema/dashboard.schema.json
+```
+
+or point it at the generated file, e.g. `$schema=../schema/dashboard.schema.json`.

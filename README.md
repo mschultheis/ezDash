@@ -125,6 +125,16 @@ Never write secrets into the YAML files. Reference them instead:
 Those are the only two forms. Secret values never appear in API responses, logs
 or error messages.
 
+## Authentication & editor
+
+Sign in via a trusted reverse proxy (oauth2-proxy, Authelia, Authentik) or a
+built-in login; editors change tiles, sources and files in the browser, with
+validation, secret-reference checks and a rollback history. Without
+authentication the dashboard is view-only. See
+[Authentication and editor](docs/auth-and-editor.md); `ezdash hash-password`
+creates the login hash, `ezdash schema -out DIR` (`just schema`) writes JSON
+schemas for editor completion.
+
 ## Zabbix
 
 Source type `zabbix` reads item history (up to 48 h) and trends from the
@@ -197,11 +207,13 @@ Requires Go 1.27, Node 26 and [just](https://github.com/casey/just).
 just dev     # fake Prometheus + Go server (examples/dev) + Vite dev server on :5173
 just test    # go test -race, frontend tests, svelte-check
 just build   # frontend build + ./ezdash binary
+just schema  # write the JSON schemas to schema/
 just image   # multi-arch (amd64 + arm64) container build
 ```
 
 ## History, http, script, list
 
+- [Authentication and editor](docs/auth-and-editor.md): roles, proxy and login, editing, rollback
 - [History](docs/history.md): on-disk time-series history behind graphs
 - [`list` widget](docs/widgets/list.md)
 - [`http` source](docs/sources/http.md)

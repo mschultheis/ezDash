@@ -1,5 +1,5 @@
-# The server reads examples/dev directly, so YAML edits there live-reload; it
-# never writes to a non-empty config dir (no editor yet). Vite proxies /api.
+# The server reads examples/dev directly, so YAML edits there live-reload (no
+# auth is configured there, so the editor stays locked). Vite proxies /api.
 # Dev loop: fakeprom :9099 + fakejson :9098 + fakezabbix :9096 + fakenetdata :9097 + server :8080 (examples/dev) + Vite :5173; Ctrl-C stops all
 dev:
     #!/usr/bin/env bash
@@ -30,6 +30,10 @@ test:
 build:
     cd web && npm ci && npm run build
     go build -o ezdash ./cmd/ezdash
+
+# Write the JSON schema files of the config to schema/
+schema:
+    go run ./cmd/ezdash schema -out schema
 
 # Multi-arch image build (amd64 + arm64); not loaded into the local daemon
 image:

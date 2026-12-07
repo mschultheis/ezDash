@@ -28,6 +28,9 @@ spec:
           # Secrets: create a Secret with keys named EZDASH_SECRET_<NAME>
           # (e.g. EZDASH_SECRET_VM_TOKEN) and reference them in YAML as
           # ${EZDASH_SECRET_VM_TOKEN}. Create it yourself; no values live in Git.
+          # For the built-in login add EZDASH_SECRET_ADMIN_HASH (output of
+          # `ezdash hash-password`) and set auth.login.password_hash to
+          # ${EZDASH_SECRET_ADMIN_HASH} in ezdash.yaml.
           envFrom:
             - secretRef:
                 name: ezdash-secrets # placeholder, replace with your Secret

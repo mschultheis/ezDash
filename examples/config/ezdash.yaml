@@ -9,3 +9,24 @@ theme: graphite
 # How often tiles refresh when they do not set their own `interval`.
 # Go duration syntax (10s, 1m, ...). Default: 30s
 default_interval: 30s
+
+# Authentication (optional). Without it everybody can view and editing is
+# locked. Details: docs/auth-and-editor.md
+# auth:
+#   # Identity headers from a reverse proxy (oauth2-proxy, Authelia, Authentik).
+#   # Headers are trusted only from these CIDRs. Defaults: Remote-User, Remote-Groups
+#   proxy:
+#     trusted: [172.18.0.0/16]
+#     # user_header: X-Forwarded-User
+#     # groups_header: X-Forwarded-Groups
+#   # Built-in single account. Create the hash with: ezdash hash-password
+#   login:
+#     username: admin                       # default: admin
+#     password_hash: ${EZDASH_SECRET_ADMIN_HASH}   # or ${file:/secrets/admin_hash}
+#     session: 720h                         # default: 720h
+#   # Who may edit; everybody else signed in only views.
+#   editors:
+#     users: [alice]
+#     groups: [ops]
+#   public_view: false                      # true: anonymous visitors may view
+#   # mode: none                            # no sign-in on purpose: hides the banner, editing stays locked
