@@ -3,7 +3,7 @@ package editor
 import (
 	"reflect"
 
-	"gopkg.in/yaml.v3"
+	"github.com/mschultheis/ezdash/internal/config"
 )
 
 // Script sources run commands on the server, so the editor shows them but
@@ -14,7 +14,9 @@ var errScriptLocked = &ValidationError{Msg: "script sources cannot be created or
 
 const scriptType = "script"
 
-// isScript reports whether a source (JSON values) has type script.
+// isScript reports whether a source (JSON values) has type script. Used for
+// early, friendly answers in the source API; the binding check is
+// checkScriptsUnchanged.
 func isScript(src map[string]any) bool {
 	t, _ := src["type"].(string)
 	return t == scriptType
@@ -27,38 +29,34 @@ func existingScript(doc []byte, name string) bool {
 	return err == nil && isScript(src)
 }
 
-// decodedScripts decodes the script sources of a sources.yaml, by name. ok is
-// false if content does not decode.
-func decodedScripts(content []byte) (map[string]any, bool) {
-	var doc struct {
-		Sources map[string]any `yaml:"sources"`
-	}
-	if err := yaml.Unmarshal(content, &doc); err != nil {
-		return nil, false
-	}
-	out := map[string]any{}
-	for name, v := range doc.Sources {
-		if m, ok := v.(map[string]any); ok && isScript(m) {
-			out[name] = m
+// loadedScripts returns the script sources of loaded sources, by name, with
+// the load-time scripts directory cleared (it depends on where the config
+// was loaded from).
+func loadedScripts(sources map[string]config.SourceConfig) map[string]config.SourceConfig {
+	out := map[string]config.SourceConfig{}
+	for name, sc := range sources {
+		if sc.Type == scriptType {
+			sc.Script.Dir = ""
+			out[name] = sc
 		}
 	}
-	return out, true
+	return out
 }
 
-// checkScriptsUnchanged rejects a new sources.yaml whose script sources
-// differ from the current ones after decoding: added, removed, renamed or
-// changed. Formatting, comments and key order inside a script block do not
-// count. Content that does not decode passes (validation rejects it).
-func checkScriptsUnchanged(cur, content []byte) error {
-	after, ok := decodedScripts(content)
-	if !ok {
-		return nil
+// checkScriptsUnchanged rejects a candidate config (as loaded by the config
+// loader) whose script sources differ from those of the current
+// sources.yaml, also as loaded by the loader: added, removed, renamed or
+// changed. Both sides come from the loader itself, so YAML tricks that a
+// looser decode would read differently (tagged keys, merges, anchors) cannot
+// hide a script source. If the current sources.yaml does not load, it
+// counts as having no script sources (fail closed: no script source can be
+// written then).
+func (s *Store) checkScriptsUnchanged(cand *config.Config) error {
+	cur, err := config.LoadSources(s.dir, s.r)
+	if err != nil {
+		cur = nil
 	}
-	before, _ := decodedScripts(cur) // an undecodable current file has none
-	if before == nil {
-		before = map[string]any{}
-	}
-	if !reflect.DeepEqual(before, after) {
+	if !reflect.DeepEqual(loadedScripts(cur), loadedScripts(cand.Sources)) {
 		return errScriptLocked
 	}
 	return nil

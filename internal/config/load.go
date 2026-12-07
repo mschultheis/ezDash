@@ -140,6 +140,16 @@ func parseDur(s string, def time.Duration) (time.Duration, error) {
 	return d, nil
 }
 
+// LoadSources loads and validates only sources.yaml (template sources are
+// not included; templates cannot define script sources).
+func LoadSources(dir string, r secrets.Resolver) (map[string]SourceConfig, error) {
+	c := &Config{}
+	if err := loadSources(dir, c, r); err != nil {
+		return nil, err
+	}
+	return c.Sources, nil
+}
+
 // LoadSettings loads and validates only ezdash.yaml.
 func LoadSettings(dir string, r secrets.Resolver) (Settings, error) {
 	c := &Config{}

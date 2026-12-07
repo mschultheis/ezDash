@@ -250,6 +250,81 @@ func findBinary(n *yaml.Node, path string) (string, bool) {
 	return "", false
 }
 
+// coreTags are the tags of the YAML core schema (plus merge keys) that the
+// loader resolves the same way as a generic decode. Untagged nodes carry
+// their resolved core tag.
+var coreTags = map[string]bool{
+	"!!str": true, "!!int": true, "!!float": true, "!!bool": true, "!!null": true,
+	"!!map": true, "!!seq": true, "!!merge": true, "!!timestamp": true,
+}
+
+// checkCoreTags rejects any node (key or value) whose tag is outside the
+// core schema: local tags (!x), !!binary, !!omap and so on. Struct decoding
+// and generic decoding can disagree on such nodes, which would let content
+// look different to a guard than to the loader. Unparseable content passes
+// (validation reports it).
+func checkCoreTags(name string, content []byte) error {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(content, &doc); err != nil {
+		return nil
+	}
+	path, tag, bad := findNonCoreTag(&doc, "")
+	if !bad {
+		return nil
+	}
+	if tag == "!!binary" {
+		return binaryError(name, path)
+	}
+	msg := name + ": "
+	if path != "" {
+		msg += path + ": "
+	}
+	return &ValidationError{Msg: msg + "YAML tags other than the core ones (!!str, !!int, !!float, !!bool, !!null, !!map, !!seq) are not allowed"}
+}
+
+// findNonCoreTag reports the path and tag of the first node outside
+// coreTags. Alias nodes are not followed: their anchors are visited where
+// defined.
+func findNonCoreTag(n *yaml.Node, path string) (string, string, bool) {
+	if n == nil || n.Kind == yaml.AliasNode {
+		return "", "", false
+	}
+	if n.Kind != yaml.DocumentNode && !coreTags[n.Tag] {
+		return path, n.Tag, true
+	}
+	join := func(k string) string {
+		if path == "" {
+			return k
+		}
+		return path + "." + k
+	}
+	switch n.Kind {
+	case yaml.DocumentNode:
+		for _, c := range n.Content {
+			if p, t, bad := findNonCoreTag(c, path); bad {
+				return p, t, true
+			}
+		}
+	case yaml.SequenceNode:
+		for i, c := range n.Content {
+			if p, t, bad := findNonCoreTag(c, path+"["+strconv.Itoa(i)+"]"); bad {
+				return p, t, true
+			}
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			if p, t, bad := findNonCoreTag(k, path); bad {
+				return p, t, true
+			}
+			if p, t, bad := findNonCoreTag(v, join(k.Value)); bad {
+				return p, t, true
+			}
+		}
+	}
+	return "", "", false
+}
+
 // checkSingleDocument rejects content holding more than one YAML document:
 // the loader reads only the first, so later ones would be silently ignored
 // (and escape the secret guard).

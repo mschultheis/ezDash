@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -100,4 +101,27 @@ func TestLoadM2Rejects(t *testing.T) {
 		testutil.Require(t, err != nil, dir, ": expected error")
 		testutil.Require(t, strings.Contains(err.Error(), want), dir, ": got ", err.Error(), " want ", want)
 	}
+}
+
+// Env names that make an interpreter or the dynamic loader run other code
+// are reserved, like PATH.
+func TestScriptEnvReservedInterpreterHooks(t *testing.T) {
+	dash, err := os.ReadFile("testdata/m2-script-env-path/dashboard.yaml")
+	testutil.Require(t, err == nil, err)
+	for _, k := range []string{"BASH_ENV", "ENV", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "DYLD_INSERT_LIBRARIES",
+		"PYTHONSTARTUP", "PYTHONPATH", "PERL5OPT", "NODE_OPTIONS", "RUBYOPT"} {
+		dir := t.TempDir()
+		testutil.Require(t, os.WriteFile(filepath.Join(dir, "dashboard.yaml"), dash, 0o600) == nil)
+		src := "sources:\n  backup:\n    type: script\n    command: a.sh\n    env:\n      " + k + ": /x\n"
+		testutil.Require(t, os.WriteFile(filepath.Join(dir, "sources.yaml"), []byte(src), 0o600) == nil)
+		_, err := LoadWith(dir, testResolver(t))
+		testutil.Require(t, err != nil && strings.Contains(err.Error(), "env."+k+": reserved"), k, ": got ", err)
+	}
+	// Ordinary names stay allowed.
+	dir := t.TempDir()
+	testutil.Require(t, os.WriteFile(filepath.Join(dir, "dashboard.yaml"), dash, 0o600) == nil)
+	src := "sources:\n  backup:\n    type: script\n    command: a.sh\n    env: {MODE: fast, LEVEL: \"2\"}\n"
+	testutil.Require(t, os.WriteFile(filepath.Join(dir, "sources.yaml"), []byte(src), 0o600) == nil)
+	_, err = LoadWith(dir, testResolver(t))
+	testutil.Require(t, err == nil, err)
 }

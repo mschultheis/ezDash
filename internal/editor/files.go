@@ -126,15 +126,19 @@ func (s *Store) writeLocked(name, baseVersion string, content []byte) (string, e
 	if err := checkSingleDocument(name, content); err != nil {
 		return "", err
 	}
+	if err := checkCoreTags(name, content); err != nil {
+		return "", err
+	}
 	if err := CheckSecrets(s.dir, name, content); err != nil {
 		return "", err
 	}
-	if name == "sources.yaml" {
-		if err := checkScriptsUnchanged(cur, content); err != nil {
-			return "", err
-		}
+	cand, err := s.validate(name, content)
+	if err != nil {
+		return "", err
 	}
-	if err := s.validate(name, content); err != nil {
+	// Every file is checked: script sources live in sources.yaml, but the
+	// comparison is on the whole loaded candidate.
+	if err := s.checkScriptsUnchanged(cand); err != nil {
 		return "", err
 	}
 	if exists {
