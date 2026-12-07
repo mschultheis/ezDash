@@ -116,3 +116,5 @@ printf '"values":{"used_pct":%s},"texts":{"pool_state":"%s"}}\n' \
 ```
 
 Make it executable (`chmod +x scripts/nas-health.sh`) and bind tiles to the queries `used_pct`, `pool_state` or `*`.
+
+Scripts need a writable `/tmp` (each run gets a temporary `HOME` there); with a read-only root filesystem, mount an `emptyDir` or `tmpfs` at `/tmp`.

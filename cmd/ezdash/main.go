@@ -70,6 +70,7 @@ func run(log *slog.Logger) error {
 	eng.Apply(cfg, buildSources(log, cfg, resolver))
 	go eng.Run(ctx)
 	hist, waitHistory := setupHistory(ctx, log, eng, configDir, cfg)
+	defer func() { stop(); waitHistory() }() // flush history on every return path
 
 	static, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
@@ -110,7 +111,6 @@ func run(log *slog.Logger) error {
 		_ = hs.Close()
 		return err
 	}
-	waitHistory()
 	return nil
 }
 

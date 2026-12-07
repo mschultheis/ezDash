@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/history"
 	"github.com/mschultheis/ezdash/internal/testutil"
 )
 
@@ -46,4 +47,26 @@ func TestOpenHistoryDisabledOrBroken(t *testing.T) {
 
 func ctxCancel() (context.Context, context.CancelFunc) {
 	return context.WithCancel(context.Background())
+}
+
+type fakeCfg struct{ got []history.Policy }
+
+func (f *fakeCfg) Configure(p history.Policy) { f.got = append(f.got, p) }
+
+func TestReloadHistory(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	f := &fakeCfg{}
+	c := &config.Config{}
+	c.Settings.History = config.History{Retention: 2 * time.Hour, Raw: time.Hour, Resolution: time.Minute}
+	reloadHistory(log, f, c)
+	testutil.Eq(t, len(f.got), 1)
+	testutil.Eq(t, f.got[0], history.Policy{Retention: 2 * time.Hour, Raw: time.Hour, Resolution: time.Minute})
+
+	// Disabling at runtime: no Configure, hint logged once.
+	c.Settings.History.Disabled = true
+	reloadHistory(log, f, c)
+	reloadHistory(log, f, c)
+	testutil.Eq(t, len(f.got), 1)
+	testutil.Eq(t, bytes.Count(buf.Bytes(), []byte("restart ezdash")), 1)
 }

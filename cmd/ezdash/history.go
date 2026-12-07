@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/mschultheis/ezdash/internal/engine"
 	"log/slog"
 	"path/filepath"
 	"sync"
 
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/history"
 	"github.com/mschultheis/ezdash/internal/secrets"
 )
@@ -52,9 +52,12 @@ func startHistory(ctx context.Context, st *history.Store) (wait func()) {
 	return func() { <-done }
 }
 
+// policyConfigurer is the part of the store that live reload uses.
+type policyConfigurer interface{ Configure(history.Policy) }
+
 // setupHistory opens the store, attaches it to the engine and starts it. The
 // returned wait function is safe to call when history is off.
-func setupHistory(ctx context.Context, log *slog.Logger, eng *engine.Engine, configDir string, cfg *config.Config) (*history.Store, func()) {
+func setupHistory(ctx context.Context, log *slog.Logger, eng *engine.Engine, configDir string, cfg *config.Config) (policyConfigurer, func()) {
 	var h config.History
 	if cfg != nil {
 		h = cfg.Settings.History
@@ -68,7 +71,7 @@ func setupHistory(ctx context.Context, log *slog.Logger, eng *engine.Engine, con
 }
 
 // reloadHistory applies a changed policy. Toggling enabled needs a restart.
-func reloadHistory(log *slog.Logger, st *history.Store, c *config.Config) {
+func reloadHistory(log *slog.Logger, st policyConfigurer, c *config.Config) {
 	if c == nil {
 		return
 	}
