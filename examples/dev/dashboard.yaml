@@ -203,3 +203,67 @@ pages:
                 source: vm
                 query: 'rate(wan_tx_bits_total[5m]) # fake 25e6 12e6'
                 unit: bit/s
+
+  - name: Quellen
+    groups:
+      - name: Zabbix
+        show_title: true
+        tiles:
+          - id: zbx-nas
+            title: NAS · Zabbix
+            icon: Z
+            widget: stat
+            size: 3x2
+            sparkline: true
+            range: 6h
+            values:
+              - label: CPU
+                source: zbx
+                query: 'nas01:system.cpu.util'
+                unit: '%'
+                decimals: 0
+              - label: RAM
+                source: zbx
+                query: 'nas01:vm.memory.utilization'
+                unit: '%'
+                decimals: 0
+
+          - id: zbx-net
+            title: Netz · Zabbix
+            icon: Z
+            widget: timeseries
+            size: l
+            range: 6h
+            series:
+              - label: in
+                source: zbx
+                query: 'nas01:net.if.in["eth0"]'
+                unit: bit/s
+
+      - name: Netdata
+        show_title: true
+        tiles:
+          - id: nd-cpu
+            title: CPU · Netdata
+            icon: N
+            widget: stat
+            size: m
+            sparkline: true
+            range: 1h
+            values:
+              - label: CPU
+                source: nd
+                query: 'sum(system.cpu)'
+                unit: '%'
+                decimals: 0
+
+          - id: nd-net
+            title: Netz · Netdata (kbit/s)
+            icon: N
+            widget: timeseries
+            size: l
+            range: 1h
+            series:
+              - label: eth0
+                source: nd
+                query: 'abs(net.eth0)'

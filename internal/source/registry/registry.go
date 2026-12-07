@@ -7,7 +7,9 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
+	"github.com/mschultheis/ezdash/internal/source/netdata"
 	"github.com/mschultheis/ezdash/internal/source/prometheus"
+	"github.com/mschultheis/ezdash/internal/source/zabbix"
 )
 
 // New builds the source for cfg.Type.
@@ -15,6 +17,18 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (source.Instant, error) {
 	switch cfg.Type {
 	case "prometheus":
 		c, err := prometheus.New(cfg, r)
+		if err != nil {
+			return nil, err // avoid a typed-nil interface
+		}
+		return c, nil
+	case "zabbix":
+		c, err := zabbix.New(cfg, r)
+		if err != nil {
+			return nil, err // avoid a typed-nil interface
+		}
+		return c, nil
+	case "netdata":
+		c, err := netdata.New(cfg, r)
 		if err != nil {
 			return nil, err // avoid a typed-nil interface
 		}

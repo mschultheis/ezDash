@@ -6,3 +6,14 @@ sources:
     type: prometheus
     url: http://localhost:9099
     timeout: 5s
+  # fakezabbix (internal/devtools/fakezabbix); the dev token is passed by `just dev`
+  zbx:
+    type: zabbix
+    url: http://localhost:9098
+    token: ${EZDASH_SECRET_ZABBIX_TOKEN}
+    timeout: 5s
+  # fakenetdata (internal/devtools/fakenetdata)
+  nd:
+    type: netdata
+    url: http://localhost:9097
+    timeout: 5s
