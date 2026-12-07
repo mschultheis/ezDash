@@ -45,30 +45,35 @@ func (d dim) at(chartID string, t float64) float64 {
 	return math.Max(0, v)
 }
 
-// row returns the values of the selected dimensions at time t.
+// row returns the values of the selected dimensions at time t. With pct each
+// value is its share of the sum of |v| over ALL dimensions of the chart.
 func (c chart) row(id string, sel []dim, t float64, abs, pct bool) []any {
+	raw := make([]float64, len(c.dims))
 	var all float64
-	for _, d := range c.dims {
-		all += d.at(id, t)
+	for i, d := range c.dims {
+		raw[i] = d.at(id, t)
+		all += raw[i]
 	}
-	vals := make([]float64, len(sel))
-	var selSum float64
-	for i, d := range sel {
-		v := d.at(id, t)
+	// value is the reported (scaled, signed) value of d.
+	value := func(d dim, v float64) float64 {
 		if c.total > 0 && all > 0 {
 			v = v / all * c.total
 		}
 		if d.neg {
 			v = -v
 		}
-		vals[i] = v
-		selSum += math.Abs(v)
+		return v
+	}
+	var denom float64
+	for i, d := range c.dims {
+		denom += math.Abs(value(d, raw[i]))
 	}
 	out := make([]any, 0, len(sel)+1)
 	out = append(out, int64(t))
-	for _, v := range vals {
-		if pct && selSum > 0 {
-			v = v / selSum * 100
+	for _, d := range sel {
+		v := value(d, d.at(id, t))
+		if pct && denom > 0 {
+			v = v / denom * 100
 		}
 		if abs {
 			v = math.Abs(v)

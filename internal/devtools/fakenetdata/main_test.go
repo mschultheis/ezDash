@@ -57,3 +57,26 @@ func TestUnknownChart(t *testing.T) {
 	b, _ := io.ReadAll(resp.Body)
 	testutil.Require(t, resp.StatusCode == 404 && strings.Contains(string(b), "Chart is not found: nope.chart"), resp.StatusCode, string(b))
 }
+
+func TestPercentageOfAllDimensions(t *testing.T) {
+	srv := httptest.NewServer(handler())
+	defer srv.Close()
+	r := secrets.Resolver{Env: func(string) (string, bool) { return "", false }, Dir: "/x"}
+	c, err := netdata.New(config.SourceConfig{Name: "d", Type: "netdata", URL: srv.URL}, r)
+	testutil.Require(t, err == nil, err)
+	ctx := context.Background()
+	end := time.Now()
+
+	ser, err := c.Range(ctx, "pct(system.ram{used})", end.Add(-time.Hour), end, time.Minute)
+	testutil.Require(t, err == nil && len(ser) == 1 && len(ser[0].Points) > 30, err, ser)
+	for _, p := range ser[0].Points {
+		testutil.Require(t, p.V != nil && *p.V > 0 && *p.V < 100, p)
+	}
+	ser, err = c.Range(ctx, "sum(pct(system.ram))", end.Add(-time.Hour), end, time.Minute)
+	testutil.Require(t, err == nil && len(ser) == 1, err, ser)
+	for _, p := range ser[0].Points {
+		testutil.Require(t, p.V != nil && *p.V > 99.9 && *p.V < 100.1, p)
+	}
+	s, err := c.Instant(ctx, "pct(system.ram{used})")
+	testutil.Require(t, err == nil && len(s) == 1 && s[0].Value != nil && *s[0].Value > 0 && *s[0].Value < 100, err, s)
+}
