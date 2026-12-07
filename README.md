@@ -34,6 +34,10 @@ Open <http://localhost:8080>. On first start with an empty `/config` volume,
 ezDash writes an example configuration there (or copies it from `/seed` if you
 mount one). Edit the YAML files in the volume; changes are picked up live.
 
+The container runs as uid 65532. Named volumes (as above) work as-is; a host
+bind mount for `/config` must be owned by that uid
+(`sudo chown -R 65532:65532 ./config`).
+
 A `compose.yaml` is in [`deploy/`](deploy/compose.yaml).
 
 ## Configuration
@@ -97,9 +101,12 @@ pages:
                 max: 100
 ```
 
-Sizes are `s` (2x1), `m` (2x2, default), `l` (4x2), `xl` (8x2). A `timeseries`
-tile takes `series:` (each with `label`, `source`, `query`) and `range:`
-(default `6h`). See the commented examples in
+Sizes are `s` (2x1), `m` (2x2, default), `l` (4x2), `xl` (8x2). A `stat` tile
+shows 1 to 3 `values:`. A value turns amber above `warn` and red above `crit`
+(with `below: true`: below them). A `timeseries` tile takes `series:` (each
+with `label`, `source`, `query`) and `range:` (default `6h`). A tile `icon:` is
+1–2 characters or an emoji (named icon sets come later); without one the
+first letter of the title is shown. See the commented examples in
 [`examples/config`](examples/config) for every field.
 
 Other environment variables: `EZDASH_SEED_DIR` (`/seed`), `EZDASH_SECRETS_DIR`
@@ -111,7 +118,9 @@ and `/readyz` (readiness).
 Never write secrets into the YAML files. Reference them instead:
 
 - `${EZDASH_SECRET_<NAME>}` reads the environment variable of that name.
-- `${file:<path>}` reads a file below the secrets directory (`/secrets`).
+- `${file:<path>}` reads a file below the secrets directory (`/secrets`). The
+  path must be absolute and inside that directory, e.g. a file mounted at
+  `/secrets/vm_token` is referenced as `${file:/secrets/vm_token}`.
 
 Those are the only two forms. Secret values never appear in API responses, logs
 or error messages.

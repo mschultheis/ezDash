@@ -13,7 +13,7 @@ pages:
             widget: link          # one of: stat, timeseries, status, link
             size: s               # s=2x1, m=2x2 (default), l=4x2, xl=8x2, or "WxH"
             href: https://github.com/mschultheis/ezdash  # target of the click
-            icon: github          # optional icon name
+            icon: GH              # optional: 1-2 characters or an emoji (named icon sets come later)
 
           # status tile: shows up/down for a check.
           - id: ezdash-health     # optional stable id (auto-generated if omitted)
@@ -29,16 +29,16 @@ pages:
           #   widget: stat
           #   size: m
           #   sparkline: true      # small trend line; uses `range` (default 1h)
-          #   values:
+          #   values:              # 1 to 3 values
           #     - label: CPU
           #       source: vm       # name from sources.yaml
           #       query: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100
           #       unit: "%"
           #       decimals: 0
-          #       warn: 80         # turns amber at/above this value
-          #       crit: 95         # turns red at/above this value
+          #       warn: 80         # turns amber above this value
+          #       crit: 95         # turns red above this value
           #       max: 100         # scale for the bar
-          #       below: false     # true = thresholds apply when value falls BELOW them
+          #       below: false     # true = amber/red when the value is below warn/crit
           #
           # timeseries tile (also needs a source):
           # - title: Load

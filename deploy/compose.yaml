@@ -4,8 +4,12 @@ services:
     ports:
       - "8080:8080"
     volumes:
+      # Named volume: works as-is. A host bind mount (./config:/config) must
+      # be owned by uid 65532, the user the container runs as.
       - ezdash-config:/config
-      # Optional: read-only secret files, referenced as ${file:<name>} in YAML
+      # Optional: read-only secret files, referenced in YAML by their absolute
+      # path inside the container, e.g. ./secrets/vm_token as
+      # ${file:/secrets/vm_token}
       # - ./secrets:/secrets:ro
     # Secrets are passed as environment variables and referenced in YAML as
     # ${EZDASH_SECRET_<NAME>}. Never put real values into this file.
