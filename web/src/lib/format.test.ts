@@ -50,3 +50,28 @@ test('unknown unit passes through', () => {
   expect(f(1_000_000, 'req/s', 0)).toEqual({ text: '1,000,000', unit: 'req/s' })
 })
 test('negative values', () => expect(f(-1500, 'bytes', 1)).toEqual({ text: '-1.5', unit: 'kB' }))
+
+test('rounding at a unit boundary moves up a unit', () => {
+  expect(f(999_600, 'bit/s')).toEqual({ text: '1', unit: 'Mbit/s' })
+  expect(f(59.6, 's', 0)).toEqual({ text: '1', unit: 'min' })
+  expect(f(59.996, 's')).toEqual({ text: '1', unit: 'min' })
+  expect(f(3599.6, 's', 0)).toEqual({ text: '1', unit: 'h' })
+  expect(f(1023.6, 'bbytes')).toEqual({ text: '1', unit: 'KiB' })
+  expect(f(9999.6, '')).toEqual({ text: '10', unit: 'k' })
+  expect(f(999_999.6, '')).toEqual({ text: '1', unit: 'M' })
+  expect(f(-999_600, 'bit/s')).toEqual({ text: '-1', unit: 'Mbit/s' })
+})
+test('no move up when rounding stays below the boundary', () => {
+  expect(f(999.4, 'bit/s')).toEqual({ text: '999', unit: 'bit/s' })
+  expect(f(59.4, 's', 0)).toEqual({ text: '59', unit: 's' })
+  expect(f(9999.4, '')).toEqual({ text: '9,999', unit: '' })
+})
+test('default locale is the UI locale, not the browser language', () => {
+  document.documentElement.lang = 'de'
+  expect(formatValue(1234.5, '%', 1)).toEqual({ text: '1.234,5', unit: '%' })
+  document.documentElement.lang = ''
+  expect(formatValue(1234.5, '%', 1).text).toBe('1.234,5')
+  document.documentElement.lang = 'en'
+  expect(formatValue(1234.5, '%', 1).text).toBe('1,234.5')
+  document.documentElement.lang = ''
+})

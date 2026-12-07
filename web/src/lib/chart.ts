@@ -3,6 +3,7 @@
 import uPlot from 'uplot'
 import { cssVar, withAlpha } from './color'
 import { formatValue } from './format'
+import { uiLocale } from './locale'
 
 export type Series = (number | null)[]
 
@@ -45,10 +46,7 @@ export function axisValue(v: number, unit: string): string {
   return f.text + prefix
 }
 
-/** UI locale for dates: the document language (index.html: de), not the browser's. */
-export function uiLocale(): string {
-  return (typeof document !== 'undefined' && document.documentElement.lang) || 'de'
-}
+export { uiLocale }
 
 /**
  * Formatter for chart times, always 24 h: HH:MM for ranges up to 36 h, else
