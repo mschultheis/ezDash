@@ -31,11 +31,12 @@ type trendRow struct {
 // bucket averages points into step-aligned buckets keyed floor(clock/step)*step,
 // ascending. Unparsable or non-finite values are skipped; empty buckets are
 // not produced. Aligning to the grid keeps series mergeable on one timeline.
+// When the item is polled less often than step (e.g. every 3m at a 90s step),
+// every other bucket would stay empty and the chart could draw no line; the
+// bucket then widens to a multiple of step that holds at least one sample
+// (see effectiveStep).
 func bucket(points []rawPoint, step time.Duration) []source.Point {
-	stepSec := int64(step / time.Second)
-	if stepSec < 1 {
-		stepSec = 1
-	}
+	stepSec := effectiveStep(points, int64(step/time.Second))
 	type acc struct {
 		sum float64
 		n   int
@@ -150,4 +151,34 @@ func (c *Client) trends(ctx context.Context, items []item, start, end time.Time,
 		into[r.ItemID] = append(into[r.ItemID], rawPoint{ItemID: r.ItemID, Clock: r.Clock, Value: r.ValueAvg})
 	}
 	return nil
+}
+
+// effectiveStep returns stepSec (at least 1), or, when the median interval
+// between samples exceeds 1.5 steps, the smallest multiple of stepSec that is
+// at least 1.2 times that interval, so polling jitter leaves no bucket empty.
+func effectiveStep(points []rawPoint, stepSec int64) int64 {
+	if stepSec < 1 {
+		stepSec = 1
+	}
+	clocks := make([]int64, 0, len(points))
+	for _, p := range points {
+		if c, err := strconv.ParseInt(p.Clock, 10, 64); err == nil && c >= 0 {
+			clocks = append(clocks, c)
+		}
+	}
+	if len(clocks) < 3 {
+		return stepSec
+	}
+	sort.Slice(clocks, func(i, j int) bool { return clocks[i] < clocks[j] })
+	gaps := make([]int64, 0, len(clocks)-1)
+	for i := 1; i < len(clocks); i++ {
+		gaps = append(gaps, clocks[i]-clocks[i-1])
+	}
+	sort.Slice(gaps, func(i, j int) bool { return gaps[i] < gaps[j] })
+	med := gaps[len(gaps)/2]
+	if 2*med <= 3*stepSec {
+		return stepSec
+	}
+	n := (12*med + 10*stepSec - 1) / (10 * stepSec) // ceil(1.2*med/step)
+	return n * stepSec
 }

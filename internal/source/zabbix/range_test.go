@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -171,4 +172,25 @@ func TestBucketSkipsInvalid(t *testing.T) {
 	got := bucket([]rawPoint{nan, inf, badClock, {Clock: "1200", Value: "2"}}, time.Minute)
 	testutil.Eq(t, got, []source.Point{{T: 1200, V: fp(2)}})
 	testutil.Eq(t, len(bucket(nil, time.Minute)), 0)
+}
+
+// A 3-minute item at a 90 s step: buckets widen to 270 s (>= 1.2 x 180 s), so
+// none stays empty and two items with offset polling share one grid.
+func TestBucketWidensForSparseItems(t *testing.T) {
+	var a, b []rawPoint
+	for i := int64(0); i < 10; i++ {
+		a = append(a, rawPoint{Clock: strconv.FormatInt(1800+i*180, 10), Value: "1"})
+		b = append(b, rawPoint{Clock: strconv.FormatInt(1890+i*180+3, 10), Value: "2"})
+	}
+	ga, gb := bucket(a, 90*time.Second), bucket(b, 90*time.Second)
+	for _, g := range [][]source.Point{ga, gb} {
+		for i := 1; i < len(g); i++ {
+			testutil.Eq(t, g[i].T-g[i-1].T, int64(270))
+		}
+	}
+	testutil.Eq(t, ga[0].T%270, int64(0))
+	testutil.Eq(t, gb[0].T%270, int64(0))
+	testutil.Eq(t, effectiveStep(a, 90), int64(270))
+	testutil.Eq(t, effectiveStep(a, 300), int64(300))   // dense enough: unchanged
+	testutil.Eq(t, effectiveStep(a[:2], 90), int64(90)) // too few samples
 }
