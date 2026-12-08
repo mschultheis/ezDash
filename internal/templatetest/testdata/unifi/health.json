@@ -1,0 +1,6 @@
+{"meta":{"rc":"ok"},"data":[
+ {"subsystem":"wan","status":"ok","num_gw":1,"num_adopted":1,"num_user":0},
+ {"subsystem":"lan","status":"ok","num_sw":2,"num_adopted":2,"num_user":14,"num_guest":0},
+ {"subsystem":"wlan","status":"ok","num_ap":3,"num_adopted":3,"num_user":22,"num_guest":2},
+ {"subsystem":"www","status":"ok"}
+]}

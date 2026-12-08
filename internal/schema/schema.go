@@ -223,6 +223,8 @@ func ezdashFile() obj {
 				"x-ezdash-label":       "Anmeldung",
 				"properties": obj{
 					"mode": obj{"type": "string", "enum": []any{"none"}, "x-ezdash-label": "Modus"},
+					"trusted_proxies": obj{"type": "array", "items": obj{"type": "string"},
+						"x-ezdash-label": "Weiterleitende Proxys (CIDR, X-Forwarded-For)"},
 					"proxy": obj{
 						"type":                 "object",
 						"additionalProperties": false,
@@ -268,6 +270,15 @@ func ezdashFile() obj {
 					"retention":  longDuration("Aufbewahrung"),
 					"raw":        longDuration("Rohdaten"),
 					"resolution": longDuration("Auflösung"),
+				},
+			},
+			"metrics": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Metriken",
+				"properties": obj{
+					"enabled": obj{"type": "boolean", "x-ezdash-label": "Metrik-Endpunkt aktiv"},
+					"public":  obj{"type": "boolean", "x-ezdash-label": "Ohne Anmeldung abrufbar"},
 				},
 			},
 		},
@@ -352,6 +363,10 @@ func templateFile() obj {
 			"headers": headers(),
 			"timeout": str("Timeout"),
 			"token":   obj{"type": "string", "x-ezdash-label": "API-Token"},
+			// http only (the loader rejects them for other types).
+			"method":       str("Methode"),
+			"body":         str("Body"),
+			"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "TLS-Zertifikat nicht prüfen"},
 		},
 	}
 	param := obj{

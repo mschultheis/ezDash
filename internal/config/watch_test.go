@@ -103,7 +103,7 @@ func TestWatchStopsOnCancel(t *testing.T) {
 	}
 }
 
-func TestWatchErrorNotifiedOncePerChange(t *testing.T) {
+func TestWatchErrorNotifiedOnEveryFailedReload(t *testing.T) {
 	dir := newDir(t)
 	s, err := NewStore(dir)
 	testutil.Require(t, err == nil, err)
@@ -121,22 +121,21 @@ func TestWatchErrorNotifiedOncePerChange(t *testing.T) {
 		t.Fatal("no error notification")
 	}
 
-	// Unchanged files and a reload with the same error do not notify again.
-	time.Sleep(60 * time.Millisecond)
-	later := time.Now().Add(time.Minute)
-	testutil.Require(t, os.Chtimes(dash, later, later) == nil)
+	// Unchanged files do not trigger a reload.
 	time.Sleep(100 * time.Millisecond)
 	select {
 	case err := <-errs:
-		t.Fatalf("unexpected second notification: %v", err)
+		t.Fatalf("unexpected notification without a change: %v", err)
 	default:
 	}
 
-	// A different error notifies again.
-	writeFile(t, dash, "pages: 42\n")
+	// Saving the same broken config again is another failed reload and must
+	// be reported again, so the error counter does not undercount.
+	later := time.Now().Add(time.Minute)
+	testutil.Require(t, os.Chtimes(dash, later, later) == nil)
 	select {
 	case <-errs:
 	case <-time.After(2 * time.Second):
-		t.Fatal("changed error not notified")
+		t.Fatal("repeated failure not notified")
 	}
 }

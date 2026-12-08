@@ -1,0 +1,7 @@
+{"status":"success","data":{"alerts":[
+ {"labels":{"alertname":"a"},"state":"Alerting","value":"1"},
+ {"labels":{"alertname":"b"},"state":"Alerting","value":"1"},
+ {"labels":{"alertname":"c"},"state":"Pending","value":"1"},
+ {"labels":{"alertname":"d"},"state":"Alerting (Error)","value":"1"},
+ {"labels":{"alertname":"e"},"state":"Normal (NoData)","value":"1"}
+]}}

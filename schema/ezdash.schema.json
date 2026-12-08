@@ -87,6 +87,13 @@
         "public_view": {
           "type": "boolean",
           "x-ezdash-label": "Öffentliche Ansicht"
+        },
+        "trusted_proxies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-ezdash-label": "Weiterleitende Proxys (CIDR, X-Forwarded-For)"
         }
       },
       "type": "object",
@@ -122,6 +129,21 @@
       },
       "type": "object",
       "x-ezdash-label": "Verlauf"
+    },
+    "metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "x-ezdash-label": "Metrik-Endpunkt aktiv"
+        },
+        "public": {
+          "type": "boolean",
+          "x-ezdash-label": "Ohne Anmeldung abrufbar"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Metriken"
     },
     "theme": {
       "type": "string",

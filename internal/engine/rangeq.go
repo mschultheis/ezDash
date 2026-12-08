@@ -156,7 +156,7 @@ func (e *Engine) TileRange(ctx context.Context, tileID string, rng time.Duration
 		wg.Add(1)
 		go func(i int, b config.Binding) {
 			defer wg.Done()
-			out[i], errs[i] = runRange(ctx, rangers[i], b.Query, start, end, step)
+			out[i], errs[i] = instrumentedRange(ctx, b.Source, rangers[i], b.Query, start, end, step)
 		}(i, b)
 	}
 	wg.Wait()

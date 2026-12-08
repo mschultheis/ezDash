@@ -8,25 +8,48 @@ import (
 	"github.com/mschultheis/ezdash/internal/testutil"
 )
 
-// TestBuiltinTemplatesValid loads every built-in template through a dashboard
-// that supplies only the required params.
+// builtinWant is the expected widget and value count of each built-in
+// template when every param (required and optional) is set.
+var builtinWant = map[string]struct {
+	widget string
+	values int
+}{
+	"netdata-host":      {"stat", 3},
+	"zabbix-host":       {"stat", 2},
+	"argocd":            {"list", 4},
+	"grafana-alerts":    {"stat", 2},
+	"home-assistant":    {"stat", 3},
+	"unifi":             {"list", 4},
+	"longhorn":          {"list", 4},
+	"technitium":        {"stat", 3},
+	"tailscale":         {"stat", 3},
+	"nfsensei":          {"list", 4},
+	"nfsensei-probes":   {"list", 4},
+	"mikrotik-mktxp":    {"list", 4},
+	"fritzbox-exporter": {"list", 4},
+}
+
+// TestBuiltinTemplatesValid loads every built-in template with all of its
+// params set and checks widget and number of values against builtinWant.
 func TestBuiltinTemplatesValid(t *testing.T) {
 	entries, err := builtinTemplates.ReadDir("widgets")
 	testutil.Require(t, err == nil, err)
-	testutil.Require(t, len(entries) >= 2, "expected at least netdata-host and zabbix-host")
+	testutil.Eq(t, len(entries), len(builtinWant))
 	for _, e := range entries {
 		name := strings.TrimSuffix(e.Name(), ".yaml")
 		t.Run(name, func(t *testing.T) {
+			want, ok := builtinWant[name]
+			testutil.Require(t, ok, "no expectation for built-in template "+name)
 			tpl, err := loadTemplate(t.TempDir(), name)
 			testutil.Require(t, err == nil && tpl != nil, err)
 			params := ""
 			for _, p := range sortedKeys(tpl.Params) {
 				switch {
-				case tpl.Params[p].Secret && tpl.Params[p].Required:
+				case tpl.Params[p].Secret:
 					params += p + ": \"${EZDASH_SECRET_X}\", "
-				case tpl.Params[p].Required && p == "url":
+				case p == "url":
 					params += p + ": \"http://example.invalid:1\", "
-				case tpl.Params[p].Required:
+				default:
 					params += p + ": value, "
 				}
 			}
@@ -37,8 +60,8 @@ func TestBuiltinTemplatesValid(t *testing.T) {
 			c, err := LoadWith(dir, testResolver(t))
 			testutil.Require(t, err == nil, err)
 			tile := c.Pages[0].Groups[0].Tiles[0]
-			testutil.Eq(t, tile.Widget, "stat")
-			testutil.Require(t, len(tile.Values) >= 2, len(tile.Values))
+			testutil.Eq(t, tile.Widget, want.widget)
+			testutil.Eq(t, len(tile.Values), want.values)
 		})
 	}
 }

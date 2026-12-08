@@ -1,0 +1,14 @@
+# Optional: not part of kustomization.yaml (needs the monitoring.coreos.com
+# CRDs). The VictoriaMetrics operator converts ServiceMonitors automatically.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: ezdash
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ezdash
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

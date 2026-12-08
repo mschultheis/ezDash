@@ -109,6 +109,9 @@ with `label`, `source`, `query`) and `range:` (default `6h`). A tile `icon:` is
 first letter of the title is shown. See the commented examples in
 [`examples/config`](examples/config) for every field.
 
+A complete real-world config (a homelab rebuild, checked with `ezdash check`)
+is in [`examples/homelab`](examples/homelab).
+
 Other environment variables: `EZDASH_SEED_DIR` (`/seed`), `EZDASH_SECRETS_DIR`
 (`/secrets`), `EZDASH_LISTEN` (`:8080`). Health endpoints: `/healthz` (liveness)
 and `/readyz` (readiness).
@@ -211,9 +214,14 @@ just schema  # write the JSON schemas to schema/
 just image   # multi-arch (amd64 + arm64) container build
 ```
 
+## Documentation
+
+- [Operations](docs/operations.md): environment variables, metrics, logs, proxies, volumes
+- [Integrations](docs/integrations.md): ready-made widget templates for common services
+- [Authentication and editor](docs/auth-and-editor.md): roles, proxy and login, editing, rollback
+
 ## History, http, script, list
 
-- [Authentication and editor](docs/auth-and-editor.md): roles, proxy and login, editing, rollback
 - [History](docs/history.md): on-disk time-series history behind graphs
 - [`list` widget](docs/widgets/list.md)
 - [`http` source](docs/sources/http.md)

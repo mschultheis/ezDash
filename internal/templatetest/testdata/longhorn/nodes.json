@@ -1,0 +1,1 @@
+{"data":[{"name":"n1","disks":{"d1":{"storageMaximum":1000,"storageAvailable":400},"d2":{"storageMaximum":500,"storageAvailable":100}}},{"name":"n2","disks":{"d1":{"storageMaximum":2000,"storageAvailable":1500}}}]}

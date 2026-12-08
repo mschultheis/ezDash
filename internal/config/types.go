@@ -16,6 +16,7 @@ type Settings struct {
 	DefaultInterval time.Duration
 	Auth            AuthConfig
 	History         History
+	Metrics         Metrics
 }
 
 type SourceConfig struct {

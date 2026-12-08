@@ -221,6 +221,7 @@ func TestLoginRateLimit(t *testing.T) {
 func TestLoginRateLimitBehindProxy(t *testing.T) {
 	cfg := loginCfg()
 	cfg.Proxy = proxyCfg().Proxy
+	cfg.TrustedProxies = proxyCfg().TrustedProxies
 	f := loginFixture(t)
 	f.cfg = cfg
 	h := authMux(f)

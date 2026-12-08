@@ -1,0 +1,20 @@
+ezdash_template: 1
+description: Application sync and health counts of an Argo CD server
+params:
+  url:   { required: true, description: "Argo CD base URL, e.g. https://argocd.example.com" }
+  token: { required: true, secret: true, description: "API token (read-only account with applications, get) as a secret reference" }
+  title: { default: "Argo CD", description: tile title }
+sources:
+  argo:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Apps, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[*] | count", decimals: 0 }
+    - { label: Synced, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.sync.status == \"Synced\")] | count", decimals: 0 }
+    - { label: OutOfSync, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.sync.status == \"OutOfSync\")] | count", decimals: 0, warn: 0 }
+    - { label: Degraded, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.health.status == \"Degraded\")] | count", decimals: 0, crit: 0 }

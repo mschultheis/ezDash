@@ -1,0 +1,24 @@
+ezdash_template: 1
+description: Version, CPU, RAM and gateway status of an nfSensei firewall via its REST API (field names unverified)
+params:
+  url:           { required: true, description: "nfSensei base URL, e.g. https://192.0.2.1" }
+  key:           { required: true, secret: true, description: "API key (Settings, API Keys) as a secret reference" }
+  title:         { default: "nfSensei", description: tile title }
+  version_query: { default: "/api/v1/system/info $.version", description: "path and jsonpath of the version (unverified guess)" }
+  cpu_query:     { default: "/api/v1/system/stats $.cpu_percent", description: "path and jsonpath of CPU percent (unverified guess)" }
+  ram_query:     { default: "/api/v1/system/stats $.memory_percent", description: "path and jsonpath of RAM percent (unverified guess)" }
+  gateway_query: { default: "/api/v1/gateways $.gateways[*].status", description: "path and jsonpath of the first gateway status (unverified guess)" }
+sources:
+  nf:
+    type: http
+    url: "{{url}}"
+    headers: { X-API-Key: "{{key}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Version, source: nf, query: "{{version_query}}" }
+    - { label: CPU, source: nf, query: "{{cpu_query}}", unit: "%", decimals: 0 }
+    - { label: RAM, source: nf, query: "{{ram_query}}", unit: "%", decimals: 0 }
+    - { label: Gateway, source: nf, query: "{{gateway_query}}" }

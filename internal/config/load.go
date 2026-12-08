@@ -34,6 +34,7 @@ type rawSettings struct {
 	DefaultInterval string     `yaml:"default_interval"`
 	Auth            rawAuth    `yaml:"auth"`
 	History         rawHistory `yaml:"history"`
+	Metrics         rawMetrics `yaml:"metrics"`
 }
 
 type rawSources struct {
@@ -179,6 +180,7 @@ func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 	if c.Settings.Auth, err = buildAuth(r.Auth, sr); err != nil {
 		return err
 	}
+	loadMetrics(r.Metrics, &c.Settings)
 	return loadHistory(r.History, &c.Settings)
 }
 

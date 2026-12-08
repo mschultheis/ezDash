@@ -1,0 +1,599 @@
+# Homelab dashboard: tile-for-tile rebuild of the Homepage dashboard
+# (talos repo, apps/platform/homepage/config/services.yaml + widgets.yaml).
+# README.md maps every Homepage tile to its counterpart here.
+pages:
+  - name: Home
+    groups:
+      # ------------------------------------------------------------------
+      # Cluster: the exact Homepage PromQL, with history (sparklines).
+      # ------------------------------------------------------------------
+      - name: Cluster
+        show_title: true
+        tiles:
+          - id: cluster-cpu
+            title: CPU
+            icon: ⚙
+            href: https://grafana.home.example
+            widget: stat
+            size: 3x2
+            sparkline: true
+            range: 6h
+            values:
+              - label: Utilization
+                source: vm
+                query: '100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))'
+                unit: "%"
+                decimals: 0
+                warn: 80
+                crit: 95
+                max: 100
+              - label: Cores used
+                source: vm
+                query: 'count(node_cpu_seconds_total{mode="idle"}) - sum(rate(node_cpu_seconds_total{mode="idle"}[5m]))'
+                decimals: 1
+              - label: Cores total
+                source: vm
+                query: 'count(node_cpu_seconds_total{mode="idle"})'
+                decimals: 0
+
+          - id: cluster-ram
+            title: RAM
+            icon: ▤
+            href: https://grafana.home.example
+            widget: stat
+            size: 3x2
+            sparkline: true
+            range: 6h
+            values:
+              - label: Utilization
+                source: vm
+                query: '100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))'
+                unit: "%"
+                decimals: 0
+                warn: 85
+                crit: 95
+                max: 100
+              - label: Used (bytes)
+                source: vm
+                query: 'sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)'
+                unit: bbytes
+                decimals: 0
+              - label: Total
+                source: vm
+                query: 'sum(node_memory_MemTotal_bytes)'
+                unit: bbytes
+                decimals: 0
+
+          # Four metrics: more than a stat tile holds, so a list.
+          - id: cluster-workloads
+            title: Workloads
+            icon: ☸
+            href: https://headlamp.home.example
+            widget: list
+            size: 3x2
+            sparkline: true
+            range: 6h
+            values:
+              - label: Pods
+                source: vm
+                query: 'sum(kube_pod_status_phase{phase="Running"})'
+                decimals: 0
+              - label: Alerts
+                source: vm
+                query: 'count(ALERTS{alertstate="firing",severity=~"warning|critical"}) or vector(0)'
+                decimals: 0
+                warn: 0  # thresholds compare strictly: any firing alert warns
+              - label: Restarts 1h
+                source: vm
+                query: 'sum(increase(kube_pod_container_status_restarts_total[1h]))'
+                decimals: 0
+                warn: 5
+              - label: Nodes ready
+                source: vm
+                query: 'sum(kube_node_status_condition{condition="Ready",status="true"})'
+                decimals: 0
+                # 4 nodes (talos-node01..04); fewer is a warning.
+                warn: 4
+                crit: 3
+                below: true
+
+          - id: cluster-net-storage
+            title: Network & storage
+            icon: ⇅
+            href: https://grafana.home.example
+            widget: list
+            size: 3x2
+            sparkline: true
+            range: 6h
+            values:
+              - label: In
+                source: vm
+                query: 'sum(rate(node_network_receive_bytes_total{device!~"lo|veth.*|lxc.*|cilium.*|br.*|vxlan.*"}[5m]))'
+                unit: B/s
+                decimals: 1
+              - label: Out
+                source: vm
+                query: 'sum(rate(node_network_transmit_bytes_total{device!~"lo|veth.*|lxc.*|cilium.*|br.*|vxlan.*"}[5m]))'
+                unit: B/s
+                decimals: 1
+              - label: Longhorn
+                source: vm
+                query: '100 * sum(longhorn_node_storage_usage_bytes) / sum(longhorn_node_storage_capacity_bytes)'
+                unit: "%"
+                decimals: 0
+                warn: 75
+                crit: 90
+                max: 100
+              - label: Longhorn total
+                source: vm
+                query: 'sum(longhorn_node_storage_capacity_bytes)'
+                unit: bytes
+                decimals: 1
+
+      # ------------------------------------------------------------------
+      # Network & NAS
+      # ------------------------------------------------------------------
+      - name: Network & NAS
+        show_title: true
+        tiles:
+          # PLACEHOLDER: VictoriaMetrics has no WAN counters today. This graph
+          # shows port ether24 of mikrotik-sw1 (the uplink towards
+          # mikrotik-sw2, per mktxp neighbor data); the switch port facing
+          # nfSensei is not known. A real WAN graph needs nfSensei's built-in
+          # Prometheus exporter (port 9100, scraper bearer token), which the
+          # cluster does not scrape yet.
+          - id: wan
+            title: WAN (placeholder sw1 ether24)
+            icon: 🌐
+            href: https://192.0.2.1
+            widget: timeseries
+            size: 4x2
+            range: 6h
+            series:
+              - label: in
+                source: vm
+                query: 'sum(rate(mktxp_interface_rx_byte_total{routerboard_name="mikrotik-sw1",name="ether24"}[5m])) * 8'
+                unit: bit/s
+                decimals: 0
+              - label: out
+                source: vm
+                query: 'sum(rate(mktxp_interface_tx_byte_total{routerboard_name="mikrotik-sw1",name="ether24"}[5m])) * 8'
+                unit: bit/s
+                decimals: 0
+
+          # Homepage's nfSensei tile: the same blackbox probe queries.
+          - id: nfsensei-probes
+            template: nfsensei-probes
+            params:
+              url: http://vmsingle-vm.monitoring.svc:8428
+            icon: 🛡
+            href: https://192.0.2.1
+
+          # nfSensei REST API (new; Homepage had none). Field names are
+          # unverified guesses (see docs/integrations.md). nfSensei's web UI
+          # uses a certificate from its own CA: certificate checks fail until
+          # that CA is trusted by ezDash (e.g. SSL_CERT_FILE). Templates may
+          # not turn TLS checks off.
+          - id: nfsensei-api
+            template: nfsensei
+            params:
+              url: https://192.0.2.1
+              key: ${EZDASH_SECRET_NFSENSEI_KEY}
+              title: nfSensei API
+            icon: 🛡
+            href: https://192.0.2.1
+
+          # Synology via Home Assistant's Synology DSM integration. Four
+          # sensors exceed the home-assistant template (max. 3 entities), so
+          # this uses the global `ha` source.
+          - id: synology
+            title: Synology NAS
+            icon: 🗄
+            href: https://nas.home.example
+            widget: list
+            size: 3x2
+            sparkline: true
+            range: 6h
+            check:
+              http: https://nas.home.example
+            values:
+              - label: CPU
+                source: ha
+                query: '/states/sensor.nas_cpu_utilization_total $.state'
+                unit: "%"
+                decimals: 0
+                warn: 80
+              - label: RAM
+                source: ha
+                query: '/states/sensor.nas_memory_usage_real $.state'
+                unit: "%"
+                decimals: 0
+                warn: 85
+              - label: Volume
+                source: ha
+                query: '/states/sensor.nas_volume_1_volume_used $.state'
+                unit: "%"
+                decimals: 0
+                warn: 80
+                crit: 90
+              - label: Temp
+                source: ha
+                query: '/states/sensor.nas_temperature $.state'
+                unit: °C
+                decimals: 0
+                warn: 55
+
+          - id: mikrotik-sw1
+            template: mikrotik-mktxp
+            params:
+              url: http://vmsingle-vm.monitoring.svc:8428
+              router: mikrotik-sw1
+            icon: M
+            href: http://192.0.2.2
+
+          - id: mikrotik-sw2
+            template: mikrotik-mktxp
+            params:
+              url: http://vmsingle-vm.monitoring.svc:8428
+              router: mikrotik-sw2
+            icon: M
+            href: http://192.0.2.3
+
+          # Homepage's probe queries. The technitium template (queries,
+          # blocked, clients) needs an API token; enable it instead once
+          # EZDASH_SECRET_TECHNITIUM_TOKEN exists (replace the tile below with
+          # the same id, do not add it next to it):
+          #   - id: technitium
+          #     template: technitium
+          #     params:
+          #       url: http://192.0.2.8:5380
+          #       token: ${EZDASH_SECRET_TECHNITIUM_TOKEN}
+          #     href: http://192.0.2.8:5380
+          #     check:
+          #       http: http://192.0.2.8:5380
+          - id: technitium
+            title: Technitium
+            icon: D
+            href: http://192.0.2.8:5380
+            widget: stat
+            size: 3x2
+            sparkline: true
+            range: 6h
+            check:
+              http: http://192.0.2.8:5380
+            values:
+              - label: DNS 1h
+                source: vm
+                query: '100 * avg_over_time(max(probe_success{device="pi-dns",job="blackbox-dns"})[1h:1m])'
+                unit: "%"
+                decimals: 0
+                warn: 99
+                crit: 95
+                below: true
+                max: 100
+              - label: DNS response
+                source: vm
+                query: '1000 * max(probe_duration_seconds{device="pi-dns",job="blackbox-dns"})'
+                unit: ms
+                decimals: 0
+                warn: 100
+
+          # Homepage showed pod stats of the in-cluster subnet router (k8s
+          # API). Here: the same from kube-state-metrics / cAdvisor in VM, and
+          # a reachability check of the Tailscale control plane (the router
+          # pod has no HTTP endpoint). With an API token, the tailscale
+          # template shows devices, online and updates:
+          #   - id: tailscale-api
+          #     template: tailscale
+          #     params:
+          #       url: https://api.tailscale.com
+          #       token: ${EZDASH_SECRET_TAILSCALE_TOKEN}
+          #     href: https://login.tailscale.com/admin/machines
+          - id: tailscale
+            title: Tailscale
+            icon: T
+            href: https://login.tailscale.com/admin/machines
+            widget: stat
+            size: 3x2
+            sparkline: true
+            check:
+              http: https://login.tailscale.com
+            values:
+              - label: Pods
+                source: vm
+                query: 'sum(kube_pod_status_phase{namespace="tailscale-router",phase="Running"})'
+                decimals: 0
+                crit: 1
+                below: true
+              - label: CPU
+                source: vm
+                query: 'sum(rate(container_cpu_usage_seconds_total{namespace="tailscale-router",container!=""}[5m]))'
+                decimals: 3
+              - label: RAM
+                source: vm
+                query: 'sum(container_memory_working_set_bytes{namespace="tailscale-router",container!=""})'
+                unit: bbytes
+                decimals: 0
+
+          # Link only: the FRITZ!Box (modem, 198.51.100.0/24) is not
+          # reachable from the cluster, so no check and no values. With a
+          # fritz_exporter scraped into VM, use the fritzbox-exporter template.
+          - id: fritzbox
+            title: FRITZ!Box
+            icon: F
+            href: http://198.51.100.1
+            widget: link
+            size: s
+
+      # ------------------------------------------------------------------
+      # Services: href = what the browser opens, check.http = Homepage's
+      # siteMonitor URL (in-cluster where Homepage used one).
+      # ------------------------------------------------------------------
+      - name: Infrastructure
+        show_title: true
+        tiles:
+          - id: argocd
+            template: argocd
+            params:
+              url: http://argocd-server.argocd.svc
+              token: ${EZDASH_SECRET_ARGOCD_TOKEN}
+            icon: A
+            href: https://argo.home.example
+            check:
+              http: http://argocd-server.argocd.svc
+
+          - id: longhorn
+            template: longhorn
+            params:
+              url: http://longhorn-frontend.longhorn-system.svc
+            icon: 🐮
+            href: https://longhorn.home.example
+            check:
+              http: http://longhorn-frontend.longhorn-system.svc
+
+          # Homepage's Longhorn info widget (widgets.yaml), from VM metrics.
+          - id: longhorn-storage
+            title: Longhorn storage
+            icon: 🐮
+            href: https://longhorn.home.example
+            widget: stat
+            size: 3x2
+            sparkline: true
+            range: 6h
+            values:
+              - label: Used
+                source: vm
+                query: '100 * sum(longhorn_node_storage_usage_bytes) / sum(longhorn_node_storage_capacity_bytes)'
+                unit: "%"
+                decimals: 0
+                warn: 75
+                crit: 90
+                max: 100
+              - label: Used (bytes)
+                source: vm
+                query: 'sum(longhorn_node_storage_usage_bytes)'
+                unit: bbytes
+                decimals: 1
+              - label: Capacity
+                source: vm
+                query: 'sum(longhorn_node_storage_capacity_bytes)'
+                unit: bbytes
+                decimals: 1
+
+          - id: hubble
+            title: Hubble
+            icon: H
+            href: https://hubble.home.example
+            widget: status
+            size: s
+            check:
+              http: https://hubble.home.example
+
+          - id: headlamp
+            title: Headlamp
+            icon: ☸
+            href: https://headlamp.home.example
+            widget: status
+            size: s
+            check:
+              http: http://headlamp.headlamp.svc
+
+          - id: kubevirt
+            title: KubeVirt
+            icon: V
+            href: https://kubevirt.home.example
+            widget: status
+            size: s
+            check:
+              http: https://kubevirt.home.example
+
+          - id: falco
+            title: Falco
+            icon: 🦅
+            href: https://falco.home.example
+            widget: status
+            size: s
+            check:
+              http: https://falco.home.example
+
+      - name: Monitoring
+        show_title: true
+        tiles:
+          # Homepage used user/password; the grafana-alerts template needs a
+          # service account token (Viewer role).
+          - id: grafana
+            template: grafana-alerts
+            params:
+              url: http://victoria-metrics-grafana.monitoring.svc
+              token: ${EZDASH_SECRET_GRAFANA_TOKEN}
+              title: Grafana
+            icon: G
+            href: https://grafana.home.example
+            check:
+              http: http://victoria-metrics-grafana.monitoring.svc
+
+          - id: victorialogs
+            title: VictoriaLogs
+            icon: VL
+            href: https://vm.home.example
+            widget: status
+            size: s
+            check:
+              http: https://vm.home.example
+
+          - id: perses
+            title: Perses
+            icon: P
+            href: https://perses.home.example
+            widget: status
+            size: s
+            check:
+              http: https://perses.home.example
+
+          - id: zabbix
+            title: Zabbix
+            icon: Z
+            href: https://zabbix.home.example
+            widget: status
+            size: s
+            check:
+              http: https://zabbix.home.example
+
+          - id: wazuh
+            title: Wazuh
+            icon: W
+            href: https://wazuh.home.example
+            widget: status
+            size: s
+            check:
+              http: https://wazuh.home.example
+
+      - name: Home automation
+        show_title: true
+        tiles:
+          - id: home-assistant
+            template: home-assistant
+            params:
+              url: http://home-assistant.smarthome.svc:8123
+              token: ${EZDASH_SECRET_HA_TOKEN}
+              entity_1: sensor.nas_temperature
+              label_1: NAS
+              unit_1: °C
+              entity_2: sensor.0xa4c13882fbb27bc4_power
+              label_2: Drucker
+              unit_2: W
+            icon: 🏠
+            href: https://ha.home.example
+            check:
+              http: http://home-assistant.smarthome.svc:8123
+
+          # Homepage's "Wetter" field of the Home Assistant tile: an attribute,
+          # not the state, so the template cannot show it; plain `ha` binding.
+          - id: weather
+            title: Weather
+            icon: ☀
+            href: https://ha.home.example
+            widget: stat
+            size: m
+            sparkline: true
+            range: 24h
+            values:
+              - label: Outside
+                source: ha
+                query: '/states/weather.home $.attributes.temperature'
+                unit: °C
+                decimals: 1
+
+          - id: zigbee2mqtt
+            title: Zigbee2MQTT
+            icon: Z
+            href: https://z2m.home.example
+            widget: status
+            size: s
+            check:
+              http: https://z2m.home.example
+
+          - id: homebridge
+            title: Homebridge
+            icon: HB
+            href: https://homebridge.home.example
+            widget: status
+            size: s
+            check:
+              http: https://homebridge.home.example
+
+          # If this is a UniFi OS console, append /proxy/network to the url.
+          - id: unifi
+            template: unifi
+            params:
+              url: https://unifi.home.example
+              key: ${EZDASH_SECRET_UNIFI_KEY}
+            icon: U
+            href: https://unifi.home.example
+            check:
+              http: https://unifi.home.example
+
+          - id: freepbx
+            title: FreePBX
+            icon: ☎
+            href: https://pbx.home.example
+            widget: status
+            size: s
+            check:
+              http: http://pbx.freepbx.svc:8080
+
+      - name: Other
+        show_title: true
+        tiles:
+          - id: docs
+            title: Docs
+            icon: 📘
+            href: https://docs.home.example
+            widget: status
+            size: s
+            check:
+              http: https://docs.home.example
+
+          - id: portfolio
+            title: Portfolio
+            icon: 📈
+            href: https://portfolio.home.example
+            widget: status
+            size: s
+            check:
+              http: https://portfolio.home.example
+
+          - id: forgejo
+            title: Forgejo
+            icon: 🦊
+            href: https://git.home.example
+            widget: status
+            size: s
+            check:
+              http: https://git.home.example
+
+          # Homepage showed pod stats (k8s API); here from VM. The runner has
+          # no HTTP endpoint, so no check: a missing Running pod turns red.
+          - id: forgejo-runner
+            title: Forgejo Runner
+            icon: 🦊
+            href: https://git.home.example/admin/homelab/actions
+            widget: stat
+            size: 3x2
+            sparkline: true
+            values:
+              - label: Pods
+                source: vm
+                query: 'sum(kube_pod_status_phase{namespace="forgejo-runner",phase="Running"})'
+                decimals: 0
+                crit: 1
+                below: true
+              - label: CPU
+                source: vm
+                query: 'sum(rate(container_cpu_usage_seconds_total{namespace="forgejo-runner",container!=""}[5m]))'
+                decimals: 3
+              - label: RAM
+                source: vm
+                query: 'sum(container_memory_working_set_bytes{namespace="forgejo-runner",container!=""})'
+                unit: bbytes
+                decimals: 0
