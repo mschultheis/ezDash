@@ -1,0 +1,7 @@
+{"items":[
+ {"status":{"sync":{"status":"Synced"},"health":{"status":"Healthy"}}},
+ {"status":{"sync":{"status":"Synced"},"health":{"status":"Healthy"}}},
+ {"status":{"sync":{"status":"Synced"},"health":{"status":"Progressing"}}},
+ {"status":{"sync":{"status":"Synced"},"health":{"status":"Healthy"}}},
+ {"status":{"sync":{"status":"OutOfSync"},"health":{"status":"Degraded"}}}
+]}

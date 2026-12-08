@@ -13,7 +13,7 @@ import (
 func TestBuiltinTemplatesValid(t *testing.T) {
 	entries, err := builtinTemplates.ReadDir("widgets")
 	testutil.Require(t, err == nil, err)
-	testutil.Require(t, len(entries) >= 2, "expected at least netdata-host and zabbix-host")
+	testutil.Require(t, len(entries) >= 2, "expected the built-in templates")
 	for _, e := range entries {
 		name := strings.TrimSuffix(e.Name(), ".yaml")
 		t.Run(name, func(t *testing.T) {
@@ -37,8 +37,8 @@ func TestBuiltinTemplatesValid(t *testing.T) {
 			c, err := LoadWith(dir, testResolver(t))
 			testutil.Require(t, err == nil, err)
 			tile := c.Pages[0].Groups[0].Tiles[0]
-			testutil.Eq(t, tile.Widget, "stat")
-			testutil.Require(t, len(tile.Values) >= 2, len(tile.Values))
+			testutil.Require(t, tile.Widget == "stat" || tile.Widget == "list", tile.Widget)
+			testutil.Require(t, len(tile.Values) >= 1, len(tile.Values))
 		})
 	}
 }
