@@ -30,10 +30,11 @@ var sourceTypes = map[string]bool{"prometheus": true} // extended via init() in 
 
 type rawSettings struct {
 	Title           string     `yaml:"title"`
-	Theme           string     `yaml:"theme"`
+	Theme           themeSpec  `yaml:"theme"`
 	DefaultInterval string     `yaml:"default_interval"`
 	Auth            rawAuth    `yaml:"auth"`
 	History         rawHistory `yaml:"history"`
+	Search          rawSearch  `yaml:"search"`
 	Metrics         rawMetrics `yaml:"metrics"`
 }
 
@@ -73,6 +74,8 @@ type rawTile struct {
 	Series    []rawBinding `yaml:"series"`
 	Range     string       `yaml:"range"`
 	Interval  string       `yaml:"interval"`
+	Mobile    *rawMobile   `yaml:"mobile"`
+	Keywords  []string     `yaml:"keywords"`
 
 	// Widget template (see templates.go); expanded before buildTile.
 	Template string            `yaml:"template"`
@@ -80,7 +83,8 @@ type rawTile struct {
 }
 
 type rawDashboard struct {
-	Pages []struct {
+	Kiosks map[string]rawKiosk `yaml:"kiosks"`
+	Pages  []struct {
 		Name   string `yaml:"name"`
 		Groups []struct {
 			Name      string    `yaml:"name"`
@@ -165,7 +169,10 @@ func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 	if _, err := decode(dir, "ezdash.yaml", true, &r); err != nil {
 		return err
 	}
-	c.Settings = Settings{Title: r.Title, Theme: r.Theme}
+	c.Settings = Settings{Title: r.Title}
+	if err := checkSettingsM5(&r, &c.Settings); err != nil {
+		return err
+	}
 	if c.Settings.Title == "" {
 		c.Settings.Title = "Home"
 	}
@@ -256,7 +263,7 @@ func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
 		}
 		c.Pages = append(c.Pages, p)
 	}
-	return nil
+	return buildKiosks(r.Kiosks, c)
 }
 
 func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
@@ -295,6 +302,9 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 		return t, fmt.Errorf("stat widget allows at most %d values, got %d", maxStatValues, len(r.Values))
 	}
 	if err := checkTileM2(t, r); err != nil {
+		return t, err
+	}
+	if err := checkTileM5(&t, r); err != nil {
 		return t, err
 	}
 	if t.Widget == "timeseries" && len(r.Series) == 0 {

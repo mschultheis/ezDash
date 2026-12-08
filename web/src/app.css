@@ -1,5 +1,15 @@
 /* Global styles. Colours, radius and spacing come only from /api/theme.css (--ez-*). */
 
+/* Fixed spacing scale for controls, dialogs, sheets, banners and menus.
+   Only tiles and grid use the theme tokens --ez-pad-*; custom.css may override these. */
+:root {
+  --ez-space-1: 4px;
+  --ez-space-2: 8px;
+  --ez-space-3: 12px;
+  --ez-space-4: 16px;
+  --ez-space-5: 24px;
+}
+
 *,
 *::before,
 *::after {
@@ -26,10 +36,30 @@ body {
     calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 16px);
 }
 
+/* Compact phone layout (COMPACT_MAX in lib/size.ts). The sticky header pads
+   itself below the notch, so the body has no top padding; --ez-inset-* let the
+   header reach edge to edge. */
 @media (max-width: 699.98px) {
+  /* The sticky header changes its flow height when it turns slim; scroll
+     anchoring would shift scrollY by that amount and toggle it back. */
+  html {
+    overflow-anchor: none;
+  }
   body {
-    padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 10px)
-      calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 10px);
+    --ez-inset-l: max(8px, env(safe-area-inset-left));
+    --ez-inset-r: max(8px, env(safe-area-inset-right));
+    min-height: 100dvh;
+    padding: 0 var(--ez-inset-r) max(12px, env(safe-area-inset-bottom)) var(--ez-inset-l);
+  }
+}
+
+/* 16 px stops Safari from zooming into focused fields (also phones in landscape);
+   !important beats the components' scoped `font: inherit` / smaller sizes. */
+@media (max-width: 699.98px), (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 
@@ -38,7 +68,7 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ez-chart-1);
+  outline: 2px solid var(--ez-accent);
   outline-offset: 2px;
   border-radius: 2px;
 }

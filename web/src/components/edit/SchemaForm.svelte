@@ -5,6 +5,7 @@
   import Self from './SchemaForm.svelte'
   import { isSecretKey, validateField, type Field } from '../../lib/schemaform'
   import { S4 } from '../../lib/strings_m4'
+  import { S5 } from '../../lib/strings_m5'
 
   type Obj = Record<string, unknown>
 
@@ -94,6 +95,9 @@
           />
           <span>{f.label}</span>
         </label>
+      {:else if f.kind === 'readonly'}
+        <span class="ro">{f.label}</span>
+        <p class="hint">{f.key === 'theme' ? S5.themeObjectHint : S5.readonlyHint}</p>
       {:else if f.kind === 'object'}
         <fieldset>
           <legend>{f.label}</legend>
@@ -240,6 +244,14 @@
   .hint {
     color: var(--ez-muted);
   }
+  p.hint {
+    margin: 0;
+    font-size: 12px;
+  }
+  .ro {
+    font-size: 12px;
+    color: var(--ez-text);
+  }
   input[type='text'],
   input[type='number'],
   select {
@@ -249,7 +261,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 8px;
+    padding: 0 var(--ez-space-2);
     width: 100%;
     min-width: 0;
   }
@@ -260,7 +272,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     margin: 0;
-    padding: 8px 10px 10px;
+    padding: var(--ez-space-2) var(--ez-space-2) var(--ez-space-3);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -273,7 +285,7 @@
   }
   .item {
     border-top: 1px solid var(--ez-line);
-    padding-top: 8px;
+    padding-top: var(--ez-space-2);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -303,7 +315,7 @@
     border-radius: var(--ez-radius);
     min-height: 28px;
     min-width: 28px;
-    padding: 0 8px;
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
     align-self: flex-start;
   }
@@ -315,5 +327,21 @@
     margin: 0;
     font-size: 12px;
     color: var(--ez-bad);
+  }
+  @media (pointer: coarse) {
+    .check {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    input[type='text'],
+    input[type='number'],
+    select {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    .mini {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

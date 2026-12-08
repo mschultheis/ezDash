@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
@@ -26,8 +27,8 @@ const (
 	RoleEditor Role = "editor"
 )
 
-// Principal is the identity behind a request. Method is "proxy", "login" or
-// "" (anonymous). Nonce is the per-login random value bound into CSRF tokens.
+// Principal is the identity behind a request. Method is "proxy", "login",
+// "kiosk" or "" (anonymous). Nonce is the per-login random value bound into CSRF tokens.
 type Principal struct {
 	User   string
 	Groups []string
@@ -43,6 +44,7 @@ type Service struct {
 	key      []byte
 	now      func() time.Time
 	lim      *limiter
+	kiosk    atomic.Pointer[kioskStore] // nil until EnableKiosk
 
 	mu        sync.Mutex // guards the password hash cache
 	hashRef   string
@@ -81,7 +83,7 @@ func (s *Service) Configured() bool {
 }
 
 // Identify returns the principal for r: trusted proxy header first, then the
-// session cookie, else anonymous.
+// session cookie, then the kiosk cookie, else anonymous.
 func (s *Service) Identify(r *http.Request) Principal {
 	cfg := s.config()
 	if cfg == nil {
@@ -91,6 +93,9 @@ func (s *Service) Identify(r *http.Request) Principal {
 		return p
 	}
 	if p, ok := s.identifyCookie(cfg, r); ok {
+		return p
+	}
+	if p, ok := s.identifyKiosk(r); ok {
 		return p
 	}
 	return anonymous(cfg)

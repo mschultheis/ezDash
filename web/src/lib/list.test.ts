@@ -14,6 +14,8 @@ const tile = {
   range: 0,
   series: [],
   values: [{ label: 'cfg', unit: '%' }],
+  mobile: null,
+  keywords: [],
 } satisfies TileDef
 
 const state = (values: TileState['values']): TileState => ({

@@ -31,13 +31,17 @@ const tile = (id: string): TileState => ({ id, status: 'ok', updated: 1, stale: 
 
 function setup() {
   const doc = new FakeDoc()
-  const opts = { onState: vi.fn(), onConfig: vi.fn(), onStatus: vi.fn() }
+  const win = new EventTarget()
+  const opts = { onState: vi.fn(), onConfig: vi.fn(), onStatus: vi.fn(), onResume: vi.fn() }
   const dispose = connect(opts, {
     EventSource: FakeES as unknown as typeof EventSource,
     doc: doc as unknown as Document,
+    win: win as unknown as Window,
   })
-  return { doc, opts, dispose }
+  return { doc, win, opts, dispose }
 }
+
+const pageshow = (persisted: boolean) => Object.assign(new Event('pageshow'), { persisted })
 
 beforeEach(() => {
   resetReloadGuard()
@@ -207,4 +211,49 @@ test('stream error with thrown fetch or 5xx does not reload', async () => {
   await vi.advanceTimersByTimeAsync(0)
   expect(f).toHaveBeenCalledTimes(2)
   expect(reload).not.toHaveBeenCalled()
+})
+
+test('pageshow from the back/forward cache reconnects at once and calls onResume once', () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => [] }))
+  const { win, opts } = setup()
+  FakeES.instances[0].onerror?.()
+  win.dispatchEvent(pageshow(true))
+  expect(FakeES.instances).toHaveLength(2)
+  expect(FakeES.instances[0].closed).toBe(true)
+  expect(opts.onResume).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(60000) // the pending backoff timer is gone
+  expect(FakeES.instances).toHaveLength(2)
+})
+
+test('pageshow without persisted (first load) does nothing', () => {
+  const { win, opts } = setup()
+  win.dispatchEvent(pageshow(false))
+  expect(FakeES.instances).toHaveLength(1)
+  expect(opts.onResume).not.toHaveBeenCalled()
+})
+
+test('online reconnects at once and calls onResume once', () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => [] }))
+  const { win, opts } = setup()
+  win.dispatchEvent(new Event('online'))
+  expect(FakeES.instances).toHaveLength(2)
+  expect(opts.onResume).toHaveBeenCalledTimes(1)
+})
+
+test('visible calls onResume after reconnecting', () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => [] }))
+  const { doc, opts } = setup()
+  opts.onResume.mockImplementation(() => expect(FakeES.instances).toHaveLength(2))
+  doc.visibilityState = 'visible'
+  doc.dispatchEvent(new Event('visibilitychange'))
+  expect(opts.onResume).toHaveBeenCalledTimes(1)
+})
+
+test('disposer removes the pageshow and online listeners', () => {
+  const { win, opts, dispose } = setup()
+  dispose()
+  win.dispatchEvent(pageshow(true))
+  win.dispatchEvent(new Event('online'))
+  expect(FakeES.instances).toHaveLength(1)
+  expect(opts.onResume).not.toHaveBeenCalled()
 })

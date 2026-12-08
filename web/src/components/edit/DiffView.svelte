@@ -1,7 +1,8 @@
 <script lang="ts">
   // Line diff of two texts (lib/diff.ts); text only, never HTML.
-  import { lineDiff } from '../../lib/diff'
+  import { lineDiff, lineEndingOnly } from '../../lib/diff'
   import { S4 } from '../../lib/strings_m4'
+  import { S5 } from '../../lib/strings_m5'
 
   interface Props {
     a: string
@@ -12,10 +13,11 @@
 
   const lines = $derived(lineDiff(a, b))
   const same = $derived(lines.every((l) => l.op === ' '))
+  const eolOnly = $derived(same && lineEndingOnly(a, b))
 </script>
 
 <div class="diff" role="region" aria-label={S4.diff}>
-  <p class="legend">{same ? S4.noChanges : legend}</p>
+  <p class="legend">{eolOnly ? S5.lineEndingsOnly : same ? S4.noChanges : legend}</p>
   <pre>{#each lines as l, i (i)}<span class="l" class:add={l.op === '+'} class:del={l.op === '-'}
         >{l.op === '-' ? '−' : l.op} {l.text}</span>{/each}</pre>
 </div>
@@ -34,7 +36,7 @@
   }
   pre {
     margin: 0;
-    padding: 6px 0;
+    padding: var(--ez-space-2) 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11.5px;
     line-height: 1.45;
@@ -46,7 +48,7 @@
   }
   .l {
     display: block;
-    padding: 0 8px;
+    padding: 0 var(--ez-space-2);
     white-space: pre;
     min-width: max-content;
   }

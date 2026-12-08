@@ -20,7 +20,6 @@ import (
 	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/secrets"
-	"github.com/mschultheis/ezdash/internal/theme"
 )
 
 func init() {
@@ -93,7 +92,9 @@ type Server struct {
 	nextSub int
 
 	tmu       sync.Mutex
-	themeLast string // last theme load outcome that was logged ("name\x00err")
+	themeLast map[string]string // theme name -> last logged load outcome
+
+	m5 m5State
 }
 
 // New builds the handler. static is the frontend file system (rooted at the
@@ -157,12 +158,15 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 // Dashboard JSON: layout only, never sources, queries, URLs or headers.
 type dashboard struct {
-	Title       string  `json:"title"`
-	Theme       string  `json:"theme"`
-	NoAuth      bool    `json:"noAuth"`
-	NoAuthAck   bool    `json:"noAuthAcknowledged"` // auth.mode: none – no banner
-	ConfigError *string `json:"configError"`
-	Pages       []dPage `json:"pages"`
+	Title       string            `json:"title"`
+	Theme       string            `json:"theme"`
+	NoAuth      bool              `json:"noAuth"`
+	NoAuthAck   bool              `json:"noAuthAcknowledged"` // auth.mode: none – no banner
+	ConfigError *string           `json:"configError"`
+	ThemeError  *string           `json:"themeError"`
+	Pages       []dPage           `json:"pages"`
+	Kiosks      map[string]dKiosk `json:"kiosks"`
+	Search      dSearch           `json:"search"`
 }
 
 type dPage struct {
@@ -177,17 +181,19 @@ type dGroup struct {
 }
 
 type dTile struct {
-	ID        string  `json:"id"`
-	Title     string  `json:"title"`
-	Icon      string  `json:"icon"`
-	Href      string  `json:"href"`
-	Widget    string  `json:"widget"`
-	W         int     `json:"w"`
-	H         int     `json:"h"`
-	Sparkline bool    `json:"sparkline"`
-	Range     int64   `json:"range"` // seconds, 0 = widget default
-	Series    []dBind `json:"series"`
-	Values    []dBind `json:"values"`
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Icon      string   `json:"icon"`
+	Href      string   `json:"href"`
+	Widget    string   `json:"widget"`
+	W         int      `json:"w"`
+	H         int      `json:"h"`
+	Sparkline bool     `json:"sparkline"`
+	Range     int64    `json:"range"` // seconds, 0 = widget default
+	Series    []dBind  `json:"series"`
+	Values    []dBind  `json:"values"`
+	Mobile    *dMobile `json:"mobile"`
+	Keywords  []string `json:"keywords"`
 }
 
 type dBind struct {
@@ -204,7 +210,7 @@ func binds(bs []config.Binding) []dBind {
 }
 
 func buildDashboard(c *config.Config, loadErr error) dashboard {
-	d := dashboard{NoAuth: true, Pages: []dPage{}}
+	d := dashboard{NoAuth: true, Pages: []dPage{}, Kiosks: map[string]dKiosk{}}
 	if loadErr != nil {
 		msg := secrets.RedactAll(loadErr.Error(), secrets.ProcessValues())
 		d.ConfigError = &msg
@@ -213,6 +219,10 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 		return d
 	}
 	d.Title, d.Theme = c.Settings.Title, c.Settings.Theme
+	d.Search = dSearch{URL: c.Settings.Search.URL}
+	for n, k := range c.Kiosks {
+		d.Kiosks[n] = kioskJSON(k)
+	}
 	for _, p := range c.Pages {
 		dp := dPage{Name: p.Name, Groups: []dGroup{}}
 		for _, g := range p.Groups {
@@ -223,6 +233,7 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 					W: t.Size.W, H: t.Size.H, Sparkline: t.Sparkline,
 					Range:  int64(t.Range / time.Second),
 					Series: binds(t.Series), Values: binds(t.Values),
+					Mobile: mobileJSON(t.Mobile), Keywords: keywordsJSON(t.Keywords),
 				})
 			}
 			dp.Groups = append(dp.Groups, dg)
@@ -236,6 +247,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	c, err := s.cfg.Current()
 	d := buildDashboard(c, err)
 	s.applyAuth(&d, r)
+	s.applyThemeError(&d, c, r)
 	w.Header().Set("Cache-Control", "no-cache")
 	writeJSON(w, http.StatusOK, d)
 }
@@ -281,36 +293,33 @@ func (s *Server) handleReady(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("ok"))
 }
 
-func (s *Server) handleTheme(w http.ResponseWriter, _ *http.Request) {
-	name := defaultTheme
-	if c, _ := s.cfg.Current(); c != nil && c.Settings.Theme != "" {
-		name = c.Settings.Theme
-	}
-	t, err := theme.Load(name, s.configDir)
-	s.logTheme(name, err)
-	if err != nil {
-		if t, err = theme.Builtin(defaultTheme); err != nil {
-			http.Error(w, "theme unavailable", http.StatusInternalServerError)
-			return
-		}
+func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	css, ok := s.themeCSS(name, r.URL.Query().Has("name"))
+	if !ok {
+		http.Error(w, "invalid theme name", http.StatusBadRequest)
+		return
 	}
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write([]byte(t.CSS()))
+	_, _ = w.Write([]byte(css))
 }
 
-// logTheme logs a theme load failure once per distinct (name, error) outcome.
+// logTheme logs a theme load failure once per distinct error per theme name.
 func (s *Server) logTheme(name string, err error) {
-	key := name
+	out := ""
 	if err != nil {
-		key += "\x00" + err.Error()
+		out = err.Error()
 	}
 	s.tmu.Lock()
-	changed := key != s.themeLast
-	s.themeLast = key
+	if s.themeLast == nil {
+		s.themeLast = map[string]string{}
+	}
+	changed := out != s.themeLast[name]
+	s.themeLast[name] = out
 	s.tmu.Unlock()
 	if changed && err != nil {
-		s.log.Error("theme load failed, using built-in graphite", "theme", name, "err", err)
+		s.log.Error("theme load failed", "theme", name, "err", err)
 	}
 }
 
@@ -319,6 +328,12 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 	if name != "" && name != "index.html" && path.Base(name) != ".placeholder" && s.static != nil {
 		if fi, err := fs.Stat(s.static, name); err == nil && fi.Mode().IsRegular() {
+			switch {
+			case name == "sw.js": // the browser must see a new worker at once
+				w.Header().Set("Cache-Control", "no-cache")
+			case strings.HasPrefix(name, "assets/"): // content-hashed build output
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
 			http.ServeFileFS(w, r, s.static, name)
 			return
 		}

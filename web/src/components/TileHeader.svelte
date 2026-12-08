@@ -26,7 +26,7 @@
   )
 </script>
 
-<header class="hd">
+<header class="hd ez-tile-header">
   {#if link}
     <a class="id" href={link} target="_blank" rel="noopener">
       <span class="ic" aria-hidden="true">{ic}</span><span class="nm">{title}</span>
@@ -58,11 +58,34 @@
     color: inherit;
     text-decoration: none;
   }
-  a.id:hover .nm,
   a.id:focus-visible .nm {
     text-decoration: underline;
     text-decoration-color: var(--ez-muted);
     text-underline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    a.id {
+      position: relative;
+      z-index: 1;
+    }
+    /* 44 px touch target. The tile clips overflow, so it reaches up only into
+       the tile's top padding (--tile-pad-y, set by Tile) and the rest downwards. */
+    a.id::after {
+      content: '';
+      position: absolute;
+      left: -6px;
+      right: -6px;
+      top: calc(-1 * min(13px, var(--tile-pad-y, 0px)));
+      height: 44px;
+      min-width: 44px;
+    }
+  }
+  @media (hover: hover) {
+    a.id:hover .nm {
+      text-decoration: underline;
+      text-decoration-color: var(--ez-muted);
+      text-underline-offset: 2px;
+    }
   }
   .ic {
     width: 18px;

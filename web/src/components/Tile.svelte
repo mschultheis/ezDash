@@ -6,8 +6,10 @@
   import ListWidget from './widgets/ListWidget.svelte'
   import StatWidget from './widgets/StatWidget.svelte'
   import TimeseriesWidget from './widgets/TimeseriesWidget.svelte'
-  import { mobileSpan } from '../lib/size'
+  import type { MobileLayout } from '../lib/size'
   import { ago, S } from '../lib/strings'
+  import { S5 } from '../lib/strings_m5'
+  import { openDetailFromTap } from '../lib/detail'
   import type { TileDef, TileState } from '../lib/types'
 
   interface Props {
@@ -17,20 +19,55 @@
     now: number
     /** edit-mode layer over the tile */
     overlay?: Snippet
+    /** placement in the phone grid (applies below 700 px) */
+    layout?: MobileLayout
+    /** compact phone layout is active: widgets get the capped height */
+    phone?: boolean
+    /** click/tap on the tile (not on its links or buttons) opens the detail view */
+    onopen?: () => void
+    /** kiosk: larger figures (--ez-stat-scale) */
+    variant?: 'normal' | 'kiosk'
   }
-  let { tile, state, now, overlay }: Props = $props()
+  let { tile, state, now, overlay, layout, phone = false, onopen, variant = 'normal' }: Props = $props()
+
+  function onclick(e: MouseEvent) {
+    if (!onopen || !(e.target instanceof Element) || !openDetailFromTap(e.target)) return
+    // Selecting text with the mouse is no click on the tile.
+    if (window.getSelection?.()?.toString()) return
+    onopen()
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (!onopen || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+    e.preventDefault()
+    onopen()
+  }
+
+  // Hidden on phones but rendered (edit mode): dimmed with a hint.
+  const offPhone = $derived(phone && !!layout?.hide)
+  // Widgets size themselves from tile.h; on phones that is the capped row count.
+  const view = $derived(phone && layout ? { ...tile, h: layout.rows } : tile)
 
   const stale = $derived(!!state?.stale)
   const age = $derived(stale && state && state.updated > 0 ? ago(now - state.updated) : undefined)
 </script>
 
+<!-- Keyboard: the focusable tile opens with Enter/Space (onkeydown). -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <section
-  class="tile"
+  class="tile ez-tile"
+  class:openable={!!onopen}
+  tabindex={onopen ? 0 : undefined}
+  {onclick}
+  {onkeydown}
   class:stale
+  class:off-phone={offPhone}
+  class:kiosk={variant === 'kiosk'}
   aria-label={tile.title}
   style:--w={tile.w}
   style:--h={tile.h}
-  style:--mw={mobileSpan(tile.w)}
+  style:--ms={layout?.span ?? 6}
+  style:--mr={layout?.rows ?? tile.h}
 >
   <TileHeader
     title={tile.title}
@@ -42,21 +79,22 @@
     message={state?.message}
     showDot={tile.widget !== 'link'}
   />
-  <div class="body">
+  <div class="body ez-tile-body">
     {#if tile.widget === 'stat'}
-      <StatWidget {tile} {state} />
+      <StatWidget tile={view} {state} {phone} />
     {:else if tile.widget === 'timeseries'}
-      <TimeseriesWidget {tile} {state} />
+      <TimeseriesWidget tile={view} {state} />
     {:else if tile.widget === 'status'}
-      <StatusWidget {tile} {state} />
+      <StatusWidget tile={view} {state} />
     {:else if tile.widget === 'list'}
-      <ListWidget {tile} {state} />
+      <ListWidget tile={view} {state} />
     {:else if tile.widget === 'link'}
-      <LinkWidget {tile} />
+      <LinkWidget tile={view} />
     {:else}
       <span class="muted">{S.unknownWidget(tile.widget)}</span>
     {/if}
   </div>
+  {#if offPhone}<span class="off-hint">{S5.hiddenOnPhone}</span>{/if}
   {@render overlay?.()}
 </section>
 
@@ -67,13 +105,15 @@
     background: var(--ez-tile);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: 10px 12px;
+    padding: var(--ez-pad-y) var(--ez-pad-x);
     min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
     position: relative;
+    /* top padding, read by the tile header's touch target */
+    --tile-pad-y: var(--ez-pad-y);
   }
   .body {
     flex: 1 1 auto;
@@ -92,10 +132,46 @@
   .muted {
     color: var(--ez-muted);
   }
+  /* Kiosk: figures readable from a distance; the kiosk screen places the tile. */
+  .tile.kiosk {
+    --ez-stat-scale: 1.6;
+    grid-column: auto;
+    grid-row: auto;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .tile.kiosk :global(.ez-stat .v) {
+    font-size: calc(1em * var(--ez-stat-scale));
+  }
+  .tile.kiosk :global(.ez-stat.big .v) {
+    font-size: calc(22px * var(--ez-stat-scale));
+  }
+  .tile.kiosk :global(.ez-stat .unit) {
+    font-size: calc(12px * var(--ez-stat-scale));
+  }
+  @media (hover: hover) {
+    .openable {
+      cursor: pointer;
+    }
+  }
+  .off-phone {
+    opacity: 0.5;
+  }
+  .off-hint {
+    position: absolute;
+    left: var(--ez-pad-x-c);
+    bottom: 2px;
+    font-size: 11px;
+    color: var(--ez-muted);
+    pointer-events: none;
+  }
   @media (max-width: 699.98px) {
     .tile {
-      grid-column: span var(--mw);
-      padding: 9px 10px;
+      grid-column: span var(--ms);
+      grid-row: span var(--mr);
+      padding: var(--ez-pad-y-c) var(--ez-pad-x-c);
+      --tile-pad-y: var(--ez-pad-y-c);
     }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -31,6 +31,8 @@ const (
 	paramNamePattern    = `^[a-z_][a-z0-9_]*$`
 	envNamePattern      = `^[A-Z_][A-Z0-9_]*$`
 	sizePattern         = `^(s|m|l|xl|[1-8]x[1-6])$`
+	mobileSizePattern   = `^(s|m|l|[1-6]x[1-4])$`
+	kioskNamePattern    = `^[a-z0-9-]{1,32}$`
 	hrefPattern         = `^[hH][tT][tT][pP][sS]?://[^\s/?#]+\S*$`
 
 	// SecretKeys matches header names whose values may only be secret references.
@@ -214,9 +216,31 @@ func ezdashFile() obj {
 		"type":                 "object",
 		"additionalProperties": false,
 		"properties": obj{
-			"title":            str("Titel"),
-			"theme":            str("Theme"),
+			"title": str("Titel"),
+			"theme": obj{
+				"x-ezdash-label": "Theme",
+				"oneOf": []any{
+					obj{"type": "string"},
+					obj{
+						"type":                 "object",
+						"additionalProperties": false,
+						"required":             []any{"dark", "light"},
+						"properties": obj{
+							"dark":  str("Dunkles Theme"),
+							"light": str("Helles Theme"),
+						},
+					},
+				},
+			},
 			"default_interval": duration("Standard-Intervall"),
+			"search": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Websuche",
+				"properties": obj{
+					"url": obj{"type": "string", "pattern": hrefPattern, "x-ezdash-label": "Such-URL (mit {q})"},
+				},
+			},
 			"auth": obj{
 				"type":                 "object",
 				"additionalProperties": false,
@@ -312,6 +336,12 @@ func dashboardFile() obj {
 		"additionalProperties": false,
 		"properties": obj{
 			"pages": obj{"type": "array", "items": obj{"$ref": "#/$defs/page"}},
+			"kiosks": obj{
+				"type":                 "object",
+				"propertyNames":        obj{"pattern": kioskNamePattern},
+				"additionalProperties": obj{"$ref": "#/$defs/kiosk"},
+				"x-ezdash-label":       "Kiosk-Profile",
+			},
 		},
 		"$defs": obj{
 			"page": obj{
@@ -332,6 +362,17 @@ func dashboardFile() obj {
 				},
 			},
 			"tile": Tile(),
+			"kiosk": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"properties": obj{
+					"pages":          strList("Seiten"),
+					"interval":       duration("Seitenwechsel"),
+					"pause":          duration("Pause nach Antippen"),
+					"detail_timeout": duration("Detailansicht schließt nach"),
+					"rows":           obj{"type": "integer", "minimum": 0, "maximum": 12, "x-ezdash-label": "Zeilen"},
+				},
+			},
 		},
 	}
 }

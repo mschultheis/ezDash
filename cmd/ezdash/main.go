@@ -95,6 +95,9 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if err := authSvc.EnableKiosk(filepath.Join(configDir, ".ezdash", "kiosk-tokens.json")); err != nil {
+		return err
+	}
 	if authSvc.NoAuthAcknowledged() {
 		log.Info("authentication disabled on purpose (auth.mode: none); dashboard is viewable by anyone who can reach it, editing is disabled")
 	}

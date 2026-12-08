@@ -219,6 +219,9 @@ just image   # multi-arch (amd64 + arm64) container build
 - [Operations](docs/operations.md): environment variables, metrics, logs, proxies, volumes
 - [Integrations](docs/integrations.md): ready-made widget templates for common services
 - [Authentication and editor](docs/auth-and-editor.md): roles, proxy and login, editing, rollback
+- [Theming](docs/theming.md): theme files, `theme: {dark, light}`, `?theme=`, `custom.css`
+- [Kiosk](docs/kiosk.md): wall-display profiles, tokens, touch operation
+- [Mobile, search and offline](docs/mobile.md): compact view, `mobile:`, `keywords:`, PWA
 
 ## History, http, script, list
 

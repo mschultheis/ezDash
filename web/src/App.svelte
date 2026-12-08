@@ -1,23 +1,30 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import Banner from './components/Banner.svelte'
   import Grid from './components/Grid.svelte'
   import Header from './components/Header.svelte'
   import Login from './components/Login.svelte'
   import PageBar from './components/PageBar.svelte'
+  import SearchBox from './components/SearchBox.svelte'
+  import SearchResults from './components/SearchResults.svelte'
+  import TileDetail from './components/TileDetail.svelte'
   import EditBar from './components/edit/EditBar.svelte'
   import TileEditor from './components/edit/TileEditor.svelte'
   import SourcesEditor from './components/edit/SourcesEditor.svelte'
   import FileEditor from './components/edit/FileEditor.svelte'
   import HistoryPanel from './components/edit/HistoryPanel.svelte'
+  import KioskTokens from './components/edit/KioskTokens.svelte'
   import ConflictDialog from './components/edit/ConflictDialog.svelte'
-  import { closeConflict, closePanel, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
+  import { closeConflict, closePanel, confirmDone, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
   import { getDashboard, getState } from './lib/api'
   import { AUTH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, getMe, logout } from './lib/auth'
+  import { needsLoad, offline } from './lib/offline.svelte'
   import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
   import { S4 } from './lib/strings_m4'
+  import { DEFAULT_SEARCH_URL, isSlashShortcut, searchAction, searchTiles, webQuery, webSearchURL } from './lib/search'
   import { connect } from './lib/stream'
+  import { reloadTheme } from './lib/theme'
   import {
     ConflictError,
     canOpenTile,
@@ -58,6 +65,13 @@
   let authError = $state<string | null>(null)
   let sessionExpired = $state(false)
   let pageName = $state<string | null>(readPage())
+  /** tile shown in the detail view (view mode only) */
+  let detailId = $state<string | null>(null)
+
+  /** search box open; the text shows results instead of the page */
+  let searchOpen = $state(false)
+  let query = $state('')
+  let searchBox = $state<{ focus: () => void } | null>(null)
 
   function readPage(): string | null {
     try {
@@ -84,6 +98,48 @@
   })
   const shown = $derived(preview ?? dashboard)
   const page = $derived(shown?.pages[pageIdx] ?? null)
+
+  // Detail view: the tile of the shown page; gone (config change) or edit mode closes it.
+  // Any page of the dashboard: search results link to tiles of other pages.
+  const detailTile = $derived.by(() => {
+    if (!detailId || editing || !shown) return null
+    for (const p of shown.pages) for (const g of p.groups) for (const t of g.tiles) if (t.id === detailId) return t
+    return null
+  })
+  $effect(() => {
+    if (detailId && !detailTile) detailId = null
+  })
+
+  // Search is a view-mode feature: editing closes it.
+  const searching = $derived(searchOpen && !editing && query.trim() !== '')
+  const hits = $derived(dashboard && searching && !query.trim().startsWith('?') ? searchTiles(dashboard, query) : [])
+
+  function closeSearch() {
+    const hadFocus = !!document.activeElement?.closest('.ez-search')
+    searchOpen = false
+    query = ''
+    // Esc/close: hand focus back to the header button that opened the search.
+    if (hadFocus) void tick().then(() => document.querySelector<HTMLElement>('.ez-header .search')?.focus())
+  }
+  $effect(() => {
+    if (editing && searchOpen) closeSearch()
+  })
+
+  /** Enter: first hit opens its detail view; no hit or "?" prefix = web search. */
+  function submitSearch() {
+    const a = searchAction(query, hits.length)
+    if (a === 'first') detailId = hits[0].tile.id
+    else if (a === 'web')
+      window.open(webSearchURL(dashboard?.search.url || DEFAULT_SEARCH_URL, webQuery(query)), '_blank', 'noopener')
+  }
+
+  function onGlobalKey(e: KeyboardEvent) {
+    // Not while a sheet, dialog or the detail view is open, or on the login view.
+    if (e.repeat || e.isComposing || e.defaultPrevented || !isSlashShortcut(e) || editing || sheetOpen || detailId || panels.conflict || needsLogin || !dashboard) return
+    e.preventDefault()
+    if (searchOpen) searchBox?.focus()
+    else searchOpen = true
+  }
 
   // States of the tiles that exist in the current dashboard (all pages).
   const dashboardStates = $derived.by(() => {
@@ -157,6 +213,14 @@
 
   let stopStreamFn: (() => void) | null = null
 
+  // "live" arrives with every state event: one load at a time is enough.
+  let liveLoad = false
+  function loadOnLive() {
+    if (liveLoad) return
+    liveLoad = true
+    void load().finally(() => (liveLoad = false))
+  }
+
   function stopStream() {
     stopStreamFn?.()
     stopStreamFn = null
@@ -171,16 +235,22 @@
         lastEvent = Date.now()
       },
       onConfig() {
+        reloadTheme()
         void load()
+      },
+      onResume() {
+        if (me?.role !== 'none') void load() // a view left in the background is stale
       },
       onStatus(s) {
         conn = s
         if (s !== 'live') return
         // Initial loads failed (server down at start): retry once the stream is back.
+        // Also reload a view from the offline cache: connectivity may return without
+        // an `online` event (VPN up, server restart).
         if (!me) void loadMe().then(() => {
-          if (me && me.role !== 'none' && !dashboard) void load()
+          if (me && me.role !== 'none' && needsLoad(!!dashboard)) loadOnLive()
         })
-        else if (!dashboard && me.role !== 'none') void load()
+        else if (me.role !== 'none' && needsLoad(!!dashboard)) loadOnLive()
       },
     })
   }
@@ -306,18 +376,30 @@
   })
 </script>
 
-<div class="app" class:sheet={editing && !!editTarget && !!editSchema}>
+<svelte:window onkeydown={onGlobalKey} />
+
+<div class="app ez-app" class:sheet={editing && !!editTarget && !!editSchema}>
   <Header
     title={dashboard?.title || 'ezDash'}
     states={dashboardStates}
     {conn}
     {lastEvent}
+    offline={offline.value}
     {me}
     {editing}
     oneditrequest={() => (editRequested = !editRequested)}
     onlogin={() => (showLogin = true)}
     onlogout={doLogout}
-  />
+    onsearch={dashboard && !editing && !needsLogin
+      ? () => (searchOpen ? searchBox?.focus() : (searchOpen = true))
+      : undefined}
+  >
+    {#snippet nav()}
+      {#if dashboard && dashboard.pages.length > 1 && !(needsLogin && me)}
+        <PageBar pages={dashboard.pages} active={pageIdx} onselect={selectPage} />
+      {/if}
+    {/snippet}
+  </Header>
   {#if sessionExpired}
     <div class="autherr expired" role="alert">
       <span>{S4.sessionExpired}</span>
@@ -332,7 +414,10 @@
       onsources={editSchema ? () => showPanel('sources') : undefined}
       onfiles={() => showPanel('files')}
       onhistory={() => showPanel('history')}
-      ondone={() => (editRequested = false)}
+      onkiosk={me?.role === 'editor' ? () => showPanel('kiosk') : undefined}
+      ondone={() => {
+        if (confirmDone()) editRequested = false
+      }}
     />
     {#if editError}<p class="autherr" role="alert">{editError}</p>{/if}
   {/if}
@@ -347,16 +432,20 @@
     noAuth={dashboard?.noAuth ?? false}
     noAuthAcknowledged={dashboard?.noAuthAcknowledged ?? false}
     configError={dashboard?.configError ?? null}
+    themeError={dashboard?.themeError ?? null}
     hasValidConfig={(dashboard?.pages.length ?? 0) > 0}
     {loadError}
     onedit={degradedEditor && !panels.open ? () => openPanel('files', fileOfError(dashboard?.configError)) : undefined}
   />
-  {#if dashboard && dashboard.pages.length > 1}
-    <PageBar pages={dashboard.pages} active={pageIdx} onselect={selectPage} />
+  {#if searchOpen && !editing}
+    <SearchBox bind:this={searchBox} bind:query onsubmit={submitSearch} onclose={closeSearch} />
+  {/if}
+  {#if searching && dashboard}
+    <SearchResults {query} {hits} {states} ondetail={(id) => (detailId = id)} />
   {/if}
   {#if page}
     {#key pageIdx}
-      <Grid
+      {#if !searching}<Grid
         {page}
         {states}
         {editing}
@@ -370,8 +459,14 @@
         }}
         onmove={moveTo}
         onresize={resizeTo}
-      />
+        ondetail={(id) => (detailId = id)}
+      />{/if}
     {/key}
+    {#if detailTile}
+      {#key `${detailTile.id}|${detailTile.widget}|${detailTile.sparkline}|${detailTile.series.length}`}
+        <TileDetail tile={detailTile} state={states[detailTile.id]} onclose={() => (detailId = null)} />
+      {/key}
+    {/if}
   {:else if !dashboard && !loadError}
     <p class="muted">{S.loading}</p>
   {/if}
@@ -397,6 +492,8 @@
       <FileEditor file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
     {:else if panels.open === 'history' && editing}
       <HistoryPanel file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {:else if panels.open === 'kiosk' && editing && me?.role === 'editor'}
+      <KioskTokens kiosks={dashboard?.kiosks ?? {}} onclose={closePanel} />
     {/if}
   {/key}
   {#if panels.conflict}
@@ -434,10 +531,16 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 28px;
-    padding: 0 10px;
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   .muted {
     color: var(--ez-muted);
+  }
+  @media (pointer: coarse) {
+    .expired button {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

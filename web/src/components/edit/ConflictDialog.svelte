@@ -65,17 +65,18 @@
     z-index: 50;
     display: grid;
     place-items: center;
-    padding: 16px;
+    padding: var(--ez-space-4);
     background: color-mix(in srgb, var(--ez-page) 70%, transparent);
   }
   .dialog {
     width: min(720px, 100%);
     max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 14px;
+    padding: var(--ez-space-4);
     background: var(--ez-tile);
     color: var(--ez-text);
     border: 1px solid var(--ez-bad);
@@ -107,12 +108,12 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 10px;
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   .primary {
-    border-color: var(--ez-chart-1);
-    color: var(--ez-chart-1);
+    border-color: var(--ez-accent);
+    color: var(--ez-accent);
   }
   @media (max-width: 699.98px) {
     .backdrop {
@@ -122,10 +123,17 @@
     .dialog {
       width: 100%;
       max-height: 100vh;
+      max-height: 100dvh;
       border: 0;
       border-radius: 0;
       padding-top: calc(14px + env(safe-area-inset-top));
       padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    }
+  }
+  @media (pointer: coarse) {
+    button {
+      min-height: 44px;
+      min-width: 44px;
     }
   }
 </style>

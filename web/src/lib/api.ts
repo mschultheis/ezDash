@@ -1,8 +1,17 @@
 import { handleAuthLost } from './auth'
+import { offline } from './offline.svelte'
+import { isOfflineResponse } from './pwa'
 import type { Dashboard, RangeResult, TileState } from './types'
 
 async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { headers: { Accept: 'application/json' }, signal, redirect: 'manual' })
+  let res: Response
+  try {
+    res = await fetch(url, { headers: { Accept: 'application/json' }, signal, redirect: 'manual' })
+  } catch (e) {
+    if (e instanceof TypeError) offline.value = true // network down and nothing cached
+    throw e
+  }
+  offline.value = isOfflineResponse(res)
   if (handleAuthLost(res)) throw new Error(res.status === 401 ? 'login required' : 'session expired')
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`.trim()

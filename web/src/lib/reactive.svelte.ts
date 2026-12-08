@@ -27,29 +27,44 @@ export function rangeParam(t: TileDef): string {
 
 /**
  * Graph data of a tile: loaded on mount, reloaded whenever `updated()` changes
- * but at most every 15 s, aborted on unmount.
+ * but at most every 15 s, aborted on unmount. With `range()` (detail view) the
+ * range is selectable: a change reloads at once and drops a pending load.
  */
-export function useRange(tile: TileDef, updated: () => number | undefined) {
+export function useRange(tile: TileDef, updated: () => number | undefined, range?: () => string) {
   let data: RangeResult | null = $state(null)
   let error: string | null = $state(null)
   const id = tile.id
-  const rng = rangeParam(tile)
-  const loader = new Throttled(async (signal) => {
-    try {
-      const r = await getRange(id, rng, signal)
-      if (!signal.aborted) {
-        data = r
-        error = null
+  const fixed = rangeParam(tile)
+  const make = (rng: string) =>
+    new Throttled(async (signal) => {
+      try {
+        const r = await getRange(id, rng, signal)
+        if (!signal.aborted) {
+          data = r
+          error = null
+        }
+      } catch (e) {
+        if (!signal.aborted) error = e instanceof Error ? e.message : String(e)
       }
-    } catch (e) {
-      if (!signal.aborted) error = e instanceof Error ? e.message : String(e)
-    }
-  }, RANGE_REFRESH_MS)
+    }, RANGE_REFRESH_MS)
+  let current = range ? '' : fixed
+  let loader = range ? null : make(fixed)
   $effect(() => {
     updated()
+    const rng = range ? range() : fixed
+    if (rng !== current || !loader) {
+      loader?.dispose()
+      // Another range: never show the old graph under the new choice.
+      if (current) {
+        data = null
+        error = null
+      }
+      current = rng
+      loader = make(rng)
+    }
     loader.trigger()
   })
-  $effect(() => () => loader.dispose())
+  $effect(() => () => loader?.dispose())
   return {
     get data() {
       return data

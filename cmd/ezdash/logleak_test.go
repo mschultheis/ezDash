@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -218,6 +220,41 @@ func leakScenario(t *testing.T, format string) {
 	// The login scenario only checks the HTTP response: the login handler
 	// does not log, so there is nothing of it in the buffer to inspect.
 
+	// Kiosk tokens: create one, log in with it and with a wrong token, revoke
+	// it, then start on a malformed store that contains the token and its
+	// hash (the one kiosk path that logs). Neither may reach the log.
+	kioskFile := filepath.Join(root, "kiosk-tokens.json")
+	if err := authSvc.EnableKiosk(kioskFile); err != nil {
+		t.Fatal(err)
+	}
+	kt, kioskToken, err := authSvc.CreateKioskToken("Rack", "rack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kioskSum := sha256.Sum256([]byte(kioskToken))
+	kioskHash := hex.EncodeToString(kioskSum[:])
+	for _, c := range []struct {
+		token string
+		want  int
+	}{{kioskToken, http.StatusNoContent}, {kioskToken[:len(kioskToken)-1] + "x", http.StatusUnauthorized}} {
+		kb, _ := json.Marshal(map[string]string{"token": c.token})
+		kreq := httptest.NewRequest("POST", "/api/kiosk/session", bytes.NewReader(kb))
+		kreq.Header.Set("Content-Type", "application/json")
+		kreq.RemoteAddr = "192.168.1.6:4000"
+		krec := httptest.NewRecorder()
+		authSvc.KioskSessionHandler().ServeHTTP(krec, kreq)
+		if krec.Code != c.want {
+			t.Fatalf("kiosk login status = %d, want %d", krec.Code, c.want)
+		}
+	}
+	if err := authSvc.RevokeKioskToken(kt.ID); err != nil {
+		t.Fatal(err)
+	}
+	leakWrite(t, kioskFile, `{"version":1,"tokens":[{"id":"zz","hash":"`+kioskHash+`","token":"`+kioskToken+`"`, 0o600)
+	if err := authSvc.EnableKiosk(kioskFile); err != nil {
+		t.Fatal(err)
+	}
+
 	// Config reload with an invalid file (a pasted secret in a bad field).
 	reloaded := make(chan struct{}, 1)
 	wctx, wcancel := context.WithCancel(context.Background())
@@ -260,6 +297,16 @@ func leakScenario(t *testing.T, format string) {
 		if !logged(out, c.source, c.msg) {
 			t.Errorf("no %q line for source %s:\n%s", c.msg, c.source, out)
 		}
+	}
+	for _, k := range []string{kioskToken, kioskHash} {
+		for _, f := range forms(k) {
+			if strings.Contains(out, f) {
+				t.Errorf("kiosk token or hash %q leaked into the log:\n%s", f, out)
+			}
+		}
+	}
+	if !strings.Contains(out, "kiosk token store is malformed") {
+		t.Errorf("malformed kiosk store not logged:\n%s", out)
 	}
 	if !strings.Contains(out, "config reload failed") {
 		t.Errorf("config reload failure not logged:\n%s", out)

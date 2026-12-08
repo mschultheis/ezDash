@@ -75,7 +75,7 @@ func (s *Server) editorLock(next http.Handler) http.Handler {
 // publicAPI reports whether an /api/ route (pattern path) is reachable
 // without being a viewer. Every other /api/ route is gated (deny by default).
 func publicAPI(p string) bool {
-	return p == "/api/theme.css" || strings.HasPrefix(p, "/api/auth/") || strings.HasPrefix(p, "/api/schema/")
+	return p == "/api/theme.css" || p == "/api/custom.css" || p == "/api/kiosk/session" || strings.HasPrefix(p, "/api/auth/") || strings.HasPrefix(p, "/api/schema/")
 }
 
 // authGate runs before the mux. It classifies the request by the route
@@ -119,7 +119,8 @@ func (s *Server) applyAuth(d *dashboard, r *http.Request) {
 		return
 	}
 	d.NoAuth = false
-	if d.ConfigError != nil && s.auth.Identify(r).User == "" {
+	// Kiosk displays are unattended screens: they get the anonymous view.
+	if p := s.auth.Identify(r); d.ConfigError != nil && (p.User == "" || p.Method == "kiosk") {
 		msg := redactedConfigError
 		d.ConfigError = &msg
 	}

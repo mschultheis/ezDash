@@ -11,6 +11,7 @@ import (
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/secrets"
+	"github.com/mschultheis/ezdash/internal/theme"
 )
 
 // checkPlaceholder stands in for unset EZDASH_SECRET_* variables under
@@ -48,6 +49,9 @@ func checkConfig(args []string, stdout, stderr io.Writer) int {
 	if err == nil {
 		err = checkSecrets(c, r)
 	}
+	if err == nil {
+		err = checkThemes(c, *dir)
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, "check:", err)
 		return 1
@@ -71,6 +75,25 @@ func checkSecrets(c *config.Config, r secrets.Resolver) error {
 	for _, name := range slices.Sorted(maps.Keys(c.Sources)) {
 		if err := expandAll(reflect.ValueOf(c.Sources[name]), r); err != nil {
 			return fmt.Errorf("sources.%s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// checkThemes loads the configured themes the way the server does, so an
+// unknown name or a broken theme file fails the check instead of silently
+// falling back to graphite at runtime.
+func checkThemes(c *config.Config, dir string) error {
+	keys := []struct{ key, name string }{{"theme", c.Settings.Theme}}
+	if c.Settings.ThemeLight != "" {
+		keys = []struct{ key, name string }{{"theme.dark", c.Settings.Theme}, {"theme.light", c.Settings.ThemeLight}}
+	}
+	for _, k := range keys {
+		if k.name == "" {
+			continue
+		}
+		if _, err := theme.Load(k.name, dir); err != nil {
+			return fmt.Errorf("ezdash.yaml: %s: %w", k.key, err)
 		}
 	}
 	return nil

@@ -58,7 +58,7 @@ enforces NetworkPolicy.
 | `ezdash_source_query_errors_total` | counter | `source`, `kind` |
 | `ezdash_script_run_duration_seconds` | histogram | `source` |
 | `ezdash_script_runs_total` | counter | `source`, `result` (`ok`, `error`, `timeout`) |
-| `ezdash_login_failures_total` | counter | `reason` (`invalid_credentials`, `rate_limited`) |
+| `ezdash_login_failures_total` | counter | `reason` (`invalid_credentials`, `kiosk_invalid`, `rate_limited`) |
 | `ezdash_config_reloads_total` | counter | `result` (`ok`, `error`) |
 | `ezdash_history_series` | gauge | |
 | `ezdash_history_points` | gauge | |
@@ -75,7 +75,7 @@ secret value is redacted from all log output, including its escaped and quoted
 variants, in attribute values as well as attribute keys and group names.
 
 `configError` in `/api/dashboard` depends on the caller. When authentication is
-configured, anonymous callers get only the fixed message
+configured, anonymous callers and kiosk displays get only the fixed message
 `configuration invalid – see server log`. Signed-in users get the real error
 text with secret values redacted. Without any sign-in method everyone sees the
 redacted text.

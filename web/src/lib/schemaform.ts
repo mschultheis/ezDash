@@ -20,7 +20,7 @@ export interface JSONSchema {
   [k: string]: unknown
 }
 
-export type FieldKind = 'text' | 'number' | 'bool' | 'select' | 'list' | 'map' | 'object'
+export type FieldKind = 'text' | 'number' | 'bool' | 'select' | 'list' | 'map' | 'object' | 'readonly'
 
 export interface Field {
   key: string
@@ -39,6 +39,8 @@ export interface Field {
   item?: Field
   /** map: keys whose values are secrets (x-ezdash-secret-keys) */
   secretKeys?: RegExp
+  /** oneOf with a string variant and no type (e.g. theme): text, or readonly when the value is an object */
+  stringOrOther?: boolean
 }
 
 /** Fields that a template tile may override (all others come from the template). */
@@ -94,6 +96,8 @@ function toField(key: string, s: JSONSchema, required: boolean): Field {
       if (typeof k === 'string') f.secretKeys = goRegExp(k)
     }
   }
+  else if (!t && Array.isArray(s.oneOf) && s.oneOf.some((o) => !!o && typeof o === 'object' && (o as JSONSchema).type === 'string'))
+    f.stringOrOther = true
   if (typeof s.pattern === 'string') f.pattern = goRegExp(s.pattern)
   return f
 }
@@ -149,6 +153,8 @@ export function fieldsFor(schema: JSONSchema, value: Record<string, unknown> | n
   )
   // A template tile is defined by its template: show it first.
   if (isTemplate) fields.sort((a, b) => Number(TEMPLATE_FIRST.has(b.key)) - Number(TEMPLATE_FIRST.has(a.key)))
+  // string-or-object properties (theme): an object value is edited in the raw file editor.
+  for (const f of fields) if (f.stringOrOther && v[f.key] && typeof v[f.key] === 'object') f.kind = 'readonly'
   return fields
 }
 

@@ -22,7 +22,7 @@
   const asText = $derived(value == null && !!text)
 </script>
 
-<div class="stat {variant}" class:warn={status === 'warn'} class:bad={status === 'error'}>
+<div class="stat ez-stat {variant}" class:warn={status === 'warn'} class:bad={status === 'error'}>
   {#if label}
     <div class="lbl">
       {#if swatch}<i class="sw" style:background={swatch}></i>{/if}{label}
@@ -88,6 +88,20 @@
   .inline .v {
     flex: none;
     overflow: visible;
+  }
+  /* Compact phone layout: the value comes first, labels at 11 px. */
+  @media (max-width: 699.98px) {
+    .lbl {
+      font-size: 11px;
+    }
+    .stat:not(.inline) {
+      display: flex;
+      flex-direction: column-reverse;
+    }
+    .inline {
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+    }
   }
   .warn .v {
     color: var(--ez-warn);

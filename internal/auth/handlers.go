@@ -161,11 +161,15 @@ func (s *Service) LoginHandler() http.Handler {
 	})
 }
 
-// LogoutHandler serves POST /api/auth/logout: deletes the session cookie.
-// It needs an authenticated caller and the CSRF token.
+// LogoutHandler serves POST /api/auth/logout: deletes the session cookie
+// and the kiosk cookie. It needs an authenticated caller and the
+// CSRF token.
 func (s *Service) LogoutHandler() http.Handler {
 	return s.Require(RoleViewer, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Always both: a session cookie hides a kiosk cookie of the same
+		// browser, which would otherwise sign it in again after logout.
 		s.ClearCookie(w, r)
+		s.ClearKioskCookie(w, r)
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	}))

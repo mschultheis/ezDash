@@ -314,7 +314,8 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	tt := t.Tile
 	out := rawTile{ID: rt.ID, Title: sub(tt.Title), Icon: sub(tt.Icon), Href: sub(tt.Href),
 		Widget: tt.Widget, Size: sub(tt.Size), Sparkline: tt.Sparkline,
-		Range: sub(tt.Range), Interval: sub(tt.Interval)}
+		Range: sub(tt.Range), Interval: sub(tt.Interval),
+		Mobile: rt.Mobile, Keywords: rt.Keywords}
 	if tt.Check != nil {
 		out.Check = &Check{HTTP: sub(tt.Check.HTTP), TCP: sub(tt.Check.TCP)}
 	}

@@ -1,3 +1,4 @@
+import { clearOfflineCache } from './pwa'
 import type { Me } from './types'
 
 export class ApiError extends Error {
@@ -77,6 +78,7 @@ export function handleAuthLost(res: Response): boolean {
   }
   if (res.status === 401) {
     if (current) current = { ...current, user: '', role: 'none', csrf: '' }
+    void clearOfflineCache() // no cached views of a signed-out session
     window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
     return true
   }
@@ -99,7 +101,27 @@ export async function getMe(): Promise<Me> {
   }
   if (!res.ok) throw new ApiError(res.status, await readBody(res))
   current = (await res.json()) as Me
+  await guardOfflineCache(current)
   return current
+}
+
+const IDENTITY_KEY = 'ezdash.identity'
+
+/**
+ * Cached views belong to one identity. Signed out (role none, e.g. a session that
+ * expired server-side) or a different account than last time: drop the cache.
+ * Without usable localStorage the identity is unknown and the cache is dropped too.
+ */
+async function guardOfflineCache(me: Me): Promise<void> {
+  const id = me.role === 'none' ? '' : `${me.user}|${me.method}`
+  let last: string | null = null
+  try {
+    last = localStorage.getItem(IDENTITY_KEY)
+    localStorage.setItem(IDENTITY_KEY, id)
+  } catch {
+    last = null
+  }
+  if (me.role === 'none' || last !== id) await clearOfflineCache()
 }
 
 export async function login(username: string, password: string): Promise<void> {
@@ -150,4 +172,5 @@ export async function apiSend<T>(method: string, url: string, body?: unknown, re
 export async function logout(): Promise<void> {
   await apiSend<void>('POST', '/api/auth/logout')
   current = null
+  await clearOfflineCache()
 }

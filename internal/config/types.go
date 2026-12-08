@@ -8,14 +8,17 @@ type Config struct {
 	Settings Settings
 	Sources  map[string]SourceConfig
 	Pages    []Page
+	Kiosks   map[string]Kiosk
 }
 
 type Settings struct {
 	Title           string
 	Theme           string
+	ThemeLight      string // empty: no light theme
 	DefaultInterval time.Duration
 	Auth            AuthConfig
 	History         History
+	Search          Search
 	Metrics         Metrics
 }
 
@@ -47,6 +50,8 @@ type Tile struct {
 	Sparkline                     bool
 	Series                        []Binding
 	Range, Interval               time.Duration
+	Mobile                        *MobileOpts
+	Keywords                      []string
 }
 
 type Size struct{ W, H int }

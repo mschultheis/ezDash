@@ -62,7 +62,7 @@
   .login {
     display: flex;
     justify-content: center;
-    padding: 24px 0;
+    padding: var(--ez-space-5) 0;
   }
   form,
   .box {
@@ -74,7 +74,7 @@
     background: var(--ez-tile);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: 16px;
+    padding: var(--ez-space-4);
   }
   h2 {
     margin: 0;
@@ -97,7 +97,7 @@
     background: var(--ez-page);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: 8px 10px;
+    padding: var(--ez-space-2) var(--ez-space-2);
     min-height: 40px;
   }
   button {
@@ -107,7 +107,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 40px;
-    padding: 0 14px;
+    padding: 0 var(--ez-space-4);
     cursor: pointer;
   }
   button:disabled {
@@ -117,5 +117,15 @@
   .err {
     color: var(--ez-bad);
     font-size: 12px;
+  }
+  @media (pointer: coarse) {
+    input {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    button {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

@@ -25,8 +25,15 @@
     unit: string
     /** tooltip value formatter */
     format: (v: number | null, seriesIdx: number) => string
+    /**
+     * cursor with values: unset = only on hovering pointers (tiles); true =
+     * always, also following touch and pen (detail view)
+     */
+    cursor?: boolean
+    /** fixed CSS height (e.g. "min(50dvh, 420px)"); default fills the parent */
+    height?: string
   }
-  let { data, labels, colors, unit, format }: Props = $props()
+  let { data, labels, colors, unit, format, cursor, height }: Props = $props()
 
   let el: HTMLDivElement
   let chart: Mounted | null = null
@@ -67,7 +74,8 @@
     const u = unit
     const t = themeColors()
     const font = `10px ${t.font}`
-    const hover = canHover()
+    const touchCursor = cursor === true
+    const hover = cursor ?? canHover()
     const axis = {
       stroke: t.muted,
       font,
@@ -115,7 +123,21 @@
       ),
     )
     chart = ch
+    // Touch: tapping or dragging over the plot moves the cursor (uPlot itself
+    // only follows mouse events).
+    const over = ch.plot.over
+    const touch = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      const r = over.getBoundingClientRect()
+      ch.plot.setCursor({ left: e.clientX - r.left, top: e.clientY - r.top })
+    }
+    if (touchCursor) {
+      over.addEventListener('pointerdown', touch)
+      over.addEventListener('pointermove', touch)
+    }
     return () => {
+      over.removeEventListener('pointerdown', touch)
+      over.removeEventListener('pointermove', touch)
       ch.destroy()
       chart = null
       tip = null
@@ -128,7 +150,15 @@
   })
 </script>
 
-<div class="area ez-chart" bind:this={el} role="img" aria-label={labels.join(', ')}>
+<div
+  class="area ez-chart"
+  class:touch={cursor === true}
+  class:fixed={!!height}
+  style:height
+  bind:this={el}
+  role="img"
+  aria-label={labels.join(', ')}
+>
   {#if tip}
     <div class="tip" class:flip={tip.flip} style:left="{tip.left}px">
       <div class="time">{tip.time}</div>
@@ -146,6 +176,13 @@
     flex: 1 1 0;
     min-height: 40px;
   }
+  .area.fixed {
+    flex: none;
+  }
+  /* horizontal drags move the cursor, vertical ones still scroll */
+  .area.touch :global(.u-over) {
+    touch-action: pan-y;
+  }
   .tip {
     position: absolute;
     top: 4px;
@@ -154,7 +191,7 @@
     background: var(--ez-page);
     border: 1px solid var(--ez-line);
     border-radius: calc(var(--ez-radius) - 2px);
-    padding: 5px 8px;
+    padding: var(--ez-space-1) var(--ez-space-2);
     font-size: 11px;
     white-space: nowrap;
     transform: translateX(10px);

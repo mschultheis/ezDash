@@ -3,6 +3,7 @@
   import EditOverlay from './edit/EditOverlay.svelte'
   import { NEW_TILE_ID, dropPos, snapSize, type Phase, type Pos } from '../lib/editor'
   import { useNow } from '../lib/reactive.svelte'
+  import { COMPACT_MAX, mobileLayout } from '../lib/size'
   import type { Page, TileDef, TileState } from '../lib/types'
 
   interface Props {
@@ -15,16 +16,27 @@
     /** drag and resize off (tile editor open) */
     locked?: boolean
     onopen?: (id: string) => void
+    /** view mode: click/tap on a tile opens its detail view */
+    ondetail?: (id: string) => void
     onmove?: (id: string, from: Pos, to: Pos) => void
     onresize?: (id: string, w: number, h: number) => void
+    /** render phone-hidden tiles normally (search results) */
+    showHidden?: boolean
   }
-  let { page, states, editing = false, pageIndex = 0, locked = false, onopen, onmove, onresize }: Props = $props()
+  let { page, states, editing = false, pageIndex = 0, locked = false, onopen, ondetail, onmove, onresize, showHidden = false }: Props =
+    $props()
 
   // Stale ages ("vor X min") re-render every 15 s.
   const clock = useNow(15000)
 
-  // Remount a tile when its graph-relevant config changes (range loader is per mount).
-  const key = (t: TileDef) => `${t.id}|${t.widget}|${t.range}|${t.series.length}|${t.sparkline}`
+  // Viewport width: phone layout (6 tracks, capped heights) up to COMPACT_MAX.
+  let vw = $state(typeof window === 'undefined' ? 1024 : window.innerWidth)
+  const phone = $derived(vw <= COMPACT_MAX)
+
+  // Remount a tile when its graph-relevant config changes (range loader is per mount),
+  // and when the phone layout switches (sparklines of one-row stats load only there).
+  const key = (t: TileDef) =>
+    `${t.id}|${t.widget}|${t.range}|${t.series.length}|${t.sparkline}|${t.w}|${t.h}|${phone}`
 
   // ---- edit mode: drag (move) ----
   let drag = $state<{ gi: number; ti: number; x: number; y: number; title: string } | null>(null)
@@ -84,6 +96,7 @@
     const gap = parseFloat(cs.columnGap) || 0
     const colW = parseFloat(cols[0]) || (grid.clientWidth - gap * 7) / 8
     const rowH = parseFloat(cs.gridAutoRows) || 74
+    // Desktop has 8 tracks, the phone grid 6: on phones only the height resizes.
     return { colW, rowH, gap, mobile: cols.length < 8 }
   }
 
@@ -103,14 +116,28 @@
   const shown = (t: TileDef): TileDef => (sizing && sizing.id === t.id ? { ...t, w: sizing.w, h: sizing.h } : t)
 </script>
 
-<div class="groups" bind:this={root}>
+<svelte:window bind:innerWidth={vw} />
+
+<div class="groups ez-group" bind:this={root}>
   {#each page.groups as g, gi (gi)}
     {#if g.showTitle && g.name}
       <h2 class="gh">{g.name}</h2>
     {/if}
     <div class="grid" class:empty={editing && g.tiles.length === 0} data-group={gi}>
       {#each g.tiles as t, ti (key(t))}
-        <Tile tile={shown(t)} state={states[t.id]} now={clock.now}>
+        {@const st = shown(t)}
+        {@const ml0 = mobileLayout(st, vw)}
+        {@const ml = showHidden && !editing ? { ...ml0, hide: false } : ml0}
+        <!-- Hidden on phones: not rendered, except in edit mode (dimmed with a hint). -->
+        {#if !(phone && ml.hide) || editing}
+        <Tile
+          tile={st}
+          state={states[t.id]}
+          now={clock.now}
+          layout={ml}
+          {phone}
+          onopen={!editing && ondetail ? () => ondetail(t.id) : undefined}
+        >
           {#snippet overlay()}
             {#if editing && t.id !== NEW_TILE_ID}
               <EditOverlay
@@ -126,6 +153,7 @@
             {/if}
           {/snippet}
         </Tile>
+        {/if}
       {/each}
     </div>
   {/each}
@@ -179,9 +207,9 @@
     font-size: 12px;
     color: var(--ez-text);
     background: var(--ez-tile);
-    border: 1px solid var(--ez-chart-1);
+    border: 1px solid var(--ez-accent);
     border-radius: var(--ez-radius);
-    padding: 4px 8px;
+    padding: 4px var(--ez-space-2);
     max-width: 200px;
     white-space: nowrap;
     overflow: hidden;
@@ -189,7 +217,18 @@
   }
   @media (max-width: 699.98px) {
     .grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-auto-rows: var(--ez-row-c);
+      gap: var(--ez-gap-c);
+    }
+    .grid.empty {
+      min-height: var(--ez-row-c);
+    }
+    .grid + .grid {
+      margin-top: var(--ez-gap-c);
+    }
+    .grid + .gh {
+      margin-top: calc(var(--ez-gap-c) * 2);
     }
   }
 </style>

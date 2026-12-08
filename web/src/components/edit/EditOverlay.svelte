@@ -109,7 +109,7 @@
     bottom: 4px;
     width: 3px;
     border-radius: 2px;
-    background: var(--ez-chart-1);
+    background: var(--ez-accent);
   }
   .ov.before::before {
     left: 2px;
@@ -167,6 +167,12 @@
     }
     .resize {
       cursor: ns-resize;
+    }
+  }
+  @media (pointer: coarse) {
+    .handle {
+      width: 44px;
+      height: 44px;
     }
   }
 </style>

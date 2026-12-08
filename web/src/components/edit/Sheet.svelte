@@ -34,6 +34,7 @@
     z-index: 30;
     width: var(--w);
     max-width: 100vw;
+    max-height: 100dvh;
     display: flex;
     flex-direction: column;
     background: var(--ez-tile);
@@ -47,7 +48,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 12px 14px;
+    padding: var(--ez-space-3) var(--ez-space-4);
     border-bottom: 1px solid var(--ez-line);
   }
   h2 {
@@ -63,14 +64,14 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 12px 14px;
+    padding: var(--ez-space-3) var(--ez-space-4);
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
   footer {
     border-top: 1px solid var(--ez-line);
-    padding: 10px 14px;
+    padding: var(--ez-space-3) var(--ez-space-4);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -93,6 +94,12 @@
       width: 100vw;
       left: 0;
       border-left: 0;
+    }
+  }
+  @media (pointer: coarse) {
+    .x {
+      min-height: 44px;
+      min-width: 44px;
     }
   }
 </style>

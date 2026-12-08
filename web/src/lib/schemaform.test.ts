@@ -133,3 +133,21 @@ test('fieldsFor orders fields sensibly (schema JSON keys are sorted)', () => {
   const item = field(fieldsFor(tile, { widget: 'stat' }), 'values').item!.fields!
   expect(keys(item).slice(0, 4)).toEqual(['label', 'source', 'query', 'unit'])
 })
+
+const themeSchema: JSONSchema = {
+  properties: {
+    title: { type: 'string' },
+    theme: { oneOf: [{ type: 'string' }, { type: 'object', properties: { dark: { type: 'string' }, light: { type: 'string' } } }] },
+  },
+}
+
+test('oneOf with a string variant: text field for a string or absent value', () => {
+  expect(field(fieldsFor(themeSchema, { theme: 'daylight' }), 'theme').kind).toBe('text')
+  expect(field(fieldsFor(themeSchema, {}), 'theme').kind).toBe('text')
+})
+
+test('oneOf with a string variant: read-only when the value is an object', () => {
+  const f = field(fieldsFor(themeSchema, { theme: { dark: 'graphite', light: 'daylight' } }), 'theme')
+  expect(f.kind).toBe('readonly')
+  expect(validateField(f, { dark: 'a' })).toBeNull()
+})

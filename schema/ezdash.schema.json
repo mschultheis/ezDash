@@ -145,8 +145,42 @@
       "type": "object",
       "x-ezdash-label": "Metriken"
     },
+    "search": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "pattern": "^[hH][tT][tT][pP][sS]?://[^\\s/?#]+\\S*$",
+          "type": "string",
+          "x-ezdash-label": "Such-URL (mit {q})"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Websuche"
+    },
     "theme": {
-      "type": "string",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dark": {
+              "type": "string",
+              "x-ezdash-label": "Dunkles Theme"
+            },
+            "light": {
+              "type": "string",
+              "x-ezdash-label": "Helles Theme"
+            }
+          },
+          "required": [
+            "dark",
+            "light"
+          ],
+          "type": "object"
+        }
+      ],
       "x-ezdash-label": "Theme"
     },
     "title": {

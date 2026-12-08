@@ -272,3 +272,38 @@ func TestValidatePropertyNamesAndFalse(t *testing.T) {
 	testutil.Require(t, strings.Contains(out, `property "no" is not allowed here`), out)
 	testutil.Require(t, !strings.Contains(out, `"ok"`), out)
 }
+
+func TestSchemaM5(t *testing.T) {
+	tp := Tile()["properties"].(map[string]any)
+	for _, n := range []string{"mobile", "keywords"} {
+		_, ok := tp[n]
+		testutil.Require(t, ok, n)
+	}
+	ez, _ := File("ezdash")
+	_, ok := ez["properties"].(map[string]any)["search"]
+	testutil.Require(t, ok, "search")
+	d, _ := File("dashboard")
+	_, ok = d["properties"].(map[string]any)["kiosks"]
+	testutil.Require(t, ok, "kiosks")
+
+	good := "pages:\n- name: Home\n  groups:\n  - tiles:\n    - {widget: link, keywords: [nas], mobile: {size: 3x1, hide: false}}\n" +
+		"kiosks:\n  rack: {pages: [Home], interval: 20s, pause: 60s, detail_timeout: 30s, rows: 4}\n"
+	testutil.Eq(t, Validate(d, doc(t, good)), []string(nil))
+	e, _ := File("ezdash")
+	testutil.Eq(t, Validate(e, doc(t, "search: {url: \"https://x/?q={q}\"}\n")), []string(nil))
+
+	tile := func(body string) string {
+		return "pages:\n- groups:\n  - tiles:\n    - widget: link\n" + body
+	}
+	for _, c := range []struct{ yaml, want string }{
+		{tile("      mobile: {size: 7x1}\n"), "mobile.size:"},
+		{tile("      mobile: {foo: 1}\n"), `mobile: unknown property "foo"`},
+		{tile("      keywords: [a, b, c, d, e, f, g, h, i, j, k]\n"), "keywords:"},
+		{"kiosks:\n  rack: {rows: 13}\n", "kiosks.rack.rows:"},
+		{"kiosks:\n  Rack: {}\n", "Rack"},
+		{"kiosks:\n  rack: {interval: soon}\n", "kiosks.rack.interval:"},
+	} {
+		errs := strings.Join(Validate(d, doc(t, c.yaml)), "\n")
+		testutil.Require(t, strings.Contains(errs, c.want), c.yaml, " -> ", errs)
+	}
+}
