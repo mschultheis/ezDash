@@ -49,6 +49,7 @@ func snapshot(dir string) map[string]fileSig {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.yaml"))
 	widgetFiles, _ := filepath.Glob(filepath.Join(dir, "widgets", "*.yaml"))
 	files = append(files, widgetFiles...)
+	files = append(files, snapshotM5(dir)...)
 	for _, f := range files {
 		if fi, err := os.Stat(f); err == nil {
 			out[f] = fileSig{fi.ModTime(), fi.Size()}

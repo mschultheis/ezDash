@@ -30,7 +30,7 @@ var sourceTypes = map[string]bool{"prometheus": true} // extended via init() in 
 
 type rawSettings struct {
 	Title           string     `yaml:"title"`
-	Theme           string     `yaml:"theme"`
+	Theme           themeSpec  `yaml:"theme"`
 	DefaultInterval string     `yaml:"default_interval"`
 	Auth            rawAuth    `yaml:"auth"`
 	History         rawHistory `yaml:"history"`
@@ -164,7 +164,10 @@ func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 	if _, err := decode(dir, "ezdash.yaml", true, &r); err != nil {
 		return err
 	}
-	c.Settings = Settings{Title: r.Title, Theme: r.Theme}
+	c.Settings = Settings{Title: r.Title}
+	if err := checkSettingsM5(&r, &c.Settings); err != nil {
+		return err
+	}
 	if c.Settings.Title == "" {
 		c.Settings.Title = "Home"
 	}

@@ -13,6 +13,7 @@ type Config struct {
 type Settings struct {
 	Title           string
 	Theme           string
+	ThemeLight      string // empty: no light theme
 	DefaultInterval time.Duration
 	Auth            AuthConfig
 	History         History

@@ -214,8 +214,22 @@ func ezdashFile() obj {
 		"type":                 "object",
 		"additionalProperties": false,
 		"properties": obj{
-			"title":            str("Titel"),
-			"theme":            str("Theme"),
+			"title": str("Titel"),
+			"theme": obj{
+				"x-ezdash-label": "Theme",
+				"oneOf": []any{
+					obj{"type": "string"},
+					obj{
+						"type":                 "object",
+						"additionalProperties": false,
+						"required":             []any{"dark", "light"},
+						"properties": obj{
+							"dark":  str("Dunkles Theme"),
+							"light": str("Helles Theme"),
+						},
+					},
+				},
+			},
 			"default_interval": duration("Standard-Intervall"),
 			"auth": obj{
 				"type":                 "object",

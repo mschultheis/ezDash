@@ -124,7 +124,29 @@
       "x-ezdash-label": "Verlauf"
     },
     "theme": {
-      "type": "string",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "dark": {
+              "type": "string",
+              "x-ezdash-label": "Dunkles Theme"
+            },
+            "light": {
+              "type": "string",
+              "x-ezdash-label": "Helles Theme"
+            }
+          },
+          "required": [
+            "dark",
+            "light"
+          ],
+          "type": "object"
+        }
+      ],
       "x-ezdash-label": "Theme"
     },
     "title": {

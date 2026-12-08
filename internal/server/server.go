@@ -19,7 +19,6 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
-	"github.com/mschultheis/ezdash/internal/theme"
 )
 
 func init() {
@@ -92,6 +91,8 @@ type Server struct {
 
 	tmu       sync.Mutex
 	themeLast string // last theme load outcome that was logged ("name\x00err")
+
+	m5 m5State
 }
 
 // New builds the handler. static is the frontend file system (rooted at the
@@ -125,6 +126,7 @@ func New(eng Engine, cfg ConfigSource, configDir string, static fs.FS, opts ...O
 	m.HandleFunc("GET /readyz", s.handleReady)
 	m.HandleFunc("GET /", s.handleStatic)
 	s.registerM4(m)
+	s.registerM5(m)
 	s.mux = m
 	return s
 }
@@ -159,6 +161,7 @@ type dashboard struct {
 	NoAuth      bool    `json:"noAuth"`
 	NoAuthAck   bool    `json:"noAuthAcknowledged"` // auth.mode: none – no banner
 	ConfigError *string `json:"configError"`
+	ThemeError  *string `json:"themeError"`
 	Pages       []dPage `json:"pages"`
 }
 
@@ -233,6 +236,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	c, err := s.cfg.Current()
 	d := buildDashboard(c, err)
 	s.applyAuth(&d, r)
+	s.applyThemeError(&d, c, r)
 	w.Header().Set("Cache-Control", "no-cache")
 	writeJSON(w, http.StatusOK, d)
 }
@@ -278,22 +282,16 @@ func (s *Server) handleReady(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("ok"))
 }
 
-func (s *Server) handleTheme(w http.ResponseWriter, _ *http.Request) {
-	name := defaultTheme
-	if c, _ := s.cfg.Current(); c != nil && c.Settings.Theme != "" {
-		name = c.Settings.Theme
-	}
-	t, err := theme.Load(name, s.configDir)
-	s.logTheme(name, err)
-	if err != nil {
-		if t, err = theme.Builtin(defaultTheme); err != nil {
-			http.Error(w, "theme unavailable", http.StatusInternalServerError)
-			return
-		}
+func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	css, ok := s.themeCSS(name, r.URL.Query().Has("name"))
+	if !ok {
+		http.Error(w, "invalid theme name", http.StatusBadRequest)
+		return
 	}
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write([]byte(t.CSS()))
+	_, _ = w.Write([]byte(css))
 }
 
 // logTheme logs a theme load failure once per distinct (name, error) outcome.

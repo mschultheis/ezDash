@@ -1,0 +1,21 @@
+ezdash_theme: 1
+name: daylight
+scheme: light
+colors:
+  page: "#f4f5f7"
+  tile: "#ffffff"
+  line: "#dde0e5"
+  text: "#1c1e22"
+  muted: "#646a74"
+  ok: "#1f9d55"
+  warn: "#b7791f"
+  bad: "#d64545"
+  accent: "#2f6fe0"
+radius: 8
+gap: 8
+row_height: 74
+padding: { x: 12, y: 10 }
+compact: { row_height: 64, gap: 6, padding: { x: 10, y: 8 } }
+density: comfortable
+font: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+chart: ["#2f6fe0", "#7c4ddb", "#1f9d55", "#b7791f", "#d64545", "#138a9e"]
