@@ -22,6 +22,8 @@ const usage = `usage:
   ezdash                 serve the dashboard
   ezdash hash-password   read a password (one line) from stdin, print its bcrypt hash
   ezdash schema -out DIR write the JSON schema files of the config into DIR
+  ezdash check [-config DIR] [-allow-missing-secrets]
+                         load and validate the config, print a summary
 `
 
 // runSubcommand runs the command named by args[0] and returns the exit code.
@@ -29,6 +31,8 @@ func runSubcommand(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	switch {
 	case args[0] == "hash-password" && len(args) == 1:
 		return hashPassword(stdin, stdout, stderr)
+	case args[0] == "check":
+		return checkConfig(args[1:], stdout, stderr)
 	case args[0] == "schema":
 		return writeSchemas(args[1:], stderr)
 	default:
