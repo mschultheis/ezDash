@@ -214,6 +214,9 @@ just image   # multi-arch (amd64 + arm64) container build
 ## History, http, script, list
 
 - [Authentication and editor](docs/auth-and-editor.md): roles, proxy and login, editing, rollback
+- [Theming](docs/theming.md): theme files, `theme: {dark, light}`, `?theme=`, `custom.css`
+- [Kiosk](docs/kiosk.md): wall-display profiles, tokens, touch operation
+- [Mobile, search and offline](docs/mobile.md): compact view, `mobile:`, `keywords:`, PWA
 - [History](docs/history.md): on-disk time-series history behind graphs
 - [`list` widget](docs/widgets/list.md)
 - [`http` source](docs/sources/http.md)

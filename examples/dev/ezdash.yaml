@@ -1,7 +1,14 @@
 # DEV ONLY - configuration for `just dev` (fake Prometheus on :9099).
 # Not embedded and never used as seed; the production examples live in examples/config.
 title: Home
+# One theme name, or follow the system colour scheme (both keys required):
+#   theme: { dark: graphite, light: daylight }
+# A numeric-looking name must be quoted. ?theme=<name> overrides it per tab.
 theme: graphite
+# Web-search fallback of the dashboard search ("/" key; Enter without a hit or
+# with a leading "?"). {q} must appear exactly once; default shown.
+search:
+  url: https://duckduckgo.com/?q={q}
 default_interval: 10s
 # History is written to $EZDASH_DATA_DIR/history.ezh (`just dev` uses a temp dir);
 # without it, to examples/dev/.data/. Shown here with its defaults.

@@ -1,6 +1,16 @@
 # DEV ONLY - mirrors the Bento mockup (docs/mockups/look-directions.html, variant B)
 # against the fake Prometheus. Queries are illustrative; the trailing
 # "# fake <base> <amplitude>" comment only steers the fake data.
+# Wall-display profiles: /kiosk/rack and /kiosk/rack10 (tokens: editor panel "Kiosk").
+kiosks:
+  rack:
+    pages: [Home]
+    interval: 20s
+    pause: 60s
+    detail_timeout: 30s
+    rows: 4
+  rack10:
+    rows: 8
 pages:
   - name: Home
     groups:
@@ -13,6 +23,8 @@ pages:
             widget: timeseries
             size: 4x2
             range: 6h
+            mobile: { size: l }
+            keywords: [internet, uplink, bandwidth]
             series:
               - label: in
                 source: vm
@@ -68,6 +80,8 @@ pages:
             icon: "!"
             widget: stat
             size: s
+            mobile: { size: m }
+            keywords: [alertmanager, firing]
             values:
               - label: krit.
                 source: vm
@@ -233,6 +247,7 @@ pages:
             widget: link
             size: s
             href: https://github.com/mschultheis/ezdash
+            mobile: { hide: true }
 
   - name: Netz
     groups:
