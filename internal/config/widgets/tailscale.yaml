@@ -17,4 +17,4 @@ tile:
   values:
     - { label: Devices, source: ts, query: "/api/v2/tailnet/{{tailnet}}/devices $.devices[*] | count", decimals: 0 }
     - { label: Online, source: ts, query: "/api/v2/tailnet/{{tailnet}}/devices $.devices[?(@.connectedToControl == true)] | count", decimals: 0 }
-    - { label: Updates, source: ts, query: "/api/v2/tailnet/{{tailnet}}/devices $.devices[?(@.updateAvailable == true)] | count", decimals: 0, warn: 1 }
+    - { label: Updates, source: ts, query: "/api/v2/tailnet/{{tailnet}}/devices $.devices[?(@.updateAvailable == true)] | count", decimals: 0, warn: 0 }

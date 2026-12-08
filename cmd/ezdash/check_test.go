@@ -38,7 +38,8 @@ func runCheck(args ...string) (int, string, string) {
 func TestCheckSubcommandHomelab(t *testing.T) {
 	code, out, errOut := runCheck("-allow-missing-secrets", "-config", filepath.Join("..", "..", "examples", "homelab"))
 	testutil.Eq(t, code, 0)
-	testutil.Require(t, strings.HasPrefix(out, "ok: 1 pages, "), "stdout: ", out, " stderr: ", errOut)
+	testutil.Eq(t, out, "ok: 1 pages, 35 tiles, 10 sources\n")
+	testutil.Eq(t, errOut, "")
 }
 
 func TestCheckSubcommandBrokenCopy(t *testing.T) {
@@ -101,4 +102,26 @@ func TestCheckSubcommandUsage(t *testing.T) {
 	code, _, errOut := runCheck("extra")
 	testutil.Eq(t, code, 2)
 	testutil.Require(t, strings.Contains(errOut, "usage"), errOut)
+}
+
+func TestCheckSubcommandUnterminatedRef(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "sources.yaml", "sources:\n  api:\n    type: http\n    url: http://127.0.0.1:1\n    headers:\n      Authorization: \"Bearer ${EZDASH_SECRET_X\"\n")
+	writeFile(t, dir, "dashboard.yaml", "pages: []\n")
+	code, out, errOut := runCheck("-allow-missing-secrets", "-config", dir)
+	testutil.Eq(t, code, 1)
+	testutil.Eq(t, out, "")
+	testutil.Require(t, strings.Contains(errOut, "unterminated"), errOut)
+}
+
+func TestCheckSubcommandMissingSecretFile(t *testing.T) {
+	secretsDir := t.TempDir()
+	t.Setenv("EZDASH_SECRETS_DIR", secretsDir)
+	dir := t.TempDir()
+	writeFile(t, dir, "sources.yaml", "sources:\n  api:\n    type: http\n    url: http://127.0.0.1:1\n    headers:\n      Authorization: \"Bearer ${file:"+filepath.Join(secretsDir, "missing")+"}\"\n")
+	writeFile(t, dir, "dashboard.yaml", "pages: []\n")
+	code, out, errOut := runCheck("-allow-missing-secrets", "-config", dir)
+	testutil.Eq(t, code, 1)
+	testutil.Eq(t, out, "")
+	testutil.Require(t, strings.Contains(errOut, "file not readable"), errOut)
 }

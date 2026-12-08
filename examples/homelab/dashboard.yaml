@@ -241,7 +241,8 @@ pages:
 
           # Homepage's probe queries. The technitium template (queries,
           # blocked, clients) needs an API token; enable it instead once
-          # EZDASH_SECRET_TECHNITIUM_TOKEN exists:
+          # EZDASH_SECRET_TECHNITIUM_TOKEN exists (replace the tile below with
+          # the same id, do not add it next to it):
           #   - id: technitium
           #     template: technitium
           #     params:

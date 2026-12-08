@@ -14,5 +14,5 @@ tile:
   widget: stat
   size: m
   values:
-    - { label: Firing, source: gf, query: "/api/prometheus/grafana/api/v1/alerts $.data.alerts[?(@.state == \"Alerting\")] | count", decimals: 0, crit: 1 }
-    - { label: Pending, source: gf, query: "/api/prometheus/grafana/api/v1/alerts $.data.alerts[?(@.state == \"Pending\")] | count", decimals: 0, warn: 1 }
+    - { label: Firing, source: gf, query: "/api/prometheus/grafana/api/v1/alerts $.data.alerts[?(@.state == \"Alerting\")] | count", decimals: 0, crit: 0 }
+    - { label: Pending, source: gf, query: "/api/prometheus/grafana/api/v1/alerts $.data.alerts[?(@.state == \"Pending\")] | count", decimals: 0, warn: 0 }

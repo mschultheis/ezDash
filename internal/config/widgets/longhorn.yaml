@@ -11,6 +11,6 @@ tile:
   size: 2x2
   values:
     - { label: Volumes, source: lh, query: "/v1/volumes $.data[*] | count", decimals: 0 }
-    - { label: Degraded, source: lh, query: "/v1/volumes $.data[?(@.robustness == \"degraded\")] | count", decimals: 0, warn: 1 }
+    - { label: Degraded, source: lh, query: "/v1/volumes $.data[?(@.robustness == \"degraded\")] | count", decimals: 0, warn: 0 }
     - { label: Capacity, source: lh, query: "/v1/nodes $.data[*].disks.*.storageMaximum | sum", unit: bbytes, decimals: 1 }
     - { label: Available, source: lh, query: "/v1/nodes $.data[*].disks.*.storageAvailable | sum", unit: bbytes, decimals: 1 }

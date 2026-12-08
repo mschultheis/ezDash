@@ -16,5 +16,5 @@ tile:
   values:
     - { label: Apps, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[*] | count", decimals: 0 }
     - { label: Synced, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.sync.status == \"Synced\")] | count", decimals: 0 }
-    - { label: OutOfSync, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.sync.status == \"OutOfSync\")] | count", decimals: 0, warn: 1 }
-    - { label: Degraded, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.health.status == \"Degraded\")] | count", decimals: 0, crit: 1 }
+    - { label: OutOfSync, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.sync.status == \"OutOfSync\")] | count", decimals: 0, warn: 0 }
+    - { label: Degraded, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.health.status == \"Degraded\")] | count", decimals: 0, crit: 0 }

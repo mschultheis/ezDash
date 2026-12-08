@@ -108,6 +108,7 @@ with `label`, `source`, `query`) and `range:` (default `6h`). A tile `icon:` is
 1–2 characters or an emoji (named icon sets come later); without one the
 first letter of the title is shown. See the commented examples in
 [`examples/config`](examples/config) for every field.
+
 A complete real-world config (a homelab rebuild, checked with `ezdash check`)
 is in [`examples/homelab`](examples/homelab).
 
