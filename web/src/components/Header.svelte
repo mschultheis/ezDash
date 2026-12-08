@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { untrack, type Snippet } from 'svelte'
   import { useNow } from '../lib/reactive.svelte'
   import { useScrolled } from '../lib/scroll.svelte'
   import { ago, S } from '../lib/strings'
@@ -43,7 +43,21 @@
   }: Props = $props()
 
   // Phones: sticky header shrinks to one row once the page scrolls (CSS below 700 px).
-  const scroll = useScrolled()
+  // Its last measured full and slim heights give the flow height lost when slim;
+  // before the slim height is known, the whole header counts (conservative).
+  let height = $state(0)
+  let fullH = 0
+  let slimH = 0
+  const scroll = useScrolled(24, () => Math.max(0, fullH - slimH))
+  const slim = $derived(scroll.scrolled)
+  // Record on resize only (not on the flip itself, when the height is still the old one).
+  $effect(() => {
+    const h = height
+    untrack(() => {
+      if (slim) slimH = h
+      else fullH = h
+    })
+  })
 
   // Anonymous viewer = public view; offer sign-in only if the built-in login exists.
   const showLogin = $derived(!!me && me.role === 'viewer' && !me.user && me.loginEnabled)
@@ -71,7 +85,7 @@
   const connLabel = $derived(conn === 'live' ? S.live : conn === 'reconnecting' ? S.reconnecting : S.connecting)
 </script>
 
-<header class="top ez-header" class:slim={scroll.scrolled}>
+<header class="top ez-header" class:slim bind:offsetHeight={height}>
   <div class="row">
     <h1>{title}</h1>
     <p class="state" aria-live="polite">

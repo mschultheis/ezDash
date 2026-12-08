@@ -40,6 +40,11 @@ body {
    itself below the notch, so the body has no top padding; --ez-inset-* let the
    header reach edge to edge. */
 @media (max-width: 699.98px) {
+  /* The sticky header changes its flow height when it turns slim; scroll
+     anchoring would shift scrollY by that amount and toggle it back. */
+  html {
+    overflow-anchor: none;
+  }
   body {
     --ez-inset-l: max(8px, env(safe-area-inset-left));
     --ez-inset-r: max(8px, env(safe-area-inset-right));
