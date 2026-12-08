@@ -70,7 +70,28 @@ func TestMetricsRouteTrustedProxyPeer(t *testing.T) {
 
 func TestMetricsRouteDegradedConfig(t *testing.T) {
 	h := New(newFakeEngine(), fakeStore{err: http.ErrNotSupported}, t.TempDir(), testStatic)
-	testutil.Eq(t, serve(h, "GET", "/metrics", nil, "").Code, 200)
+	w := serve(h, "GET", "/metrics", nil, "")
+	testutil.Eq(t, w.Code, 200)
+	testutil.Require(t, strings.Contains(w.Body.String(), "ezdash_build_info"), "not the metrics body: ", w.Body.String())
+}
+
+func TestMetricsRouteAuthEdges(t *testing.T) {
+	st := fakeStore{cfg: testConfig()}
+
+	// HEAD is routed like GET and must not bypass the check.
+	h := newAuthServer(t, st, loginAuth(false))
+	testutil.Eq(t, serve(h, "HEAD", "/metrics", nil, "").Code, 401)
+
+	// auth.public_view makes anonymous callers viewers (auth.anonymous), so
+	// /metrics is open to them even though metrics.public is false.
+	h = newAuthServer(t, st, loginAuth(true))
+	w := serve(h, "GET", "/metrics", nil, "")
+	testutil.Eq(t, w.Code, 200)
+	testutil.Require(t, strings.Contains(w.Body.String(), "ezdash_build_info"), "no build info")
+
+	// Degraded config and unknown auth settings fail closed.
+	h = newAuthServer(t, fakeStore{err: http.ErrNotSupported}, nil)
+	testutil.Eq(t, serve(h, "GET", "/metrics", nil, "").Code, 401)
 }
 
 func TestMetricsHandler(t *testing.T) {
