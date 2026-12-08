@@ -19,6 +19,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
+	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/theme"
 )
 
@@ -205,7 +206,7 @@ func binds(bs []config.Binding) []dBind {
 func buildDashboard(c *config.Config, loadErr error) dashboard {
 	d := dashboard{NoAuth: true, Pages: []dPage{}}
 	if loadErr != nil {
-		msg := loadErr.Error()
+		msg := secrets.RedactAll(loadErr.Error(), secrets.ProcessValues())
 		d.ConfigError = &msg
 	}
 	if c == nil {

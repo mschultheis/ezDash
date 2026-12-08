@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -91,6 +92,15 @@ func leakScenario(t *testing.T, format string) {
 		_ = r.Header.Write(w)
 	}))
 	defer echo.Close()
+	// Drops the connection after reading the request: a transport error, which
+	// the http source logs (HTTP statuses are not logged, only shown in tiles).
+	drop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			c.Close()
+		}
+	}))
+	defer drop.Close()
 	// zabbix source: garbage that also echoes the Authorization header and body.
 	zbx := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
@@ -104,6 +114,11 @@ func leakScenario(t *testing.T, format string) {
 `, 0o644)
 	leakWrite(t, filepath.Join(cfgDir, "sources.yaml"), fmt.Sprintf(`sources:
   hdr:
+    type: http
+    url: %s
+    headers:
+      Authorization: "Bearer ${EZDASH_SECRET_HDR}"
+  hdrdrop:
     type: http
     url: %s
     headers:
@@ -126,14 +141,14 @@ func leakScenario(t *testing.T, format string) {
     command: leak.sh
     env:
       TOKEN: "${file:%s}"
-`, echo.URL, zbx.URL, filepath.Join(secretsDir, "script_token")), 0o644)
+`, echo.URL, drop.URL, zbx.URL, filepath.Join(secretsDir, "script_token")), 0o644)
 	leakWrite(t, filepath.Join(cfgDir, "scripts", "leak.sh"),
 		"#!/bin/sh\necho \"token=$TOKEN\" >&2\necho \"urlish=http://x:$TOKEN@h/?t=$TOKEN\" >&2\nexit 1\n", 0o755)
 	tile := func(title, src, q string) string {
 		return fmt.Sprintf("          - {title: %s, widget: stat, interval: 1h, values: [{label: v, source: %s, query: %q}]}\n", title, src, q)
 	}
 	leakWrite(t, filepath.Join(cfgDir, "dashboard.yaml"), "pages:\n  - name: P\n    groups:\n      - name: G\n        tiles:\n"+
-		tile("hdr", "hdr", "$.x")+tile("query", "query", "$.x")+tile("prom", "prom", "up")+
+		tile("hdr", "hdr", "$.x")+tile("hdrdrop", "hdrdrop", "$.x")+tile("query", "query", "$.x")+tile("prom", "prom", "up")+
 		tile("zbx", "zbx", "host:key")+tile("script", "script", "v"), 0o644)
 
 	buf := &syncBuffer{}
@@ -171,7 +186,7 @@ func leakScenario(t *testing.T, format string) {
 				n++
 			}
 		}
-		if n == len(tiles) && n == 5 {
+		if n == len(tiles) && n == 6 {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -200,7 +215,8 @@ func leakScenario(t *testing.T, format string) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("login status = %d", rec.Code)
 	}
-	log.Warn("login failed", "user", "admin", "status", rec.Code) // what a caller may log about it
+	// The login scenario only checks the HTTP response: the login handler
+	// does not log, so there is nothing of it in the buffer to inspect.
 
 	// Config reload with an invalid file (a pasted secret in a bad field).
 	reloaded := make(chan struct{}, 1)
@@ -211,53 +227,61 @@ func leakScenario(t *testing.T, format string) {
 		close(wdone)
 	}()
 	leakWrite(t, filepath.Join(cfgDir, "ezdash.yaml"), "default_interval: "+secHdr+"\n", 0o644)
-	var reloadErr string
 	select {
 	case <-reloaded:
 	case <-time.After(5 * time.Second):
 		t.Fatal("reload error not reported")
 	}
-	_, e := store.Current()
-	if e != nil {
-		reloadErr = e.Error()
-	}
 	wcancel()
 	<-wdone
-	time.Sleep(50 * time.Millisecond) // let a pending log line land
 
 	out := buf.String()
-	forms := func(s string) []string { return []string{s, url.QueryEscape(s), url.PathEscape(s)} }
 	for _, sec := range allSecrets {
 		for _, f := range forms(sec) {
 			if strings.Contains(out, f) {
 				t.Errorf("secret %q leaked into the log:\n%s", f, out)
 			}
+			// Tile errors reach every viewer. The zabbix source has no slog
+			// call, so its only observable output is this tile state.
+			if strings.Contains(string(snap), f) {
+				t.Errorf("secret %q leaked into tile state: %s", f, snap)
+			}
 		}
 	}
-	// The same must hold for what the tiles show; reloadErr is only checked
-	// via the log (the editor and server redact it separately).
-	for _, sec := range allSecrets {
-		if strings.Contains(string(snap), sec) {
-			t.Errorf("secret %q leaked into tile state: %s", sec, snap)
+	// Proof that each path logged. Lines carry source=<name> (text) or
+	// "source":"<name>" (json).
+	for _, c := range []struct{ source, msg string }{
+		{"hdrdrop", "source request failed"},
+		{"query", "source request failed"},
+		{"prom", "source request failed"},
+		{"broken", "source unavailable"},
+		{"script", "script failed"},
+	} {
+		if !logged(out, c.source, c.msg) {
+			t.Errorf("no %q line for source %s:\n%s", c.msg, c.source, out)
 		}
 	}
-	// Proof that the paths logged at all.
-	if !strings.Contains(out, "source unavailable") {
-		t.Errorf("source build failure not logged:\n%s", out)
+	if !strings.Contains(out, "config reload failed") {
+		t.Errorf("config reload failure not logged:\n%s", out)
 	}
 	if !strings.Contains(out, `invalid duration \"***\"`) && !strings.Contains(out, `invalid duration "***"`) {
 		t.Errorf("reload error not redacted as expected:\n%s", out)
 	}
-	if !strings.Contains(out, "source request failed") && !strings.Contains(out, "source unavailable") {
-		t.Errorf("no source error was logged:\n%s", out)
-	}
-	if !strings.Contains(out, "script failed") {
-		t.Errorf("script failure not logged:\n%s", out)
-	}
-	if !strings.Contains(out, "config reload failed") {
-		t.Errorf("config reload failure not logged:\n%s (err %q)", out, reloadErr)
-	}
 	if !strings.Contains(out, "***") {
 		t.Errorf("no redaction marker in the log:\n%s", out)
 	}
+}
+
+func forms(s string) []string {
+	return []string{s, url.QueryEscape(s), url.PathEscape(s), strconv.Quote(s)}
+}
+
+// logged reports whether one log line carries msg and source=name.
+func logged(out, name, msg string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, msg) && (strings.Contains(line, "source="+name+" ") || strings.Contains(line, `"source":"`+name+`"`)) {
+			return true
+		}
+	}
+	return false
 }

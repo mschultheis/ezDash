@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 type strer string
@@ -131,5 +133,91 @@ func TestResolverSeen(t *testing.T) {
 	}
 	if _, err := (Resolver{Env: r.Env}).Expand("${EZDASH_SECRET_A}"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+type textM struct{ s string }
+
+func (t textM) MarshalText() ([]byte, error) { return []byte("tm:" + t.s), nil }
+
+type ptrS struct {
+	Name string
+	P    *string
+}
+
+func handlers(buf *bytes.Buffer, vals ...string) map[string]*slog.Logger {
+	f := func() []string { return vals }
+	return map[string]*slog.Logger{
+		"text": slog.New(NewRedactHandler(slog.NewTextHandler(buf, nil), f)),
+		"json": slog.New(NewRedactHandler(slog.NewJSONHandler(buf, nil), f)),
+	}
+}
+
+func TestRedactHandlerRenderings(t *testing.T) {
+	const sec = `tok"SEC-\é-<&>`
+	sp := sec
+	_, perr := time.ParseDuration(sec)
+	cases := map[string]any{
+		"bytes":     []byte("x " + sec),
+		"marshaler": textM{sec},
+		"ptrfield":  ptrS{Name: "n", P: &sp},
+		"ptrstruct": &ptrS{Name: sec},
+		"parsedur":  perr,
+		"quoted":    fmt.Errorf("bad %q", sec),
+		"slice":     []string{sec},
+		"map":       map[string]string{"k": sec},
+	}
+	for name, v := range cases {
+		for format := range handlers(new(bytes.Buffer)) {
+			var buf bytes.Buffer
+			log := handlers(&buf, sec)[format]
+			log.Info("m", "v", v)
+			out := buf.String()
+			for _, f := range variants(sec) {
+				if strings.Contains(out, f) {
+					t.Errorf("%s/%s: leaked %q in %s", name, format, f, out)
+				}
+			}
+			if !strings.Contains(out, "***") {
+				t.Errorf("%s/%s: no marker: %s", name, format, out)
+			}
+		}
+	}
+	if perr == nil || !strings.Contains(perr.Error(), `\"`) {
+		t.Fatalf("test premise: %v", perr)
+	}
+}
+
+func TestRedactAll(t *testing.T) {
+	got := RedactAll("a q%20x b "+url.PathEscape("q x")+" c https://u:p@h", []string{"q x", "", "ab"})
+	if strings.Contains(got, "q x") || strings.Contains(got, "q%20x") || strings.Contains(got, "u:p@") {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestProcessValues(t *testing.T) {
+	resetSeenForTest()
+	t.Cleanup(resetSeenForTest)
+	t.Setenv("EZDASH_SECRET_PV", "pvvalue1")
+	t.Setenv("EZDASH_SECRET_PS", "ab")
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/f", []byte("filevalue\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EZDASH_SECRETS_DIR", dir)
+	if _, err := FromEnv().Expand("${file:" + dir + "/f}"); err != nil {
+		t.Fatal(err)
+	}
+	vals := ProcessValues()
+	has := func(v string) bool {
+		for _, x := range vals {
+			if x == v {
+				return true
+			}
+		}
+		return false
+	}
+	if !has("pvvalue1") || !has("filevalue") || has("ab") {
+		t.Fatalf("ProcessValues = %v", vals)
 	}
 }

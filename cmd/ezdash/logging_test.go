@@ -58,21 +58,3 @@ func TestNewLoggerDefaultsAndErrors(t *testing.T) {
 		t.Fatalf("level error = %v", err)
 	}
 }
-
-func TestSecretValuesFromEnv(t *testing.T) {
-	t.Setenv("EZDASH_SECRET_LONGENOUGH", "abcd1234")
-	t.Setenv("EZDASH_SECRET_SHORT", "abc")
-	var got []string
-	got = secretValues()
-	has := func(v string) bool {
-		for _, g := range got {
-			if g == v {
-				return true
-			}
-		}
-		return false
-	}
-	if !has("abcd1234") || has("abc") {
-		t.Fatalf("secretValues = %v", got)
-	}
-}

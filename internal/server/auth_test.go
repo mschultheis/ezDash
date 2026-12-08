@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -236,4 +237,27 @@ func TestDashboardNoAuthAcknowledged(t *testing.T) {
 	// Sign-in configured, or no auth service at all: false.
 	testutil.Eq(t, dash(newAuthServer(t, fakeStore{cfg: testConfig()}, loginAuth(true)))["noAuthAcknowledged"], false)
 	testutil.Eq(t, dash(New(newFakeEngine(), fakeStore{cfg: testConfig()}, t.TempDir(), testStatic))["noAuthAcknowledged"], false)
+}
+
+// A load error that echoes a secret pasted into the config must not reach the
+// UI, not even for signed-in users or without auth.
+func TestConfigErrorRedactsSecrets(t *testing.T) {
+	const sec = "cfg-SECRET-77"
+	t.Setenv("EZDASH_SECRET_PASTED", sec)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "ezdash.yaml"), []byte("default_interval: "+sec+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, loadErr := config.Load(dir)
+	testutil.Require(t, loadErr != nil && strings.Contains(loadErr.Error(), sec), "premise: load error echoes the value: ", loadErr)
+	for name, auth := range map[string]*config.AuthConfig{"none": {}, "login": loginAuth(true)} {
+		h := newAuthServer(t, fakeStore{err: loadErr}, auth)
+		var c *http.Cookie
+		if name == "login" {
+			c = loginCookie(t, h)
+		}
+		w := serve(h, "GET", "/api/dashboard", c, "")
+		testutil.Require(t, !strings.Contains(w.Body.String(), sec), name, ": leaked: ", w.Body.String())
+		testutil.Require(t, strings.Contains(w.Body.String(), "invalid duration"), name, ": ", w.Body.String())
+	}
 }

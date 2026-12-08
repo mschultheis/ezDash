@@ -1,10 +1,17 @@
 package secrets
 
 import (
+	"bytes"
 	"context"
+	"encoding"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/url"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
 )
 
 // NewRedactHandler wraps next so that the message and every string, error,
@@ -74,27 +81,97 @@ func (h *redactHandler) Handle(ctx context.Context, r slog.Record) error {
 	return next.Handle(ctx, nr)
 }
 
-// redactor applies Redact with a fixed secret list.
-type redactor struct{ secrets []string }
+// minValueLen is the shortest value ProcessValues returns; shorter ones would
+// mangle ordinary text.
+const minValueLen = 4
+
+// ProcessValues returns every EZDASH_SECRET_* environment value and every
+// secret expanded so far by a FromEnv Resolver, each at least 4 bytes long.
+func ProcessValues() []string {
+	var out []string
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok && strings.HasPrefix(k, "EZDASH_SECRET_") && len(v) >= minValueLen {
+			out = append(out, v)
+		}
+	}
+	for _, v := range ProcessSeen() {
+		if len(v) >= minValueLen {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// RedactAll is Redact for values plus their escaped forms: percent-encoded
+// (query and path), Go-quoted (also ASCII-only) and JSON-escaped, as they show
+// up in URLs, %q error texts and JSON.
+func RedactAll(msg string, values []string) string {
+	return newRedactor(values).str(msg)
+}
+
+func variants(v string) []string {
+	out := []string{v, url.QueryEscape(v), url.PathEscape(v)}
+	for _, q := range []string{strconv.Quote(v), strconv.QuoteToASCII(v)} {
+		out = append(out, q[1:len(q)-1])
+	}
+	out = append(out, byteQuote(v))
+	for _, esc := range []bool{false, true} {
+		var b bytes.Buffer
+		enc := json.NewEncoder(&b)
+		enc.SetEscapeHTML(esc)
+		if enc.Encode(v) == nil {
+			j := strings.TrimSuffix(b.String(), "\n")
+			out = append(out, j[1:len(j)-1])
+		}
+	}
+	return out
+}
+
+// byteQuote escapes like time.ParseDuration's error text: \" and \\ plus
+// \xNN for every byte outside printable ASCII.
+func byteQuote(v string) string {
+	var b strings.Builder
+	for i := 0; i < len(v); i++ {
+		switch c := v[i]; {
+		case c == '"' || c == '\\':
+			b.WriteByte('\\')
+			b.WriteByte(c)
+		case c < 0x20 || c >= 0x7f:
+			fmt.Fprintf(&b, `\x%02x`, c)
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+// redactor applies Redact with a fixed, longest-first secret list.
+type redactor struct{ list []string }
 
 func newRedactor(vals []string) redactor {
-	out := make([]string, 0, len(vals)*3)
+	seen := map[string]bool{}
+	var list []string
 	for _, v := range vals {
 		if v == "" {
 			continue
 		}
-		out = append(out, v)
-		if q := url.QueryEscape(v); q != v {
-			out = append(out, q)
-		}
-		if p := url.PathEscape(v); p != v {
-			out = append(out, p)
+		for _, x := range variants(v) {
+			if x != "" && !seen[x] {
+				seen[x] = true
+				list = append(list, x)
+			}
 		}
 	}
-	return redactor{secrets: out}
+	sort.Slice(list, func(i, j int) bool { return len(list[i]) > len(list[j]) })
+	return redactor{list: list}
 }
 
-func (r redactor) str(s string) string { return Redact(s, r.secrets...) }
+func (r redactor) str(s string) string {
+	for _, x := range r.list {
+		s = strings.ReplaceAll(s, x, "***")
+	}
+	return userinfo.ReplaceAllString(s, "${1}***@")
+}
 
 func (r redactor) attrs(in []slog.Attr) []slog.Attr {
 	out := make([]slog.Attr, len(in))
@@ -112,20 +189,54 @@ func (r redactor) attr(a slog.Attr) slog.Attr {
 	case slog.KindGroup:
 		return slog.Attr{Key: a.Key, Value: slog.GroupValue(r.attrs(v.Group())...)}
 	case slog.KindAny:
-		x := v.Any()
-		var text string
-		switch t := x.(type) {
-		case error:
-			text = t.Error()
-		case fmt.Stringer:
-			text = t.String()
-		default:
-			text = fmt.Sprintf("%+v", x)
+		for _, text := range renderings(v.Any()) {
+			if red := r.str(text); red != text {
+				return slog.String(a.Key, red)
+			}
 		}
-		if red := r.str(text); red != text {
-			return slog.String(a.Key, red)
-		}
-		return slog.Attr{Key: a.Key, Value: v}
 	}
 	return slog.Attr{Key: a.Key, Value: v}
+}
+
+// renderings returns the texts an inner handler may write for x: the text
+// handler uses error, TextMarshaler, Stringer, []byte or fmt; the JSON handler
+// uses error, json.Marshal or fmt. Panicking methods are skipped.
+func renderings(x any) (out []string) {
+	try := func(f func() (string, bool)) {
+		defer func() { _ = recover() }()
+		if s, ok := f(); ok {
+			out = append(out, s)
+		}
+	}
+	try(func() (string, bool) {
+		if e, ok := x.(error); ok {
+			return e.Error(), true
+		}
+		return "", false
+	})
+	try(func() (string, bool) {
+		if m, ok := x.(encoding.TextMarshaler); ok {
+			b, err := m.MarshalText()
+			return string(b), err == nil
+		}
+		return "", false
+	})
+	try(func() (string, bool) {
+		if s, ok := x.(fmt.Stringer); ok {
+			return s.String(), true
+		}
+		return "", false
+	})
+	try(func() (string, bool) {
+		if b, ok := x.([]byte); ok {
+			return string(b), true
+		}
+		return "", false
+	})
+	try(func() (string, bool) {
+		b, err := json.Marshal(x)
+		return string(b), err == nil
+	})
+	try(func() (string, bool) { return fmt.Sprintf("%+v", x), true })
+	return out
 }
