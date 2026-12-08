@@ -25,8 +25,10 @@
     phone?: boolean
     /** click/tap on the tile (not on its links or buttons) opens the detail view */
     onopen?: () => void
+    /** kiosk: larger figures (--ez-stat-scale) */
+    variant?: 'normal' | 'kiosk'
   }
-  let { tile, state, now, overlay, layout, phone = false, onopen }: Props = $props()
+  let { tile, state, now, overlay, layout, phone = false, onopen, variant = 'normal' }: Props = $props()
 
   function onclick(e: MouseEvent) {
     if (!onopen || !(e.target instanceof Element) || !openDetailFromTap(e.target)) return
@@ -60,6 +62,7 @@
   {onkeydown}
   class:stale
   class:off-phone={offPhone}
+  class:kiosk={variant === 'kiosk'}
   aria-label={tile.title}
   style:--w={tile.w}
   style:--h={tile.h}
@@ -128,6 +131,24 @@
   }
   .muted {
     color: var(--ez-muted);
+  }
+  /* Kiosk: figures readable from a distance; the kiosk screen places the tile. */
+  .tile.kiosk {
+    --ez-stat-scale: 1.6;
+    grid-column: auto;
+    grid-row: auto;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .tile.kiosk :global(.ez-stat .v) {
+    font-size: calc(1em * var(--ez-stat-scale));
+  }
+  .tile.kiosk :global(.ez-stat.big .v) {
+    font-size: calc(22px * var(--ez-stat-scale));
+  }
+  .tile.kiosk :global(.ez-stat .unit) {
+    font-size: calc(12px * var(--ez-stat-scale));
   }
   @media (hover: hover) {
     .openable {

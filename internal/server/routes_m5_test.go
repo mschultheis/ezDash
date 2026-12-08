@@ -142,9 +142,12 @@ func TestStaticCacheHeaders(t *testing.T) {
 	testutil.Eq(t, resp.StatusCode, 200)
 	testutil.Eq(t, resp.Header.Get("Cache-Control"), "public, max-age=31536000, immutable")
 
-	for _, p := range []string{"/", "/kiosk/wand"} {
-		resp, _ = get(t, ts.URL+p)
+	for _, p := range []string{"/", "/kiosk/wand", "/kiosk/wand/"} {
+		var body string
+		resp, body = get(t, ts.URL+p)
+		testutil.Eq(t, resp.StatusCode, 200)
 		testutil.Eq(t, resp.Header.Get("Cache-Control"), "no-cache")
+		testutil.Require(t, strings.Contains(body, "ezDash app"), p+": "+body) // the SPA page
 	}
 }
 
