@@ -1,0 +1,1 @@
+{"devices":[{"hostname":"a","connectedToControl":true,"updateAvailable":false},{"hostname":"b","connectedToControl":true,"updateAvailable":true},{"hostname":"c","connectedToControl":false,"updateAvailable":true}]}

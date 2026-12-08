@@ -1,0 +1,19 @@
+ezdash_template: 1
+description: Query, blocked and client counts of the last hour of a Technitium DNS server
+params:
+  url:   { required: true, description: "Technitium base URL, e.g. http://dns.example.com:5380" }
+  token: { required: true, secret: true, description: "API token (permission Dashboard: View) as a secret reference" }
+  title: { default: "Technitium", description: tile title }
+sources:
+  dns:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  size: m
+  values:
+    - { label: Queries, source: dns, query: "/api/dashboard/stats/get?type=LastHour $.response.stats.totalQueries", decimals: 0 }
+    - { label: Blocked, source: dns, query: "/api/dashboard/stats/get?type=LastHour $.response.stats.totalBlocked", decimals: 0 }
+    - { label: Clients, source: dns, query: "/api/dashboard/stats/get?type=LastHour $.response.stats.totalClients", decimals: 0 }

@@ -1,0 +1,17 @@
+ezdash_template: 1
+description: Ports up, traffic, CPU and temperature of a MikroTik device scraped by mktxp, via Prometheus
+params:
+  url:    { required: true, description: "Prometheus-compatible base URL, e.g. http://vmsingle-vm.monitoring.svc:8428" }
+  router: { required: true, description: "value of the routerboard_name label, e.g. mikrotik-sw1" }
+  title:  { default: "{{router}}", description: tile title }
+sources:
+  prom: { type: prometheus, url: "{{url}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Ports up, source: prom, query: 'count(mktxp_interface_running{routerboard_name="{{router}}",name=~"ether.*|sfp.*"} == 1)', decimals: 0 }
+    - { label: Traffic, source: prom, query: 'sum(rate(mktxp_interface_rx_byte_total{routerboard_name="{{router}}",name=~"ether.*|sfp.*"}[5m]))', unit: "B/s", decimals: 1 }
+    - { label: CPU, source: prom, query: 'max(mktxp_system_cpu_load{routerboard_name="{{router}}"})', unit: "%", decimals: 0 }
+    - { label: Temp, source: prom, query: 'max(mktxp_system_cpu_temperature{routerboard_name="{{router}}"}) or max(mktxp_system_board_temperature1{routerboard_name="{{router}}"})', unit: "°C", decimals: 0 }

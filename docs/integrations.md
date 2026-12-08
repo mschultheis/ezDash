@@ -131,3 +131,158 @@ number of adopted devices (a `list` tile).
     url: https://unifi.example.com/proxy/network
     key: ${EZDASH_SECRET_UNIFI}
 ```
+
+## Longhorn (`longhorn`)
+
+Volume counts and disk capacity (a `list` tile, no authentication).
+
+- Params: `url` (required; Longhorn manager or `longhorn-frontend` base URL),
+  `title`.
+- Requests: `GET /v1/volumes` (`robustness == "degraded"` is counted as
+  `Degraded`) and `GET /v1/nodes` (the `disks` map of each node, summed over
+  `storageMaximum` and `storageAvailable`).
+- jsonpath has no arithmetic, so the tile shows `Capacity` and `Available`
+  (unit `bbytes`) instead of "used".
+- Source: Longhorn node CRD schema (Context7 `/longhorn/longhorn`:
+  `storageMaximum`, `storageAvailable`, volume `robustness`), checked
+  2026-12-08. The exact JSON of the manager REST API (`data[*].disks`) was not
+  confirmed against a live manager.
+
+```yaml
+- template: longhorn
+  params:
+    url: http://longhorn-frontend.longhorn-system.svc
+```
+
+## Technitium DNS (`technitium`)
+
+Queries, blocked queries and clients of the last hour (a `stat` tile).
+
+- Params: `url` (required), `token` (required, secret), `title`.
+- Token: create an API token for a user with the Dashboard "View" permission.
+  It is sent as `Authorization: Bearer <token>` (required since Technitium
+  v15; the older `?token=` query form is not used, so the token never shows up
+  in URLs or error texts).
+- Request: `GET /api/dashboard/stats/get?type=LastHour`, fields
+  `response.stats.totalQueries`, `totalBlocked`, `totalClients`.
+- Source: Technitium APIDOCS (Context7 `/technitiumsoftware/dnsserver`),
+  checked 2026-12-08.
+
+```yaml
+- template: technitium
+  params:
+    url: http://192.0.2.8:5380
+    token: ${EZDASH_SECRET_TECHNITIUM}
+```
+
+## Tailscale (`tailscale`)
+
+Number of devices, devices connected to the control server, and devices with an
+update available (a `stat` tile).
+
+- Params: `url` (required, use `https://api.tailscale.com`), `token`
+  (required, secret), `tailnet` (default `-`, the token's default tailnet),
+  `title`.
+- Token: an API access token or OAuth access token with scope
+  `devices:core:read`; sent as `Authorization: Bearer`.
+- Request: `GET /api/v2/tailnet/<tailnet>/devices`; `Online` counts
+  `connectedToControl == true`, `Updates` counts `updateAvailable == true`.
+- Source: Tailscale API OpenAPI (`/openapi/api_tailscale_api_v2`), checked
+  2026-12-08.
+
+```yaml
+- template: tailscale
+  params:
+    url: https://api.tailscale.com
+    token: ${EZDASH_SECRET_TAILSCALE}
+```
+
+## nfSensei REST (`nfsensei`)
+
+Version, CPU, RAM and first gateway status of an nfSensei firewall (a `list`
+tile). **The response field names are unverified**: the OpenAPI document of
+nfSensei needs an API key, so the defaults are guesses.
+
+- Params: `url` (required), `key` (required, secret), `title`, and four
+  complete queries (path, space, jsonpath) you can override once you have seen
+  the real responses:
+
+  | Param | Default |
+  | --- | --- |
+  | `version_query` | `/api/v1/system/info $.version` |
+  | `cpu_query` | `/api/v1/system/stats $.cpu_percent` |
+  | `ram_query` | `/api/v1/system/stats $.memory_percent` |
+  | `gateway_query` | `/api/v1/gateways $.gateways[*].status` |
+
+- Key: Settings, API Keys; sent as the `X-API-Key` header. The endpoints
+  (`/api/v1/system/info`, `/api/v1/system/stats`, `/api/v1/gateways`) were
+  taken from the web UI; the header from its API explorer.
+- nfSensei also offers a Prometheus exporter (default port 9100, scraper
+  bearer token); that is not covered by this template.
+- Without an API key use `nfsensei-probes` below.
+
+```yaml
+- template: nfsensei
+  params:
+    url: https://192.0.2.1
+    key: ${EZDASH_SECRET_NFSENSEI}
+    cpu_query: "/api/v1/system/stats $.cpu.usage"   # once the real name is known
+```
+
+## Ping and DNS probes (`nfsensei-probes`)
+
+Ping and DNS availability (1 h average) and latency, from blackbox exporter
+probes in a Prometheus-compatible store (a `list` tile).
+
+- Params: `url` (required, a Prometheus-compatible base URL), `device`
+  (default `nfsensei`, the `device` label of the probes), `title`.
+- Queries use `probe_success{job="blackbox-icmp"}`,
+  `probe_icmp_duration_seconds{phase="rtt"}`,
+  `probe_success{job="blackbox-dns"}` and
+  `probe_duration_seconds{job="blackbox-dns"}`. Jobs named differently need a
+  copy of the template under `widgets/`.
+
+```yaml
+- template: nfsensei-probes
+  params:
+    url: http://vmsingle-vm.monitoring.svc:8428
+```
+
+## MikroTik via mktxp (`mikrotik-mktxp`)
+
+Ports up, received traffic, CPU load and temperature of a RouterOS device
+exported by [mktxp](https://github.com/akpw/mktxp) (a `list` tile).
+
+- Params: `url` (required, Prometheus-compatible base URL), `router`
+  (required, the `routerboard_name` label), `title` (default: the router).
+- Metrics: `mktxp_interface_running`, `mktxp_interface_rx_byte_total`
+  (interfaces `ether*`/`sfp*`), `mktxp_system_cpu_load`,
+  `mktxp_system_cpu_temperature` (falls back to
+  `mktxp_system_board_temperature1`).
+
+```yaml
+- template: mikrotik-mktxp
+  params:
+    url: http://vmsingle-vm.monitoring.svc:8428
+    router: mikrotik-sw1
+```
+
+## FRITZ!Box via fritz_exporter (`fritzbox-exporter`)
+
+Uptime, WAN download/upload rate and DSL sync rate of a FRITZ!Box exported by
+[fritz_exporter](https://github.com/pdreker/fritz_exporter) (a `list` tile).
+
+- Params: `url` (required, Prometheus-compatible base URL), `title`.
+- Metrics: `fritz_uptime`, `fritz_wan_datarate{direction="rx|tx"}` (bytes/s),
+  `fritz_dsl_datarate{direction="rx",type="curr"}` (kbit/s, shown as bit/s).
+  The metric names come from the exporter's capability source, checked
+  2026-12-08; the unit suffixes the Prometheus client library appends
+  (`_total`, `_seconds`, `_bytes`) were not verified, so the queries accept
+  those variants. Copy the template to `widgets/` if your exporter differs.
+- Template only: no FRITZ!Box exporter runs in the reference cluster.
+
+```yaml
+- template: fritzbox-exporter
+  params:
+    url: http://prometheus.example.com:9090
+```

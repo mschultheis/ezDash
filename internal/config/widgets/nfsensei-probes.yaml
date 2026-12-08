@@ -1,0 +1,17 @@
+ezdash_template: 1
+description: Ping and DNS probe results (blackbox exporter) of a device, via Prometheus
+params:
+  url:    { required: true, description: "Prometheus-compatible base URL, e.g. http://vmsingle-vm.monitoring.svc:8428" }
+  device: { default: "nfsensei", description: "value of the device label of the probes" }
+  title:  { default: "nfSensei", description: tile title }
+sources:
+  prom: { type: prometheus, url: "{{url}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Ping 1h, source: prom, query: '100 * avg_over_time(max(probe_success{device="{{device}}",job="blackbox-icmp"})[1h:1m])', unit: "%", decimals: 0 }
+    - { label: RTT, source: prom, query: '1000 * max(probe_icmp_duration_seconds{device="{{device}}",phase="rtt"})', unit: ms, decimals: 1 }
+    - { label: DNS 1h, source: prom, query: '100 * avg_over_time(max(probe_success{device="{{device}}",job="blackbox-dns"})[1h:1m])', unit: "%", decimals: 0 }
+    - { label: DNS answer, source: prom, query: '1000 * max(probe_duration_seconds{device="{{device}}",job="blackbox-dns"})', unit: ms, decimals: 1 }

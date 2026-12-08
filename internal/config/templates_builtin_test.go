@@ -14,12 +14,19 @@ var builtinWant = map[string]struct {
 	widget string
 	values int
 }{
-	"netdata-host":   {"stat", 3},
-	"zabbix-host":    {"stat", 2},
-	"argocd":         {"list", 4},
-	"grafana-alerts": {"stat", 2},
-	"home-assistant": {"stat", 3},
-	"unifi":          {"list", 4},
+	"netdata-host":      {"stat", 3},
+	"zabbix-host":       {"stat", 2},
+	"argocd":            {"list", 4},
+	"grafana-alerts":    {"stat", 2},
+	"home-assistant":    {"stat", 3},
+	"unifi":             {"list", 4},
+	"longhorn":          {"list", 4},
+	"technitium":        {"stat", 3},
+	"tailscale":         {"stat", 3},
+	"nfsensei":          {"list", 4},
+	"nfsensei-probes":   {"list", 4},
+	"mikrotik-mktxp":    {"list", 4},
+	"fritzbox-exporter": {"list", 4},
 }
 
 // TestBuiltinTemplatesValid loads every built-in template with all of its
