@@ -2,6 +2,8 @@ package server
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -12,6 +14,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/mschultheis/ezdash/internal/auth"
+	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/testutil"
 )
 
@@ -142,4 +146,145 @@ func TestStaticCacheHeaders(t *testing.T) {
 		resp, _ = get(t, ts.URL+p)
 		testutil.Eq(t, resp.Header.Get("Cache-Control"), "no-cache")
 	}
+}
+
+// kioskServer is an editor server with kiosk tokens enabled and a "rack"
+// kiosk profile. log receives the server and auth log output.
+func kioskServer(t *testing.T, cfg *config.AuthConfig, log *slog.Logger) (*Server, *auth.Service, string) {
+	t.Helper()
+	st, dir := newEditorStore(t)
+	c := testConfig()
+	c.Kiosks = map[string]config.Kiosk{"rack": {Name: "rack", Pages: []string{"Home"}}}
+	var svc *auth.Service
+	opts := []Option{WithEditor(st)}
+	if log != nil {
+		opts = append(opts, WithLogger(log))
+	}
+	file := filepath.Join(dir, ".ezdash", "kiosk-tokens.json")
+	if cfg != nil {
+		svc = newAuthService(t, &authEnv{cfg: cfg})
+		testutil.Require(t, svc.EnableKiosk(file) == nil)
+		opts = append(opts, WithAuth(svc))
+	}
+	return New(newFakeEngine(), fakeStore{cfg: c}, dir, testStatic, opts...), svc, file
+}
+
+type createdToken struct {
+	ID, Name, Profile, Created, Token string
+}
+
+func createToken(t *testing.T, h http.Handler, c *http.Cookie, csrf, body string) createdToken {
+	t.Helper()
+	w := serve(h, "POST", "/api/editor/kiosk-tokens", c, body, "X-CSRF-Token", csrf)
+	testutil.Eq(t, w.Code, 201)
+	testutil.Eq(t, w.Header().Get("Cache-Control"), "no-store")
+	var ct createdToken
+	testutil.Require(t, json.Unmarshal(w.Body.Bytes(), &ct) == nil, w.Body.String())
+	return ct
+}
+
+func kioskCookieFrom(t *testing.T, w interface{ Result() *http.Response }) *http.Cookie {
+	t.Helper()
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "ezdash_kiosk" {
+			return c
+		}
+	}
+	t.Fatal("no kiosk cookie")
+	return nil
+}
+
+func TestKioskRoutes(t *testing.T) {
+	h, _, _ := kioskServer(t, loginAuth(false), nil)
+	ed := loginCookie(t, h)
+	csrf := csrfToken(t, h, ed)
+
+	// Anonymous: 401; proxy viewer: 403.
+	testutil.Eq(t, serve(h, "GET", "/api/editor/kiosk-tokens", nil, "").Code, 401)
+	r := httptest.NewRequest("GET", "/api/editor/kiosk-tokens", nil)
+	r.RemoteAddr = "10.1.1.1:1"
+	r.Header.Set("Remote-User", "bob")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	testutil.Eq(t, w.Code, 403)
+
+	// Editor without CSRF: 403.
+	w = serve(h, "POST", "/api/editor/kiosk-tokens", ed, `{"name":"Rack","profile":"rack"}`)
+	testutil.Eq(t, w.Code, 403)
+
+	// Unknown profile: 422; bad name: 400.
+	testutil.Eq(t, serve(h, "POST", "/api/editor/kiosk-tokens", ed, `{"name":"Rack","profile":"wall"}`, "X-CSRF-Token", csrf).Code, 422)
+	testutil.Eq(t, serve(h, "POST", "/api/editor/kiosk-tokens", ed, `{"name":"","profile":"rack"}`, "X-CSRF-Token", csrf).Code, 400)
+
+	ct := createToken(t, h, ed, csrf, `{"name":"Rack","profile":"rack"}`)
+	testutil.Require(t, strings.HasPrefix(ct.Token, "ezk_") && len(ct.Token) == 47, ct)
+	testutil.Eq(t, ct.Name, "Rack")
+	testutil.Eq(t, ct.Profile, "rack")
+	testutil.Require(t, ct.ID != "" && ct.Created != "", ct)
+
+	w = serve(h, "GET", "/api/editor/kiosk-tokens", ed, "")
+	testutil.Eq(t, w.Code, 200)
+	testutil.Eq(t, w.Header().Get("Cache-Control"), "no-store")
+	var list []map[string]any
+	testutil.Require(t, json.Unmarshal(w.Body.Bytes(), &list) == nil, w.Body.String())
+	testutil.Eq(t, len(list), 1)
+	_, hasTok := list[0]["token"]
+	_, hasHash := list[0]["hash"]
+	testutil.Require(t, !hasTok && !hasHash && !strings.Contains(w.Body.String(), ct.Token), w.Body.String())
+	testutil.Eq(t, list[0]["id"], ct.ID)
+
+	// Kiosk sign-in: public, 204 + cookie; the kiosk is a viewer.
+	w = serve(h, "POST", "/api/kiosk/session", nil, `{"token":"`+ct.Token+`"}`)
+	testutil.Eq(t, w.Code, 204)
+	kc := kioskCookieFrom(t, w)
+	testutil.Eq(t, serve(h, "GET", "/api/dashboard", kc, "").Code, 200)
+	testutil.Eq(t, serve(h, "GET", "/api/dashboard", nil, "").Code, 401)
+	testutil.Eq(t, serve(h, "GET", "/api/editor/kiosk-tokens", kc, "").Code, 403)
+	kcsrf := csrfToken(t, h, kc)
+	testutil.Eq(t, serve(h, "POST", "/api/editor/tiles", kc, `{"tile":{},"pos":{"page":0,"group":0,"index":0},"version":"x"}`, "X-CSRF-Token", kcsrf).Code, 403)
+
+	w = serve(h, "POST", "/api/kiosk/session", nil, `{"token":"ezk_wrong"}`)
+	testutil.Eq(t, w.Code, 401)
+	testutil.Require(t, strings.Contains(w.Body.String(), "invalid token"), w.Body.String())
+
+	// Revoke.
+	testutil.Eq(t, serve(h, "DELETE", "/api/editor/kiosk-tokens/"+ct.ID, ed, "", "Content-Type", "application/json").Code, 403) // no CSRF
+	w = serve(h, "DELETE", "/api/editor/kiosk-tokens/"+ct.ID, ed, "", "Content-Type", "application/json", "X-CSRF-Token", csrf)
+	testutil.Eq(t, w.Code, 204)
+	testutil.Eq(t, serve(h, "DELETE", "/api/editor/kiosk-tokens/"+ct.ID, ed, "", "Content-Type", "application/json", "X-CSRF-Token", csrf).Code, 404)
+	testutil.Eq(t, serve(h, "GET", "/api/dashboard", kc, "").Code, 401)
+
+	// Without a configured sign-in the routes are locked.
+	hn, _, _ := kioskServer(t, &config.AuthConfig{}, nil)
+	testutil.Eq(t, serve(hn, "GET", "/api/editor/kiosk-tokens", nil, "").Code, 403)
+	testutil.Eq(t, serve(hn, "POST", "/api/editor/kiosk-tokens", nil, `{"name":"Rack","profile":"rack"}`).Code, 403)
+}
+
+func TestKioskTokenNeverLogged(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	prev := slog.Default()
+	slog.SetDefault(log)
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	h, svc, file := kioskServer(t, loginAuth(false), log)
+	ed := loginCookie(t, h)
+	csrf := csrfToken(t, h, ed)
+	ct := createToken(t, h, ed, csrf, `{"name":"Rack","profile":"rack"}`)
+	testutil.Eq(t, serve(h, "POST", "/api/kiosk/session", nil, `{"token":"`+ct.Token+`"}`).Code, 204)
+	testutil.Eq(t, serve(h, "POST", "/api/kiosk/session", nil, `{"token":"`+ct.Token[:46]+`x"}`).Code, 401)
+	testutil.Eq(t, serve(h, "DELETE", "/api/editor/kiosk-tokens/"+ct.ID, ed, "", "Content-Type", "application/json", "X-CSRF-Token", csrf).Code, 204)
+
+	// A broken store file on start.
+	sum := sha256.Sum256([]byte(ct.Token))
+	hash := hex.EncodeToString(sum[:])
+	broken := `{"version":1,"tokens":[{"id":"zz","hash":"` + hash + `","token":"` + ct.Token + `"`
+	testutil.Require(t, os.WriteFile(file, []byte(broken), 0o600) == nil)
+	testutil.Require(t, svc.EnableKiosk(file) == nil)
+
+	out := buf.String()
+	testutil.Require(t, strings.Contains(out, "level=ERROR"), out)
+	testutil.Require(t, !strings.Contains(out, ct.Token), out)
+	testutil.Require(t, !strings.Contains(out, ct.Token[4:]), out)
+	testutil.Require(t, !strings.Contains(out, hash), out)
 }
