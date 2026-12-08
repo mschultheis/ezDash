@@ -13,6 +13,7 @@
   import SourcesEditor from './components/edit/SourcesEditor.svelte'
   import FileEditor from './components/edit/FileEditor.svelte'
   import HistoryPanel from './components/edit/HistoryPanel.svelte'
+  import KioskTokens from './components/edit/KioskTokens.svelte'
   import ConflictDialog from './components/edit/ConflictDialog.svelte'
   import { closeConflict, closePanel, confirmDone, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
   import { getDashboard, getState } from './lib/api'
@@ -413,6 +414,7 @@
       onsources={editSchema ? () => showPanel('sources') : undefined}
       onfiles={() => showPanel('files')}
       onhistory={() => showPanel('history')}
+      onkiosk={me?.role === 'editor' ? () => showPanel('kiosk') : undefined}
       ondone={() => {
         if (confirmDone()) editRequested = false
       }}
@@ -490,6 +492,8 @@
       <FileEditor file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
     {:else if panels.open === 'history' && editing}
       <HistoryPanel file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {:else if panels.open === 'kiosk' && editing && me?.role === 'editor'}
+      <KioskTokens kiosks={dashboard?.kiosks ?? {}} onclose={closePanel} />
     {/if}
   {/key}
   {#if panels.conflict}

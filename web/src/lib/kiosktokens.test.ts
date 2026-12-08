@@ -1,0 +1,49 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { ApiError, getMe } from './auth'
+import { createKioskToken, kioskTokenError, kioskURL, revokeKioskToken } from './kiosktokens'
+import { S5 } from './strings_m5'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+test('kioskURL puts the token in the fragment', () => {
+  expect(kioskURL('https://dash.example', 'rack', 'ezk_x')).toBe('https://dash.example/kiosk/rack#token=ezk_x')
+})
+
+test('createKioskToken POSTs JSON with the CSRF header', async () => {
+  const j = (status: number, b: unknown) =>
+    new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } })
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(j(200, { user: 'u', role: 'editor', method: 'login', csrf: 'tok123' }))
+    .mockResolvedValueOnce(j(201, { id: 'a', name: 'n', profile: 'rack', created: 't', token: 'ezk_x' }))
+  vi.stubGlobal('fetch', fetchMock)
+  await getMe()
+  const r = await createKioskToken('n', 'rack')
+  expect(r.token).toBe('ezk_x')
+  const [url, init] = fetchMock.mock.calls[1]
+  expect(url).toBe('/api/editor/kiosk-tokens')
+  expect(init.method).toBe('POST')
+  expect(init.headers['Content-Type']).toBe('application/json')
+  expect(init.headers['X-CSRF-Token']).toBe('tok123')
+  expect(JSON.parse(init.body)).toEqual({ name: 'n', profile: 'rack' })
+})
+
+test('revokeKioskToken sends DELETE', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+  vi.stubGlobal('fetch', fetchMock)
+  await revokeKioskToken('a/b')
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/editor/kiosk-tokens/a%2Fb')
+  expect(fetchMock.mock.calls[0][1].method).toBe('DELETE')
+})
+
+test('error statuses map to German messages', () => {
+  expect(kioskTokenError(new ApiError(400, null))).toBe(S5.tokenBadName)
+  expect(kioskTokenError(new ApiError(409, null))).toBe(S5.tokenLimit)
+  expect(kioskTokenError(new ApiError(422, null))).toBe(S5.tokenUnknownProfile)
+  expect(kioskTokenError(new ApiError(404, null))).toBe(S5.tokenDisabled)
+  expect(kioskTokenError(new ApiError(503, null))).toBe(S5.tokenConfigUnavailable)
+  expect(kioskTokenError(new Error('x'))).toBe(S5.tokenFailed)
+})
