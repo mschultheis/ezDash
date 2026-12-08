@@ -74,6 +74,7 @@ func run(log *slog.Logger) error {
 		log.Warn("config invalid, serving degraded", "dir", configDir, "err", loadErr)
 	}
 	warnAuthInactive(log, cfg)
+	warnTrustAll(log, cfg)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -105,6 +106,7 @@ func run(log *slog.Logger) error {
 		metrics.ConfigReloads.Inc("ok")
 		reloadHistory(log, hist, c)
 		warnAuthInactive(log, c)
+		warnTrustAll(log, c)
 		srv.NotifyConfig()
 	}, func(error) {
 		metrics.ConfigReloads.Inc("error")
@@ -163,20 +165,4 @@ func buildSources(log *slog.Logger, c *config.Config, r secrets.Resolver) map[st
 		out[name] = s
 	}
 	return out
-}
-
-// warnAuthInactive logs a warning when auth.public_view or auth.editors is
-// set although no sign-in method (proxy or login) is configured: then they
-// have no effect and the dashboard is open to anyone who can reach it.
-func warnAuthInactive(log *slog.Logger, c *config.Config) {
-	if c == nil {
-		return
-	}
-	a := c.Settings.Auth
-	if a.Configured() {
-		return
-	}
-	if a.PublicView || len(a.Editors.Users) > 0 || len(a.Editors.Groups) > 0 {
-		log.Warn("auth is not active: auth.public_view and auth.editors have no effect without auth.proxy or auth.login")
-	}
 }

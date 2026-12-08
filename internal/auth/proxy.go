@@ -90,12 +90,30 @@ func (s *Service) identifyProxy(cfg *config.AuthConfig, r *http.Request) (p Prin
 	return Principal{User: user, Groups: groups, Method: "proxy", Role: role}, true
 }
 
+// fromForwardingProxy reports whether r comes directly from a peer whose
+// X-Forwarded-For is believed (auth.trusted_proxies).
+func fromForwardingProxy(cfg *config.AuthConfig, r *http.Request) bool {
+	if cfg == nil {
+		return false
+	}
+	a := remoteAddr(r)
+	if !a.IsValid() {
+		return false
+	}
+	for _, p := range cfg.TrustedProxies {
+		if p.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
 // ClientIP returns the client address: the last X-Forwarded-For entry when
-// the request comes from a trusted proxy (and that entry parses), else the
+// the request comes from a forwarding proxy (auth.trusted_proxies, and that entry parses), else the
 // peer address. Unknown settings never trust X-Forwarded-For.
 func (s *Service) ClientIP(r *http.Request) netip.Addr {
 	peer := remoteAddr(r)
-	if !fromTrustedProxy(s.config(), r) {
+	if !fromForwardingProxy(s.config(), r) {
 		return peer
 	}
 	vals := r.Header.Values("X-Forwarded-For")

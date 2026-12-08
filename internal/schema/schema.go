@@ -223,6 +223,8 @@ func ezdashFile() obj {
 				"x-ezdash-label":       "Anmeldung",
 				"properties": obj{
 					"mode": obj{"type": "string", "enum": []any{"none"}, "x-ezdash-label": "Modus"},
+					"trusted_proxies": obj{"type": "array", "items": obj{"type": "string"},
+						"x-ezdash-label": "Weiterleitende Proxys (CIDR, X-Forwarded-For)"},
 					"proxy": obj{
 						"type":                 "object",
 						"additionalProperties": false,

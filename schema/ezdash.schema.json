@@ -87,6 +87,13 @@
         "public_view": {
           "type": "boolean",
           "x-ezdash-label": "Öffentliche Ansicht"
+        },
+        "trusted_proxies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-ezdash-label": "Weiterleitende Proxys (CIDR, X-Forwarded-For)"
         }
       },
       "type": "object",
