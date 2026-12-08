@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -122,6 +123,28 @@ func TestThemeErrorLoggedOnce(t *testing.T) {
 		testutil.Eq(t, serve(h, "GET", "/api/dashboard", nil, "").Code, 200)
 	}
 	testutil.Eq(t, strings.Count(buf.String(), "level=ERROR"), 1)
+}
+
+// TestThemeNameOverrideNoLogFlood: the public ?name= override neither logs
+// nor remembers unknown names, so it cannot flood the log or memory.
+func TestThemeNameOverrideNoLogFlood(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	h := New(newFakeEngine(), fakeStore{cfg: testConfig()}, t.TempDir(), testStatic, WithLogger(log))
+	testutil.Eq(t, serve(h, "GET", "/api/theme.css", nil, "").Code, 200)
+	h.tmu.Lock()
+	before := len(h.themeLast)
+	h.tmu.Unlock()
+	for i := 0; i < 100; i++ {
+		w := serve(h, "GET", "/api/theme.css?name=unknown-"+strconv.Itoa(i), nil, "")
+		testutil.Eq(t, w.Code, 200)
+		testutil.Require(t, strings.Contains(w.Body.String(), "--ez-page:#16171a"), "graphite fallback")
+	}
+	h.tmu.Lock()
+	after := len(h.themeLast)
+	h.tmu.Unlock()
+	testutil.Eq(t, after, before)
+	testutil.Eq(t, strings.Count(buf.String(), "level=ERROR"), 0)
 }
 
 func TestStaticCacheHeaders(t *testing.T) {

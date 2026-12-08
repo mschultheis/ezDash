@@ -52,7 +52,13 @@ func (s *Server) themeCSS(name string, hasName bool) (css string, ok bool) {
 		if !theme.ValidName(name) {
 			return "", false
 		}
-		return s.loadOrDefault(name).CSS(), true
+		// The override is public: it neither logs nor records the name, so
+		// arbitrary names cannot flood the log or s.themeLast.
+		t, err := theme.Load(name, s.configDir)
+		if err != nil {
+			t, _ = theme.Builtin(defaultTheme)
+		}
+		return t.CSS(), true
 	}
 	name, light := defaultTheme, ""
 	if c, _ := s.cfg.Current(); c != nil {

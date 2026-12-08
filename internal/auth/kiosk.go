@@ -24,6 +24,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mschultheis/ezdash/internal/metrics"
 )
 
 // Kiosk tokens sign in wall displays as viewers. The token ("ezk_" + 43
@@ -412,11 +414,13 @@ func (s *Service) KioskSessionHandler() http.Handler {
 		}
 		ip := s.ClientIP(r)
 		if ok, retry := s.lim.allow(ip); !ok {
+			metrics.LoginFailures.Inc("rate_limited")
 			w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(retry.Seconds())))))
 			writeError(w, http.StatusTooManyRequests, "too many login attempts")
 			return
 		}
 		if !s.kioskLogin(w, r, body.Token) {
+			metrics.LoginFailures.Inc("kiosk_invalid")
 			writeError(w, http.StatusUnauthorized, "invalid token")
 			return
 		}

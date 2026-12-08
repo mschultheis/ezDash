@@ -55,7 +55,7 @@ Storage and limits:
 - Tokens are kept in `<config>/.ezdash/kiosk-tokens.json` (directory mode 0700, file mode 0600). Only the SHA-256 of each token is stored, never the token itself.
 - A token is `ezk_` plus 43 characters (32 random bytes, base64url). At most 50 tokens exist; revoke old ones to create more.
 - Token and hash never appear in logs, error messages or API answers; the token is returned once, in the answer to its creation.
-- Token logins share the rate limit of password logins.
+- Token logins share the rate limit of password logins. Failed token logins are counted in `ezdash_login_failures_total` with reason `kiosk_invalid` (refused by the limiter: `rate_limited`).
 - A token carries the profile name it was created for in the generated address; the cookie itself grants viewer access to the dashboard, it is not restricted to that profile.
 
 ## Browser setup

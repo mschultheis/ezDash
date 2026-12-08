@@ -125,3 +125,30 @@ func TestCheckSubcommandMissingSecretFile(t *testing.T) {
 	testutil.Eq(t, out, "")
 	testutil.Require(t, strings.Contains(errOut, "file not readable"), errOut)
 }
+
+func TestCheckSubcommandThemes(t *testing.T) {
+	t.Setenv(checkSecretVar, "x")
+	// An unknown theme fails with the setting and the name.
+	dir := checkCfg(t, okDashboard)
+	writeFile(t, dir, "ezdash.yaml", "theme: nope\n")
+	code, out, errOut := runCheck("-config", dir)
+	testutil.Eq(t, code, 1)
+	testutil.Eq(t, out, "")
+	testutil.Require(t, strings.Contains(errOut, "ezdash.yaml: theme: ") && strings.Contains(errOut, `"nope"`), errOut)
+
+	// A broken theme file for the light side fails too.
+	dir = checkCfg(t, okDashboard)
+	writeFile(t, dir, "ezdash.yaml", "theme:\n  dark: graphite\n  light: daylight\n")
+	testutil.Require(t, os.MkdirAll(filepath.Join(dir, "themes"), 0o755) == nil)
+	writeFile(t, dir, filepath.Join("themes", "daylight.yaml"), "name: daylight\n")
+	code, _, errOut = runCheck("-config", dir)
+	testutil.Eq(t, code, 1)
+	testutil.Require(t, strings.Contains(errOut, "theme.light") && strings.Contains(errOut, "ezdash_theme"), errOut)
+
+	// Built-in and valid user themes pass.
+	dir = checkCfg(t, okDashboard)
+	writeFile(t, dir, "ezdash.yaml", "theme:\n  dark: graphite\n  light: daylight\n")
+	code, _, errOut = runCheck("-config", dir)
+	testutil.Eq(t, code, 0)
+	testutil.Eq(t, errOut, "")
+}
