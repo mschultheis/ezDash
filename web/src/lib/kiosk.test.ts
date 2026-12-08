@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
 import {
+  ErrorWatch,
+  addressWithoutHash,
   kioskRows,
   kioskSession,
   kioskTiles,
@@ -10,7 +12,7 @@ import {
   screenOf,
   tokenFromHash,
 } from './kiosk'
-import type { Dashboard, Kiosk, TileDef } from './types'
+import type { Dashboard, Kiosk, TileDef, TileState } from './types'
 
 function tile(id: string, w = 2, h = 1, p: Partial<TileDef> = {}): TileDef {
   return {
@@ -145,4 +147,43 @@ test('kioskSession posts the token as JSON and maps the status', async () => {
     throw new TypeError('down')
   }) as unknown as typeof fetch
   expect(await kioskSession('x', down)).toBe('other')
+})
+
+test('addressWithoutHash keeps path and query, drops the hash', () => {
+  expect(addressWithoutHash({ pathname: '/kiosk/rack', search: '?theme=daylight' })).toBe('/kiosk/rack?theme=daylight')
+  expect(addressWithoutHash({ pathname: '/kiosk/rack', search: '' })).toBe('/kiosk/rack')
+})
+
+const st = (id: string, status: TileState['status']): TileState => ({ id, status, updated: 0, stale: false, values: [] })
+
+test('ErrorWatch: nothing before the seed, errors present at seed time are known', () => {
+  const w = new ErrorWatch()
+  w.update([st('a', 'error')]) // early stream event: ignored
+  expect(w.pending).toEqual([])
+  w.seed([st('a', 'error'), st('b', 'ok')])
+  expect(w.pending).toEqual([])
+  w.update([st('a', 'error')])
+  expect(w.pending).toEqual([])
+  w.update([st('b', 'error')])
+  expect(w.pending).toEqual(['b'])
+})
+
+test('ErrorWatch: a later seed (reload) only updates, a pending jump waits until taken', () => {
+  const w = new ErrorWatch()
+  w.seed([st('a', 'ok'), st('b', 'ok'), st('c', 'ok')])
+  w.update([st('a', 'error')])
+  w.seed([st('a', 'error'), st('b', 'error')]) // reload while paused
+  expect(w.pending).toEqual(['a', 'b'])
+  const screens = paginate([tile('a'), tile('b'), ...many(16)], 8, 4)
+  w.update([st('a', 'ok')]) // recovered before the jump: dropped
+  expect(w.take(screens)).toBe(0)
+  expect(w.pending).toEqual([])
+  expect(w.take(screens)).toBe(-1)
+})
+
+test('ErrorWatch.take skips tiles not on any screen', () => {
+  const w = new ErrorWatch()
+  w.seed([])
+  w.update([st('x', 'error'), st('t16', 'error')])
+  expect(w.take(paginate(many(17), 8, 4))).toBe(1)
 })

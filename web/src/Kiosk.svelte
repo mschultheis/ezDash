@@ -10,18 +10,17 @@
   import { getDashboard, getState } from './lib/api'
   import { AUTH_REQUIRED_EVENT, getMe } from './lib/auth'
   import {
+    ErrorWatch,
     KIOSK_COLS,
     LONG_PRESS_MS,
-    MOVE_TOLERANCE,
+    addressWithoutHash,
     STATUS_BAR,
     kioskRows,
     kioskSession,
     kioskTiles,
-    newErrors,
     paginate,
     pressKind,
     profileFromPath,
-    screenOf,
     tokenFromHash,
   } from './lib/kiosk'
   import { needsLoad, offline } from './lib/offline.svelte'
@@ -30,7 +29,7 @@
   import { S5 } from './lib/strings_m5'
   import { connect } from './lib/stream'
   import { reloadTheme } from './lib/theme'
-  import type { Conn, Dashboard, Me, Status, TileState } from './lib/types'
+  import type { Conn, Dashboard, Me, TileState } from './lib/types'
 
   /** shortest rotation interval in seconds */
   const MIN_INTERVAL = 5
@@ -84,8 +83,10 @@
     if (!paused && screenCount < 2) return
     const ms = paused ? pauseMs : intervalMs
     const t = setTimeout(() => {
-      if (paused) paused = false
-      else next()
+      if (paused) {
+        paused = false
+        jumpToPending() // an error that came in during the pause
+      } else next()
       cycle++
     }, ms)
     return () => clearTimeout(t)
@@ -93,22 +94,15 @@
 
   // ---- new errors jump to their screen ----
 
-  /** last known status per tile (plain object: read in callbacks only) */
-  let known: Record<string, Status> = {}
-  let seeded = false
+  const errors = new ErrorWatch()
 
-  function track(next: TileState[]) {
-    const fresh = seeded ? newErrors(known, next) : []
-    for (const s of next) known[s.id] = s.status
-    seeded = true
-    if (!fresh.length || paused || detailId) return
-    for (const id of fresh) {
-      const i = screenOf(screens, id)
-      if (i < 0) continue
-      active = i
-      cycle++ // the interval starts anew
-      return
-    }
+  /** Jumps to the first pending new error unless paused or the detail view is open. */
+  function jumpToPending() {
+    if (paused || detailId || !errors.pending.length) return
+    const i = errors.take(screens)
+    if (i < 0) return
+    active = i
+    cycle++ // the interval starts anew
   }
 
   // ---- gestures ----
@@ -134,7 +128,7 @@
       tile,
       timer: setTimeout(() => {
         // Held long enough without moving: open the tile's detail view.
-        if (press !== p || p.moved >= MOVE_TOLERANCE) return
+        if (press !== p || pressKind(performance.now() - p.t, p.moved) !== 'long') return
         press = null
         if (p.tile) detailId = p.tile
       }, LONG_PRESS_MS),
@@ -180,7 +174,8 @@
       states = mergeStates(states, st)
       loadError = null
       if (d.title) document.title = d.title
-      track(st)
+      errors.seed(Object.values(states)) // the first load seeds, later ones update
+      jumpToPending()
     } catch (e) {
       if (seq !== loadSeq) return
       loadError = e instanceof Error ? e.message : String(e)
@@ -201,7 +196,8 @@
     stopStreamFn = connect({
       onState(s) {
         states[s.id] = s
-        track([s])
+        errors.update([s])
+        jumpToPending()
       },
       onConfig() {
         reloadTheme()
@@ -230,7 +226,7 @@
       tokenError = r === 'ok' ? null : r === 'invalid' ? S5.kioskTokenInvalid : r === 'rate' ? S5.kioskTokenRate : S5.kioskTokenFailed
     } finally {
       // The token must not stay in the address bar or the history.
-      history.replaceState(null, '', location.pathname)
+      history.replaceState(null, '', addressWithoutHash(location))
     }
     return true
   }
@@ -251,12 +247,28 @@
   // ---- wake lock ----
 
   let wakeLock: WakeLockSentinel | null = null
+  let disposed = false
   async function keepAwake() {
+    if (disposed || (wakeLock && !wakeLock.released)) return
+    let s: WakeLockSentinel | undefined
     try {
-      wakeLock = (await navigator.wakeLock?.request('screen')) ?? null
+      s = await navigator.wakeLock?.request('screen')
     } catch {
-      /* not supported or refused: ignore */
+      return /* not supported or refused: ignore */
     }
+    if (!s) return
+    if (disposed) {
+      void s.release().catch(() => {}) // unmounted while the request was pending
+      return
+    }
+    wakeLock = s
+    s.addEventListener('release', () => {
+      if (wakeLock === s) wakeLock = null
+      // Released by the system while still shown: ask again (delayed, no tight loop).
+      setTimeout(() => {
+        if (!disposed && document.visibilityState === 'visible') void keepAwake()
+      }, 1000)
+    })
   }
 
   onMount(() => {
@@ -279,6 +291,7 @@
       stopStreamFn?.()
       stopStreamFn = null
       endPress()
+      disposed = true
       void wakeLock?.release().catch(() => {})
     }
   })
@@ -329,6 +342,7 @@
       onclose={() => {
         detailId = null
         cycle++
+        jumpToPending() // an error that came in while the detail view was open
       }}
     />
   {/key}

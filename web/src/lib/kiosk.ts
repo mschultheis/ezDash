@@ -130,3 +130,47 @@ export async function kioskSession(token: string, f: typeof fetch = fetch): Prom
   if (res.ok) return 'ok'
   return res.status === 401 ? 'invalid' : res.status === 429 ? 'rate' : 'other'
 }
+
+/** The address without its hash (token): path and query (`?theme=`) stay. */
+export function addressWithoutHash(loc: { pathname: string; search: string }): string {
+  return loc.pathname + loc.search
+}
+
+/**
+ * Tracks tile statuses for the jump to new errors. Nothing counts before the
+ * seed (the first full state, once the dashboard is loaded); errors present at
+ * that point are known. New errors queue as pending until take() runs (the kiosk
+ * defers it while paused or while the detail view is open); a pending tile that
+ * recovers in the meantime is dropped.
+ */
+export class ErrorWatch {
+  private known: Record<string, Status> = {}
+  private seeded = false
+  pending: string[] = []
+
+  /** Full state: the first call seeds, later calls (reloads) update. */
+  seed(all: TileState[]): void {
+    if (this.seeded) return this.update(all)
+    for (const s of all) this.known[s.id] = s.status
+    this.seeded = true
+  }
+
+  update(next: TileState[]): void {
+    if (!this.seeded) return
+    const fresh = newErrors(this.known, next)
+    for (const s of next) this.known[s.id] = s.status
+    this.pending = this.pending.filter((id) => this.known[id] === 'error')
+    for (const id of fresh) if (!this.pending.includes(id)) this.pending.push(id)
+  }
+
+  /** Screen of the first pending error shown on a screen (−1 if none); clears the queue. */
+  take(screens: Placed[][]): number {
+    const ids = this.pending
+    this.pending = []
+    for (const id of ids) {
+      const i = screenOf(screens, id)
+      if (i >= 0) return i
+    }
+    return -1
+  }
+}
