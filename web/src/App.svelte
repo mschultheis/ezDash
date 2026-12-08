@@ -5,6 +5,8 @@
   import Header from './components/Header.svelte'
   import Login from './components/Login.svelte'
   import PageBar from './components/PageBar.svelte'
+  import SearchBox from './components/SearchBox.svelte'
+  import SearchResults from './components/SearchResults.svelte'
   import TileDetail from './components/TileDetail.svelte'
   import EditBar from './components/edit/EditBar.svelte'
   import TileEditor from './components/edit/TileEditor.svelte'
@@ -18,6 +20,7 @@
   import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
   import { S4 } from './lib/strings_m4'
+  import { DEFAULT_SEARCH_URL, isSlashShortcut, searchAction, searchTiles, webQuery, webSearchURL } from './lib/search'
   import { connect } from './lib/stream'
   import { reloadTheme } from './lib/theme'
   import {
@@ -63,6 +66,11 @@
   /** tile shown in the detail view (view mode only) */
   let detailId = $state<string | null>(null)
 
+  /** search box open; the text shows results instead of the page */
+  let searchOpen = $state(false)
+  let query = $state('')
+  let searchBox = $state<{ focus: () => void } | null>(null)
+
   function readPage(): string | null {
     try {
       return localStorage.getItem(PAGE_KEY)
@@ -90,14 +98,43 @@
   const page = $derived(shown?.pages[pageIdx] ?? null)
 
   // Detail view: the tile of the shown page; gone (config change) or edit mode closes it.
+  // Any page of the dashboard: search results link to tiles of other pages.
   const detailTile = $derived.by(() => {
-    if (!detailId || editing || !page) return null
-    for (const g of page.groups) for (const t of g.tiles) if (t.id === detailId) return t
+    if (!detailId || editing || !shown) return null
+    for (const p of shown.pages) for (const g of p.groups) for (const t of g.tiles) if (t.id === detailId) return t
     return null
   })
   $effect(() => {
     if (detailId && !detailTile) detailId = null
   })
+
+  // Search is a view-mode feature: editing closes it.
+  const searching = $derived(searchOpen && !editing && query.trim() !== '')
+  const hits = $derived(dashboard && searching ? searchTiles(dashboard, query) : [])
+
+  function closeSearch() {
+    searchOpen = false
+    query = ''
+  }
+  $effect(() => {
+    if (editing && searchOpen) closeSearch()
+  })
+
+  /** Enter: first hit opens its detail view; no hit or "?" prefix = web search. */
+  function submitSearch() {
+    const a = searchAction(query, hits.length)
+    if (a === 'first') detailId = hits[0].tile.id
+    else if (a === 'web')
+      window.open(webSearchURL(dashboard?.search.url || DEFAULT_SEARCH_URL, webQuery(query)), '_blank', 'noopener')
+  }
+
+  function onGlobalKey(e: KeyboardEvent) {
+    // Not while a sheet, dialog or the detail view is open, or on the login view.
+    if (!isSlashShortcut(e) || editing || sheetOpen || detailId || panels.conflict || needsLogin || !dashboard) return
+    e.preventDefault()
+    if (searchOpen) searchBox?.focus()
+    else searchOpen = true
+  }
 
   // States of the tiles that exist in the current dashboard (all pages).
   const dashboardStates = $derived.by(() => {
@@ -321,6 +358,8 @@
   })
 </script>
 
+<svelte:window onkeydown={onGlobalKey} />
+
 <div class="app ez-app" class:sheet={editing && !!editTarget && !!editSchema}>
   <Header
     title={dashboard?.title || 'ezDash'}
@@ -332,6 +371,9 @@
     oneditrequest={() => (editRequested = !editRequested)}
     onlogin={() => (showLogin = true)}
     onlogout={doLogout}
+    onsearch={dashboard && !editing && !needsLogin
+      ? () => (searchOpen ? searchBox?.focus() : (searchOpen = true))
+      : undefined}
   >
     {#snippet nav()}
       {#if dashboard && dashboard.pages.length > 1 && !(needsLogin && me)}
@@ -375,9 +417,15 @@
     {loadError}
     onedit={degradedEditor && !panels.open ? () => openPanel('files', fileOfError(dashboard?.configError)) : undefined}
   />
+  {#if searchOpen && !editing}
+    <SearchBox bind:this={searchBox} bind:query onsubmit={submitSearch} onclose={closeSearch} />
+  {/if}
+  {#if searching && dashboard}
+    <SearchResults {query} {hits} {states} ondetail={(id) => (detailId = id)} />
+  {/if}
   {#if page}
     {#key pageIdx}
-      <Grid
+      {#if !searching}<Grid
         {page}
         {states}
         {editing}
@@ -392,7 +440,7 @@
         onmove={moveTo}
         onresize={resizeTo}
         ondetail={(id) => (detailId = id)}
-      />
+      />{/if}
     {/key}
     {#if detailTile}
       {#key `${detailTile.id}|${detailTile.widget}|${detailTile.sparkline}|${detailTile.series.length}`}
