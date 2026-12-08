@@ -3,6 +3,7 @@
 // it in component state and must never log or persist it.
 import { ApiError, apiSend } from './auth'
 import { S5 } from './strings_m5'
+import type { Kiosk } from './types'
 
 export interface KioskToken {
   id: string
@@ -42,4 +43,28 @@ export function kioskTokenError(e: unknown): string {
     }
   }
   return S5.tokenFailed
+}
+
+/**
+ * Revokes a token and always reloads the list afterwards, so a token that is
+ * already gone (404) disappears from the list. A 404 here means "not found",
+ * not "kiosk tokens disabled".
+ */
+export async function revokeAndReload(id: string): Promise<{ tokens: KioskToken[] | null; error: string | null }> {
+  let error: string | null = null
+  try {
+    await revokeKioskToken(id)
+  } catch (e) {
+    error = e instanceof ApiError && e.status === 404 ? S5.tokenNotFound : kioskTokenError(e)
+  }
+  try {
+    return { tokens: await listKioskTokens(), error }
+  } catch (e) {
+    return { tokens: null, error: error ?? kioskTokenError(e) }
+  }
+}
+
+/** True if the token's profile is no longer configured under kiosks:. */
+export function missingProfile(t: KioskToken, kiosks: Record<string, Kiosk>): boolean {
+  return !Object.hasOwn(kiosks, t.profile)
 }

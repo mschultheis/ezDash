@@ -51,4 +51,9 @@ export const S5 = {
   tokenDisabled: 'Kiosk-Tokens sind nicht aktiviert.',
   tokenConfigUnavailable: 'Konfiguration nicht verfügbar.',
   tokenFailed: 'Kiosk-Token: Anfrage fehlgeschlagen.',
+  tokenNotFound: 'Token nicht gefunden – die Liste wurde aktualisiert.',
+  tokenScope: 'Ein Token meldet das Gerät als Betrachter für das ganze Dashboard an; das Profil wählt nur, was das Display zeigt.',
+  tokenProfileMissing: '(Profil fehlt)',
+  kioskConfirm: 'Dieses Gerät als Kiosk anmelden?',
+  kioskConfirmButton: 'Als Kiosk anmelden',
 }

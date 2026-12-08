@@ -106,6 +106,36 @@ export function pressKind(ms: number, moved: number): 'tap' | 'long' | null {
   return ms < LONG_PRESS_MS ? 'tap' : 'long'
 }
 
+/**
+ * Whether the long-press timer may open the detail view. The timer itself
+ * guarantees the elapsed time (re-checking it against a coarse clock could
+ * swallow the press), so only the movement counts.
+ */
+export function longPressReady(moved: number): boolean {
+  return moved < MOVE_TOLERANCE
+}
+
+/**
+ * What to do with a `#token=` in the address, given the current role (from
+ * /api/auth/me). Only a browser without any identity exchanges it on its
+ * own; anyone signed in (or an unknown state) must confirm, so a crafted
+ * link cannot silently switch a browser to a kiosk session (login CSRF).
+ */
+export function tokenAction(role: string | null | undefined): 'exchange' | 'confirm' {
+  return role === 'none' ? 'exchange' : 'confirm'
+}
+
+/** Wraps fn so overlapping calls share the pending run instead of starting another. */
+export function singleFlight(fn: () => Promise<void>): () => Promise<void> {
+  let pending: Promise<void> | null = null
+  return () => {
+    pending ??= fn().finally(() => {
+      pending = null
+    })
+    return pending
+  }
+}
+
 /** Result of exchanging a kiosk token for the kiosk session cookie. */
 export type SessionResult = 'ok' | 'invalid' | 'rate' | 'other'
 

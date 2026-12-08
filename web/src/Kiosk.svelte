@@ -18,9 +18,12 @@
     kioskRows,
     kioskSession,
     kioskTiles,
+    longPressReady,
     paginate,
     pressKind,
     profileFromPath,
+    singleFlight,
+    tokenAction,
     tokenFromHash,
   } from './lib/kiosk'
   import { needsLoad, offline } from './lib/offline.svelte'
@@ -42,6 +45,8 @@
   let conn = $state<Conn>('connecting')
   let loadError = $state<string | null>(null)
   let tokenError = $state<string | null>(null)
+  /** a token from the address that waits for the user's confirmation (never persisted) */
+  let pendingToken = $state<string | null>(null)
   let height = $state(typeof window === 'undefined' ? 800 : window.innerHeight)
 
   let active = $state(0)
@@ -127,8 +132,9 @@
       moved: 0,
       tile,
       timer: setTimeout(() => {
-        // Held long enough without moving: open the tile's detail view.
-        if (press !== p || pressKind(performance.now() - p.t, p.moved) !== 'long') return
+        // Held long enough (the timer guarantees it) without moving: open
+        // the tile's detail view.
+        if (press !== p || !longPressReady(p.moved)) return
         press = null
         if (p.tile) detailId = p.tile
       }, LONG_PRESS_MS),
@@ -147,7 +153,13 @@
     const p = press
     endPress()
     const moved = Math.max(p.moved, Math.hypot(e.clientX - p.x, e.clientY - p.y))
-    if (pressKind(performance.now() - p.t, moved) !== 'tap' || detailId) return
+    const kind = pressKind(performance.now() - p.t, moved)
+    if (!kind || detailId) return
+    if (kind === 'long') {
+      // Released after the threshold before the (late) timer fired.
+      if (p.tile) detailId = p.tile
+      return
+    }
     next()
     paused = true
     cycle++ // the pause starts anew
@@ -217,18 +229,38 @@
     })
   }
 
-  /** Exchanges a `#token=` in the address for the kiosk cookie; true if one was there. */
+  /** Exchanges token for the kiosk cookie. */
+  async function exchange(token: string) {
+    const r = await kioskSession(token)
+    tokenError = r === 'ok' ? null : r === 'invalid' ? S5.kioskTokenInvalid : r === 'rate' ? S5.kioskTokenRate : S5.kioskTokenFailed
+  }
+
+  /**
+   * Handles a `#token=` in the address; true if it was exchanged. Without a
+   * current identity it is exchanged at once; a signed-in browser has to
+   * confirm first (a crafted link must not switch it to a kiosk session).
+   */
   async function consumeToken(): Promise<boolean> {
     const token = tokenFromHash(location.hash)
     if (!token) return false
-    try {
-      const r = await kioskSession(token)
-      tokenError = r === 'ok' ? null : r === 'invalid' ? S5.kioskTokenInvalid : r === 'rate' ? S5.kioskTokenRate : S5.kioskTokenFailed
-    } finally {
-      // The token must not stay in the address bar or the history.
-      history.replaceState(null, '', addressWithoutHash(location))
+    // The token must not stay in the address bar or the history.
+    history.replaceState(null, '', addressWithoutHash(location))
+    await loadMe()
+    if (tokenAction(me?.role) === 'confirm') {
+      pendingToken = token
+      return false
     }
+    pendingToken = null
+    await exchange(token)
     return true
+  }
+
+  async function confirmToken() {
+    const token = pendingToken
+    if (!token) return
+    pendingToken = null
+    await exchange(token)
+    await start()
   }
 
   /** (Re)start after a sign-in change: stream and data under the current cookie. */
@@ -248,7 +280,9 @@
 
   let wakeLock: WakeLockSentinel | null = null
   let disposed = false
-  async function keepAwake() {
+  // One request at a time: visibility changes and release events can overlap.
+  const keepAwake = singleFlight(requestWakeLock)
+  async function requestWakeLock() {
     if (disposed || (wakeLock && !wakeLock.released)) return
     let s: WakeLockSentinel | undefined
     try {
@@ -326,7 +360,12 @@
     {paused}
     configError={dashboard?.configError ?? null}
   />
-  {#if message}
+  {#if pendingToken}
+    <div class="msg confirm" role="presentation" onpointerdown={(e) => e.stopPropagation()} onpointerup={(e) => e.stopPropagation()}>
+      <p role="alert">{S5.kioskConfirm}</p>
+      <button type="button" onclick={confirmToken}>{S5.kioskConfirmButton}</button>
+    </div>
+  {:else if message}
     <p class="msg" role="alert">{message}</p>
   {:else if screens[active]}
     <KioskScreen screen={screens[active]} {rows} {states} />
@@ -384,5 +423,28 @@
     text-align: center;
     font-size: 20px;
     color: var(--ez-muted);
+  }
+  .confirm {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .confirm p {
+    margin: 0;
+  }
+  .confirm,
+  .confirm * {
+    cursor: auto !important;
+  }
+  .confirm button {
+    font: inherit;
+    font-size: 18px;
+    color: var(--ez-text);
+    background: transparent;
+    border: 1px solid var(--ez-line);
+    border-radius: var(--ez-radius);
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 var(--ez-space-4);
+    cursor: pointer !important;
   }
 </style>

@@ -70,6 +70,11 @@
     min-height: 32px;
     padding: 0 var(--ez-space-3);
   }
+  /* Only our ✕ clears the field; hide the browser's own clear button. */
+  input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    display: none;
+  }
   input:focus-visible {
     outline: 2px solid var(--ez-muted);
     outline-offset: 1px;

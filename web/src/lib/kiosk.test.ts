@@ -5,11 +5,14 @@ import {
   kioskRows,
   kioskSession,
   kioskTiles,
+  longPressReady,
   newErrors,
   paginate,
   pressKind,
   profileFromPath,
   screenOf,
+  singleFlight,
+  tokenAction,
   tokenFromHash,
 } from './kiosk'
 import type { Dashboard, Kiosk, TileDef, TileState } from './types'
@@ -186,4 +189,34 @@ test('ErrorWatch.take skips tiles not on any screen', () => {
   w.seed([])
   w.update([st('x', 'error'), st('t16', 'error')])
   expect(w.take(paginate(many(17), 8, 4))).toBe(1)
+})
+
+test('longPressReady: the long-press timer only checks movement, never elapsed time', () => {
+  expect(longPressReady(0)).toBe(true)
+  expect(longPressReady(9.9)).toBe(true)
+  expect(longPressReady(10)).toBe(false)
+})
+
+test('tokenAction: auto-exchange only without a current identity', () => {
+  expect(tokenAction('none')).toBe('exchange')
+  expect(tokenAction('viewer')).toBe('confirm')
+  expect(tokenAction('editor')).toBe('confirm')
+  expect(tokenAction(undefined)).toBe('confirm') // identity unknown: ask
+})
+
+test('singleFlight: overlapping calls share one run', async () => {
+  let runs = 0
+  let release = () => {}
+  const f = singleFlight(() => {
+    runs++
+    return new Promise<void>((r) => (release = r))
+  })
+  const a = f()
+  const b = f()
+  expect(runs).toBe(1)
+  release()
+  await Promise.all([a, b])
+  void f()
+  expect(runs).toBe(2)
+  release()
 })

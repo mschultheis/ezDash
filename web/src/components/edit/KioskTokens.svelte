@@ -4,7 +4,15 @@
   // the panel closes and never logged or stored.
   import { onDestroy, onMount } from 'svelte'
   import Sheet from './Sheet.svelte'
-  import { createKioskToken, kioskTokenError, kioskURL, listKioskTokens, revokeKioskToken, type KioskToken } from '../../lib/kiosktokens'
+  import {
+    createKioskToken,
+    kioskTokenError,
+    kioskURL,
+    listKioskTokens,
+    missingProfile,
+    revokeAndReload,
+    type KioskToken,
+  } from '../../lib/kiosktokens'
   import { uiLocale } from '../../lib/locale'
   import { S5 } from '../../lib/strings_m5'
   import type { Kiosk } from '../../lib/types'
@@ -68,10 +76,11 @@
     busy = true
     error = notice = null
     try {
-      await revokeKioskToken(t.id)
-      await load()
-    } catch (e) {
-      error = kioskTokenError(e)
+      // The list is reloaded whatever the outcome (a 404 means the token is
+      // already gone).
+      const r = await revokeAndReload(t.id)
+      if (r.tokens) tokens = r.tokens
+      error = r.error
     } finally {
       busy = false
     }
@@ -103,6 +112,7 @@
       </div>
     </div>
   {/if}
+  <p class="hint">{S5.tokenScope}</p>
   {#if profiles.length === 0}
     <p class="hint">{S5.noKioskProfiles}</p>
   {:else}
@@ -124,7 +134,7 @@
         <li>
           <div class="info">
             <strong>{t.name}</strong>
-            <span class="hint">{t.profile} · {when(t.created)}</span>
+            <span class="hint">{t.profile}{#if missingProfile(t, kiosks)} <span class="missing">{S5.tokenProfileMissing}</span>{/if} · {when(t.created)}</span>
           </div>
           <button type="button" disabled={busy} onclick={() => revoke(t)}>{S5.tokenRevoke}</button>
         </li>
@@ -207,6 +217,9 @@
     font-size: 12px;
     color: var(--ez-muted);
     margin: 0;
+  }
+  .missing {
+    color: var(--ez-warn);
   }
   .err {
     margin: 0;

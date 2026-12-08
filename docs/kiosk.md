@@ -46,7 +46,9 @@ A kiosk has no password. It signs in with a token. Tokens need the sign-in servi
 3. The address is shown **once**: `https://host/kiosk/<profile>#token=ezk_...`. Copy it; it cannot be shown again.
 4. Open that address on the display.
 
-The token sits in the URL fragment (`#token=`), which the browser never sends to a server. The page posts it to `/api/kiosk/session`; the server answers with an `HttpOnly` cookie (`ezdash_kiosk`, `SameSite=Lax`, `Secure` on HTTPS) valid for 400 days, and the page removes the fragment from the address bar and the history. After that, reloading `/kiosk/<profile>` works without the fragment, and the token is never part of any later request. Pasting a new token address into an open kiosk takes effect without a reload.
+The token sits in the URL fragment (`#token=`), which the browser never sends to a server. The page posts it to `/api/kiosk/session`; the server answers with an `HttpOnly` cookie (`ezdash_kiosk`, `SameSite=Lax`, `Secure` on HTTPS) valid for 400 days, and the page removes the fragment from the address bar and the history. After that, reloading `/kiosk/<profile>` works without the fragment, and the token is never part of any later request.
+
+The page exchanges the token on its own only in a browser that is not signed in. A browser that already has an identity (password or proxy sign-in, or an earlier kiosk token) removes the fragment and asks "Dieses Gerät als Kiosk anmelden?" first; the token is used only after a click on the button. This stops a crafted link from silently switching a signed-in browser to a kiosk session. Pasting a new token address into an open kiosk therefore asks the same question, without a reload. Signing out removes the kiosk cookie as well.
 
 To revoke a token, open the "Kiosk" panel and revoke it. The display is signed out at once and shows "Kiosk-Token fehlt oder wurde widerrufen." Replacing the session key (`<config-dir>/.ezdash/session.key`) also ends all kiosk sessions.
 
