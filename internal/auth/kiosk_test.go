@@ -29,7 +29,7 @@ func kioskFixture(t *testing.T) (*fixture, string) {
 func kioskCookie(t *testing.T, s *Service, token string) *http.Cookie {
 	t.Helper()
 	w := httptest.NewRecorder()
-	Require(t, s.KioskLogin(w, req("192.168.1.5:5000"), token), "kiosk login failed")
+	Require(t, s.kioskLogin(w, req("192.168.1.5:5000"), token), "kiosk login failed")
 	for _, c := range w.Result().Cookies() {
 		if c.Name == "ezdash_kiosk" {
 			return c
@@ -84,8 +84,8 @@ func TestKioskLoginIdentify(t *testing.T) {
 	Require(t, err == nil, err)
 
 	w := httptest.NewRecorder()
-	Require(t, !f.svc.KioskLogin(w, req("192.168.1.5:5000"), token+"x"))
-	Require(t, !f.svc.KioskLogin(w, req("192.168.1.5:5000"), "ezk_"+strings.Repeat("A", 43)))
+	Require(t, !f.svc.kioskLogin(w, req("192.168.1.5:5000"), token+"x"))
+	Require(t, !f.svc.kioskLogin(w, req("192.168.1.5:5000"), "ezk_"+strings.Repeat("A", 43)))
 	Eq(t, len(w.Result().Cookies()), 0)
 
 	c := kioskCookie(t, f.svc, token)
@@ -102,7 +102,7 @@ func TestKioskLoginIdentify(t *testing.T) {
 	// Secure follows the session rule.
 	w = httptest.NewRecorder()
 	r := req("192.168.1.5:5000", "X-Forwarded-Proto", "https")
-	Require(t, f.svc.KioskLogin(w, r, token))
+	Require(t, f.svc.kioskLogin(w, r, token))
 	Require(t, w.Result().Cookies()[0].Secure)
 
 	// Without a cookie the caller stays anonymous.
@@ -132,7 +132,7 @@ func TestKioskRevoked(t *testing.T) {
 	Eq(t, f.svc.Identify(withCookie(c)).Role, RoleNone)
 	Eq(t, len(f.svc.KioskTokens()), 0)
 	Require(t, errors.Is(f.svc.RevokeKioskToken(kt.ID), ErrNotFound))
-	Require(t, !f.svc.KioskLogin(httptest.NewRecorder(), req("192.168.1.5:5000"), token))
+	Require(t, !f.svc.kioskLogin(httptest.NewRecorder(), req("192.168.1.5:5000"), token))
 }
 
 func TestKioskCookieTamper(t *testing.T) {
@@ -188,7 +188,7 @@ func TestKioskPersist(t *testing.T) {
 	p := s2.Identify(withCookie(c))
 	Eq(t, p.Method, "kiosk")
 	Eq(t, p.User, "kiosk:Rack")
-	Require(t, s2.KioskLogin(httptest.NewRecorder(), req("192.168.1.5:5000"), token))
+	Require(t, s2.kioskLogin(httptest.NewRecorder(), req("192.168.1.5:5000"), token))
 }
 
 func TestKioskBrokenFile(t *testing.T) {
@@ -282,6 +282,55 @@ func TestKioskDisabled(t *testing.T) {
 	Eq(t, len(f.svc.KioskTokens()), 0)
 	_, _, err := f.svc.CreateKioskToken("Rack", "rack")
 	Require(t, errors.Is(err, ErrKioskDisabled), err)
-	Require(t, !f.svc.KioskLogin(httptest.NewRecorder(), req("192.168.1.5:5000"), "ezk_"+strings.Repeat("A", 43)))
+	Require(t, !f.svc.kioskLogin(httptest.NewRecorder(), req("192.168.1.5:5000"), "ezk_"+strings.Repeat("A", 43)))
 	Eq(t, f.svc.Identify(withCookie(&http.Cookie{Name: "ezdash_kiosk", Value: "a.b"})).Role, RoleNone)
+}
+
+func TestKioskLoginKeepsPasswordFailures(t *testing.T) {
+	f, _ := kioskFixture(t)
+	_, token, _ := f.svc.CreateKioskToken("Rack", "rack")
+	m := http.NewServeMux()
+	m.Handle("POST /api/auth/login", f.svc.LoginHandler())
+	m.Handle("POST /api/kiosk/session", f.svc.KioskSessionHandler())
+	const ip = "192.168.1.20:1"
+	for i := 0; i < 4; i++ {
+		Eq(t, login(m, ip, "admin", "wrong").Code, 401)
+	}
+	// Successful kiosk sign-ins neither reset nor add to the failures.
+	for i := 0; i < 3; i++ {
+		Eq(t, do(m, "POST", "/api/kiosk/session", ip, `{"token":"`+token+`"}`, nil).Code, 204)
+	}
+	Eq(t, login(m, ip, "admin", "wrong").Code, 401) // 5th failure
+	Eq(t, login(m, ip, "admin", "wrong").Code, 429)
+
+	// 5 bad passwords, then a kiosk login: the password limit still holds.
+	const ip2 = "192.168.1.21:1"
+	for i := 0; i < 5; i++ {
+		Eq(t, login(m, ip2, "admin", "wrong").Code, 401)
+	}
+	Eq(t, do(m, "POST", "/api/kiosk/session", ip2, `{"token":"`+token+`"}`, nil).Code, 429)
+	Eq(t, login(m, ip2, "admin", testPassword).Code, 429)
+	// After 4 failures, a kiosk success does not open the way to more guesses.
+	const ip3 = "192.168.1.22:1"
+	for i := 0; i < 4; i++ {
+		Eq(t, login(m, ip3, "admin", "wrong").Code, 401)
+	}
+	Eq(t, do(m, "POST", "/api/kiosk/session", ip3, `{"token":"`+token+`"}`, nil).Code, 204)
+	Eq(t, login(m, ip3, "admin", "wrong").Code, 401)
+	Eq(t, login(m, ip3, "admin", testPassword).Code, 429)
+}
+
+func TestKioskTightensPerms(t *testing.T) {
+	f, file := kioskFixture(t)
+	_, _, err := f.svc.CreateKioskToken("Rack", "rack")
+	Require(t, err == nil, err)
+	dir := filepath.Dir(file)
+	Require(t, os.Chmod(file, 0o644) == nil && os.Chmod(dir, 0o755) == nil)
+	s2 := f.newService()
+	Require(t, s2.EnableKiosk(file) == nil)
+	st, _ := os.Stat(file)
+	Eq(t, st.Mode().Perm(), os.FileMode(0o600))
+	dst, _ := os.Stat(dir)
+	Eq(t, dst.Mode().Perm(), os.FileMode(0o700))
+	Eq(t, len(s2.KioskTokens()), 1)
 }

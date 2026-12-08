@@ -96,3 +96,21 @@ func (l *limiter) makeRoom(now time.Time) {
 	}
 	delete(l.ips, oldest)
 }
+
+// release drops one failure recorded for ip by allow, for an attempt that
+// succeeded without proving the right to reset the address (a kiosk token
+// sign-in). The other failures of ip stay, so a kiosk token cannot be used
+// to clear the password-guessing budget. The newest entry is dropped; with
+// concurrent attempts that may be another request's, which leaves the count
+// the same.
+func (l *limiter) release(ip netip.Addr) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	fs := l.ips[ip]
+	switch {
+	case len(fs) <= 1:
+		delete(l.ips, ip)
+	default:
+		l.ips[ip] = fs[:len(fs)-1]
+	}
+}

@@ -151,6 +151,8 @@ func (s *Server) handleCreateKioskToken(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
 		return
 	}
+	// A load error comes with the last good config (or nil): checking the
+	// profile against it is safe, and without any config nothing is created.
 	c, _ := s.cfg.Current()
 	if c == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "configuration unavailable"})

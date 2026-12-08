@@ -113,7 +113,8 @@ func (k *kioskStore) byID(id string) (kioskEntry, bool) {
 // EnableKiosk turns on kiosk tokens, stored in file (created on the first
 // change, dir 0700, file 0600). A malformed file is logged (without its
 // content) and treated as empty; it is left alone until the next change.
-// Only an unreadable file is an error.
+// Only an unreadable file is an error. Looser permissions of an existing
+// file or its directory are tightened to 0600 / 0700.
 func (s *Service) EnableKiosk(file string) error {
 	k := &kioskStore{file: file}
 	k.set(nil)
@@ -123,6 +124,12 @@ func (s *Service) EnableKiosk(file string) error {
 	case err != nil:
 		return fmt.Errorf("kiosk token store: %w", err)
 	default:
+		if err := tightenPerm(filepath.Dir(file), 0o700); err != nil {
+			return fmt.Errorf("kiosk token store: %w", err)
+		}
+		if err := tightenPerm(file, 0o600); err != nil {
+			return fmt.Errorf("kiosk token store: %w", err)
+		}
 		entries, ok := parseKioskFile(b)
 		if !ok {
 			slog.Error("kiosk token store is malformed, starting without kiosk tokens; it is rewritten on the next change", "file", file)
@@ -262,7 +269,8 @@ func (s *Service) CreateKioskToken(name, profile string) (KioskToken, string, er
 		if err != nil {
 			return KioskToken{}, "", err
 		}
-		if id = hex.EncodeToString(b); !hasKioskID(k.entries, id) {
+		id = hex.EncodeToString(b)
+		if _, taken := k.byID(id); !taken {
 			break
 		}
 	}
@@ -273,15 +281,6 @@ func (s *Service) CreateKioskToken(name, profile string) (KioskToken, string, er
 	}
 	k.set(entries)
 	return KioskToken{ID: e.ID, Name: e.Name, Profile: e.Profile, Created: e.Created}, token, nil
-}
-
-func hasKioskID(entries []kioskEntry, id string) bool {
-	for _, e := range entries {
-		if e.ID == id {
-			return true
-		}
-	}
-	return false
 }
 
 // RevokeKioskToken deletes the token with id; its kiosk cookies stop
@@ -316,9 +315,9 @@ func (s *Service) kioskMAC(id, hash string) []byte {
 	return m.Sum(nil)
 }
 
-// KioskLogin checks token and, if it is valid, sets the kiosk cookie. It
-// does not rate limit; KioskSessionHandler does.
-func (s *Service) KioskLogin(w http.ResponseWriter, r *http.Request, token string) bool {
+// kioskLogin checks token and, if it is valid, sets the kiosk cookie. It
+// does not rate limit: its only caller, KioskSessionHandler, does.
+func (s *Service) kioskLogin(w http.ResponseWriter, r *http.Request, token string) bool {
 	k := s.kiosk.Load()
 	if k == nil || s.config() == nil || len(token) != kioskTokenLen || !strings.HasPrefix(token, kioskTokenPrefix) {
 		return false
@@ -417,11 +416,13 @@ func (s *Service) KioskSessionHandler() http.Handler {
 			writeError(w, http.StatusTooManyRequests, "too many login attempts")
 			return
 		}
-		if !s.KioskLogin(w, r, body.Token) {
+		if !s.kioskLogin(w, r, body.Token) {
 			writeError(w, http.StatusUnauthorized, "invalid token")
 			return
 		}
-		s.lim.succeed(ip)
+		// Not succeed: a viewer token must not reset the failures that
+		// password login shares; only this attempt is taken back.
+		s.lim.release(ip)
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	})
