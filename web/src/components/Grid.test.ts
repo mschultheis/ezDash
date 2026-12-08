@@ -80,3 +80,29 @@ test('desktop: mobile.hide has no effect', () => {
 test('tiles carry their phone span', () => {
   expect(render(440, false).spans).toEqual(['3'])
 })
+
+function clickGrid(editing: boolean, selector: string) {
+  setWidth(1280)
+  const target = document.createElement('div')
+  document.body.appendChild(target)
+  const opened: string[] = []
+  const p: Page = { name: 'p', groups: [{ name: '', showTitle: false, tiles: [tile('a', { href: 'https://a.example' })] }] }
+  const app = mount(Grid, { target, props: { page: p, states: {}, editing, ondetail: (id: string) => opened.push(id) } })
+  flushSync()
+  target.querySelector<HTMLElement>(selector)!.click()
+  unmount(app)
+  target.remove()
+  return opened
+}
+
+test('view mode: a click on the tile body opens the detail view', () => {
+  expect(clickGrid(false, '.ez-tile-body')).toEqual(['a'])
+})
+
+test('view mode: the title link keeps opening the service, not the detail', () => {
+  expect(clickGrid(false, '.ez-tile-header a')).toEqual([])
+})
+
+test('edit mode: no detail view', () => {
+  expect(clickGrid(true, '.ez-tile')).toEqual([])
+})

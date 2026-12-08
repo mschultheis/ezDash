@@ -16,10 +16,13 @@
     /** drag and resize off (tile editor open) */
     locked?: boolean
     onopen?: (id: string) => void
+    /** view mode: click/tap on a tile opens its detail view */
+    ondetail?: (id: string) => void
     onmove?: (id: string, from: Pos, to: Pos) => void
     onresize?: (id: string, w: number, h: number) => void
   }
-  let { page, states, editing = false, pageIndex = 0, locked = false, onopen, onmove, onresize }: Props = $props()
+  let { page, states, editing = false, pageIndex = 0, locked = false, onopen, ondetail, onmove, onresize }: Props =
+    $props()
 
   // Stale ages ("vor X min") re-render every 15 s.
   const clock = useNow(15000)
@@ -124,7 +127,14 @@
         {@const ml = mobileLayout(st, vw)}
         <!-- Hidden on phones: not rendered, except in edit mode (dimmed with a hint). -->
         {#if !(phone && ml.hide) || editing}
-        <Tile tile={st} state={states[t.id]} now={clock.now} layout={ml} {phone}>
+        <Tile
+          tile={st}
+          state={states[t.id]}
+          now={clock.now}
+          layout={ml}
+          {phone}
+          onopen={!editing && ondetail ? () => ondetail(t.id) : undefined}
+        >
           {#snippet overlay()}
             {#if editing && t.id !== NEW_TILE_ID}
               <EditOverlay

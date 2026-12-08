@@ -9,6 +9,7 @@
   import type { MobileLayout } from '../lib/size'
   import { ago, S } from '../lib/strings'
   import { S5 } from '../lib/strings_m5'
+  import { openDetailFromTap } from '../lib/detail'
   import type { TileDef, TileState } from '../lib/types'
 
   interface Props {
@@ -22,8 +23,23 @@
     layout?: MobileLayout
     /** compact phone layout is active: widgets get the capped height */
     phone?: boolean
+    /** click/tap on the tile (not on its links or buttons) opens the detail view */
+    onopen?: () => void
   }
-  let { tile, state, now, overlay, layout, phone = false }: Props = $props()
+  let { tile, state, now, overlay, layout, phone = false, onopen }: Props = $props()
+
+  function onclick(e: MouseEvent) {
+    if (!onopen || !(e.target instanceof Element) || !openDetailFromTap(e.target)) return
+    // Selecting text with the mouse is no click on the tile.
+    if (window.getSelection?.()?.toString()) return
+    onopen()
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (!onopen || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+    e.preventDefault()
+    onopen()
+  }
 
   // Hidden on phones but rendered (edit mode): dimmed with a hint.
   const offPhone = $derived(phone && !!layout?.hide)
@@ -34,8 +50,14 @@
   const age = $derived(stale && state && state.updated > 0 ? ago(now - state.updated) : undefined)
 </script>
 
+<!-- Keyboard: the focusable tile opens with Enter/Space (onkeydown). -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <section
   class="tile ez-tile"
+  class:openable={!!onopen}
+  tabindex={onopen ? 0 : undefined}
+  {onclick}
+  {onkeydown}
   class:stale
   class:off-phone={offPhone}
   aria-label={tile.title}
@@ -106,6 +128,11 @@
   }
   .muted {
     color: var(--ez-muted);
+  }
+  @media (hover: hover) {
+    .openable {
+      cursor: pointer;
+    }
   }
   .off-phone {
     opacity: 0.5;

@@ -5,6 +5,7 @@
   import Header from './components/Header.svelte'
   import Login from './components/Login.svelte'
   import PageBar from './components/PageBar.svelte'
+  import TileDetail from './components/TileDetail.svelte'
   import EditBar from './components/edit/EditBar.svelte'
   import TileEditor from './components/edit/TileEditor.svelte'
   import SourcesEditor from './components/edit/SourcesEditor.svelte'
@@ -59,6 +60,8 @@
   let authError = $state<string | null>(null)
   let sessionExpired = $state(false)
   let pageName = $state<string | null>(readPage())
+  /** tile shown in the detail view (view mode only) */
+  let detailId = $state<string | null>(null)
 
   function readPage(): string | null {
     try {
@@ -85,6 +88,16 @@
   })
   const shown = $derived(preview ?? dashboard)
   const page = $derived(shown?.pages[pageIdx] ?? null)
+
+  // Detail view: the tile of the shown page; gone (config change) or edit mode closes it.
+  const detailTile = $derived.by(() => {
+    if (!detailId || editing || !page) return null
+    for (const g of page.groups) for (const t of g.tiles) if (t.id === detailId) return t
+    return null
+  })
+  $effect(() => {
+    if (detailId && !detailTile) detailId = null
+  })
 
   // States of the tiles that exist in the current dashboard (all pages).
   const dashboardStates = $derived.by(() => {
@@ -378,8 +391,14 @@
         }}
         onmove={moveTo}
         onresize={resizeTo}
+        ondetail={(id) => (detailId = id)}
       />
     {/key}
+    {#if detailTile}
+      {#key `${detailTile.id}|${detailTile.widget}|${detailTile.sparkline}|${detailTile.series.length}`}
+        <TileDetail tile={detailTile} state={states[detailTile.id]} onclose={() => (detailId = null)} />
+      {/key}
+    {/if}
   {:else if !dashboard && !loadError}
     <p class="muted">{S.loading}</p>
   {/if}

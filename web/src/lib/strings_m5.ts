@@ -7,4 +7,10 @@ export const S5 = {
   readonlyHint: 'Wird im Datei-Editor bearbeitet.',
   hiddenOnPhone: 'auf dem Handy ausgeblendet',
   search: 'Suchen',
+  detail: (title: string) => `Details: ${title}`,
+  open: 'Öffnen',
+  range: 'Zeitraum',
+  ranges: { '1h': '1 Std.', '6h': '6 Std.', '24h': '24 Std.', '7d': '7 Tage', '30d': '30 Tage' },
+  latency: 'Antwortzeit',
+  updated: 'Aktualisiert',
 }
