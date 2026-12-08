@@ -26,9 +26,9 @@ Built-in themes: `graphite` (dark, the default) and `daylight` (light).
 
 ## Theme files
 
-A theme is a YAML file at `<config-dir>/themes/<name>.yaml`. A file with the name of a built-in theme replaces it. If the configured theme cannot be loaded, the built-in `graphite` is shown instead, and editors (everybody, if no sign-in is configured) see the load error in the dashboard. Changes to theme files and `custom.css` are picked up without a restart.
+A theme is a YAML file at `<config-dir>/themes/<name>.yaml`. A file with the name of a built-in theme replaces it. If a plain theme name or `dark` cannot be loaded, the built-in `graphite` is shown instead. If `light` cannot be loaded, it is dropped: no light media block is emitted and the dark theme stays in effect. In both cases editors (everybody, if no sign-in is configured) see the load error in the dashboard. The `name:` field is informational only; the file name is the theme name. Changes to theme files and `custom.css` are picked up without a restart.
 
-The first line must be `ezdash_theme: 1`. The version is checked before the rest of the file is read; unknown fields are errors.
+The file must contain `ezdash_theme: 1`. The version is checked before the rest of the file is read; unknown fields are errors.
 
 ```yaml
 ezdash_theme: 1
@@ -59,8 +59,8 @@ chart: ["#7aa7ff", "#b48cff", "#5cd38e", "#e8b45a", "#f07a6a", "#5fc9d6"]
 | `ezdash_theme` | must be `1` |
 | `scheme` | `dark` or `light` |
 | `colors.*` | exactly `page`, `tile`, `line`, `text`, `muted`, `ok`, `warn`, `bad`, `accent`; each `#rgb` or `#rrggbb` |
-| `radius`, `gap` | 0-32 |
-| `row_height` | 40-200 |
+| `radius`, `gap` | 0-32 (default 0 if omitted) |
+| `row_height` | required, 40-200 (no default) |
 | `padding.x`, `padding.y` | 0-32 |
 | `compact.row_height` | 40-120 (default 64) |
 | `compact.gap`, `compact.padding.x`, `compact.padding.y` | 0-32 (defaults 6, 10, 8) |
@@ -91,7 +91,7 @@ Stable class names (they stay when the internal markup changes):
 | `ez-header` | top bar |
 | `ez-pagebar` | page tabs |
 | `ez-search` | search field |
-| `ez-group` | a group of tiles |
+| `ez-group` | the single container around all groups of the page |
 | `ez-tile-header` | tile title row |
 | `ez-tile-body` | tile content |
 | `ez-stat` | stat widget content (inner `.v` is the value) |

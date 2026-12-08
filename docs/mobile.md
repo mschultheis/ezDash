@@ -5,7 +5,7 @@
 Below 700 px viewport width (`COMPACT_MAX`, in CSS: `max-width: 699.98px`) ezDash switches to a compact phone layout:
 
 - a 6-track grid, row height and gaps from the theme's `compact` block (default 64 px row, 6 px gap, 10x8 px padding), reference width 440 px (also checked at 390 px)
-- tiles are one column wide by default: tiles of width 3 and more span the full width, small single-value stats sit three to a row (two below 360 px), other tiles span half
+- automatic width: tiles with width 3 or more span all 6 tracks; small single-value stats (width 1, one value, no sparkline) span 2 tracks (three per row) from 360 px viewport width; all other tiles span 3 tracks
 - height is capped: stat, status and link tiles one row, graphs at most two rows, lists at most three rows
 - the header shrinks while scrolling; heights use `dvh`; safe areas of notched phones are respected; input fields use 16 px text so iOS does not zoom
 - hover effects apply only where hover exists; touch targets are at least 44x44 px on coarse pointers

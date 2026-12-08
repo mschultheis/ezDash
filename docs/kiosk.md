@@ -34,7 +34,7 @@ Durations are written like `20s` or `1m`. A profile is validated when the config
 - Tiles keep their order and go to the first free spot of the current screen. A tile that does not fit starts a new screen; earlier screens are not backfilled. Tiles wider or taller than the screen are clamped. `link` tiles are skipped (nothing to monitor).
 - Pagination is automatic. With a single screen nothing rotates.
 - A new `error` status jumps to the screen with that tile and restarts the interval. While paused or while a detail view is open the jump waits until it can happen.
-- The status bar at the top shows the title, errors and warnings (or "all ok"), the connection, "offline" and "paused" hints, a config-error marker and the screen position.
+- The status bar at the top shows, from left to right: the clock (HH:MM), the dashboard title, a connection dot, the error and warning counts (or "all ok"), "offline" and "paused" hints, a config-error marker (warning sign, with the error as tooltip) and, with more than one screen, one dot per screen with the active one highlighted.
 - The mouse cursor is hidden and the context menu is disabled. The screen is kept awake with the Wake Lock API where the browser supports it (it is re-requested when the page becomes visible again).
 
 ## Tokens
