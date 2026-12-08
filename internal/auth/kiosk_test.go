@@ -1,11 +1,13 @@
 package auth
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -192,19 +194,43 @@ func TestKioskPersist(t *testing.T) {
 }
 
 func TestKioskBrokenFile(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
 	f := loginFixture(t)
-	file := filepath.Join(t.TempDir(), "kiosk-tokens.json")
 	for _, content := range []string{"{not json", `{"version":2,"tokens":[]}`, `{"version":1,"tokens":[{"id":"x"}]}`} {
-		Require(t, os.WriteFile(file, []byte(content), 0o600) == nil)
+		buf.Reset()
+		dir := t.TempDir()
+		file := filepath.Join(dir, "kiosk-tokens.json")
+		Require(t, os.WriteFile(file, []byte(content), 0o644) == nil)
+		// A leftover temp file of an interrupted save is removed.
+		Require(t, os.WriteFile(filepath.Join(dir, ".kiosk-tokens-123"), []byte("x"), 0o600) == nil)
 		Require(t, f.svc.EnableKiosk(file) == nil)
 		Eq(t, len(f.svc.KioskTokens()), 0)
-		raw, _ := os.ReadFile(file)
-		Eq(t, string(raw), content) // untouched until the next change
+
+		// The malformed file is moved aside (0600), never overwritten.
+		_, err := os.Stat(file)
+		Require(t, errors.Is(err, os.ErrNotExist), err)
+		bad, _ := filepath.Glob(file + ".bad-*")
+		Eq(t, len(bad), 1)
+		raw, _ := os.ReadFile(bad[0])
+		Eq(t, string(raw), content)
+		fi, _ := os.Stat(bad[0])
+		Eq(t, fi.Mode().Perm(), os.FileMode(0o600))
+		tmp, _ := filepath.Glob(filepath.Join(dir, ".kiosk-tokens-*"))
+		Eq(t, len(tmp), 0)
+		Require(t, strings.Contains(buf.String(), "level=ERROR") && strings.Contains(buf.String(), bad[0]), buf.String())
+		Require(t, !strings.Contains(buf.String(), content), buf.String())
+
+		_, _, err = f.svc.CreateKioskToken("Rack", "rack")
+		Require(t, err == nil, err)
+		raw, _ = os.ReadFile(file)
+		Require(t, strings.Contains(string(raw), `"name":"Rack"`), string(raw))
+		raw, _ = os.ReadFile(bad[0])
+		Eq(t, string(raw), content)
 	}
-	_, _, err := f.svc.CreateKioskToken("Rack", "rack")
-	Require(t, err == nil, err)
-	raw, _ := os.ReadFile(file)
-	Require(t, strings.Contains(string(raw), `"name":"Rack"`), string(raw))
 }
 
 func TestKioskLimit(t *testing.T) {
@@ -333,4 +359,41 @@ func TestKioskTightensPerms(t *testing.T) {
 	dst, _ := os.Stat(dir)
 	Eq(t, dst.Mode().Perm(), os.FileMode(0o700))
 	Eq(t, len(s2.KioskTokens()), 1)
+}
+
+// TestLogoutClearsKioskCookie: a logout with a session cookie (which wins
+// over the kiosk cookie) still removes a kiosk cookie of the same browser.
+func TestLogoutClearsKioskCookie(t *testing.T) {
+	f, _ := kioskFixture(t)
+	_, token, _ := f.svc.CreateKioskToken("Rack", "rack")
+	kc := kioskCookie(t, f.svc, token)
+	h := authMux(f)
+	const ip = "192.168.1.5:5000"
+	sc := sessionCookie(t, login(h, ip, "admin", testPassword))
+	r := httptest.NewRequest("GET", "/api/auth/me", nil)
+	r.RemoteAddr = ip
+	r.AddCookie(sc)
+	r.AddCookie(kc)
+	mw := httptest.NewRecorder()
+	h.ServeHTTP(mw, r)
+	var m meResp
+	Require(t, json.Unmarshal(mw.Body.Bytes(), &m) == nil)
+	Eq(t, m.Method, "login")
+
+	r = httptest.NewRequest("POST", "/api/auth/logout", strings.NewReader("{}"))
+	r.RemoteAddr = ip
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-CSRF-Token", m.CSRF)
+	r.AddCookie(sc)
+	r.AddCookie(kc)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	Eq(t, w.Code, 204)
+	cleared := map[string]bool{}
+	for _, ck := range w.Result().Cookies() {
+		if ck.MaxAge < 0 && ck.Value == "" {
+			cleared[ck.Name] = true
+		}
+	}
+	Require(t, cleared["ezdash_kiosk"] && len(cleared) == 2, w.Result().Cookies())
 }

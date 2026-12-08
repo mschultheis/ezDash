@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -423,4 +424,24 @@ func record(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	return w
+}
+
+// TestConfigErrorRedactedForKiosk: a kiosk display gets the same reduced
+// configError as anonymous visitors, never the raw text.
+func TestConfigErrorRedactedForKiosk(t *testing.T) {
+	const detail = "dashboard.yaml: line 3: tile foo: unknown widget"
+	svc := newAuthService(t, &authEnv{cfg: loginAuth(true)})
+	testutil.Require(t, svc.EnableKiosk(filepath.Join(t.TempDir(), "kiosk-tokens.json")) == nil)
+	h := New(newFakeEngine(), fakeStore{cfg: testConfig(), err: errors.New(detail)}, t.TempDir(), testStatic, WithAuth(svc))
+	_, token, err := svc.CreateKioskToken("Rack", "rack")
+	testutil.Require(t, err == nil, err)
+	w := serve(h, "POST", "/api/kiosk/session", nil, `{"token":"`+token+`"}`)
+	testutil.Eq(t, w.Code, 204)
+	kc := kioskCookieFrom(t, w)
+	w = serve(h, "GET", "/api/dashboard", kc, "")
+	testutil.Eq(t, w.Code, 200)
+	var d map[string]any
+	testutil.Require(t, json.Unmarshal(w.Body.Bytes(), &d) == nil)
+	testutil.Eq(t, d["configError"], "configuration invalid – see server log")
+	testutil.Require(t, !strings.Contains(w.Body.String(), "unknown widget"), w.Body.String())
 }

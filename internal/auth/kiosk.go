@@ -113,13 +113,16 @@ func (k *kioskStore) byID(id string) (kioskEntry, bool) {
 }
 
 // EnableKiosk turns on kiosk tokens, stored in file (created on the first
-// change, dir 0700, file 0600). A malformed file is logged (without its
-// content) and treated as empty; it is left alone until the next change.
-// Only an unreadable file is an error. Looser permissions of an existing
-// file or its directory are tightened to 0600 / 0700.
+// change, dir 0700, file 0600). A malformed file is moved aside to
+// <file>.bad-<unix time> (0600, the path is logged, never the content) and
+// the store starts empty, so the next change cannot overwrite it. Leftover
+// temp files of an interrupted save are removed. Only an unreadable file is
+// an error. Looser permissions of an existing file or its directory are
+// tightened to 0600 / 0700.
 func (s *Service) EnableKiosk(file string) error {
 	k := &kioskStore{file: file}
 	k.set(nil)
+	removeKioskTemps(filepath.Dir(file))
 	b, err := os.ReadFile(file)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -134,12 +137,27 @@ func (s *Service) EnableKiosk(file string) error {
 		}
 		entries, ok := parseKioskFile(b)
 		if !ok {
-			slog.Error("kiosk token store is malformed, starting without kiosk tokens; it is rewritten on the next change", "file", file)
+			bad := file + ".bad-" + strconv.FormatInt(s.now().Unix(), 10)
+			if err := os.Rename(file, bad); err != nil {
+				return fmt.Errorf("kiosk token store: %w", err)
+			}
+			if err := os.Chmod(bad, 0o600); err != nil {
+				return fmt.Errorf("kiosk token store: %w", err)
+			}
+			slog.Error("kiosk token store is malformed, moved aside; starting without kiosk tokens", "file", bad)
 		}
 		k.set(entries)
 	}
 	s.kiosk.Store(k)
 	return nil
+}
+
+// removeKioskTemps deletes temp files that an interrupted save left in dir.
+func removeKioskTemps(dir string) {
+	tmps, _ := filepath.Glob(filepath.Join(dir, ".kiosk-tokens-*"))
+	for _, t := range tmps {
+		_ = os.Remove(t)
+	}
 }
 
 // parseKioskFile decodes and validates a store file.

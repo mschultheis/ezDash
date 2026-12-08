@@ -75,7 +75,7 @@ secret value is redacted from all log output, including its escaped and quoted
 variants, in attribute values as well as attribute keys and group names.
 
 `configError` in `/api/dashboard` depends on the caller. When authentication is
-configured, anonymous callers get only the fixed message
+configured, anonymous callers and kiosk displays get only the fixed message
 `configuration invalid – see server log`. Signed-in users get the real error
 text with secret values redacted. Without any sign-in method everyone sees the
 redacted text.

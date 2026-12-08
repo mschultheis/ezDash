@@ -119,7 +119,8 @@ func (s *Server) applyAuth(d *dashboard, r *http.Request) {
 		return
 	}
 	d.NoAuth = false
-	if d.ConfigError != nil && s.auth.Identify(r).User == "" {
+	// Kiosk displays are unattended screens: they get the anonymous view.
+	if p := s.auth.Identify(r); d.ConfigError != nil && (p.User == "" || p.Method == "kiosk") {
 		msg := redactedConfigError
 		d.ConfigError = &msg
 	}

@@ -53,6 +53,7 @@ To revoke a token, open the "Kiosk" panel and revoke it. The display is signed o
 Storage and limits:
 
 - Tokens are kept in `<config>/.ezdash/kiosk-tokens.json` (directory mode 0700, file mode 0600). Only the SHA-256 of each token is stored, never the token itself.
+- A malformed `kiosk-tokens.json` is moved aside to `kiosk-tokens.json.bad-<unix time>` (mode 0600; the path is logged at ERROR) and ezDash starts without kiosk tokens. Inspect or delete the moved file; it is never overwritten.
 - A token is `ezk_` plus 43 characters (32 random bytes, base64url). At most 50 tokens exist; revoke old ones to create more.
 - Token and hash never appear in logs, error messages or API answers; the token is returned once, in the answer to its creation.
 - Token logins share the rate limit of password logins. Failed token logins are counted in `ezdash_login_failures_total` with reason `kiosk_invalid` (refused by the limiter: `rate_limited`).
