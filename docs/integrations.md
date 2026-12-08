@@ -143,10 +143,9 @@ Volume counts and disk capacity (a `list` tile, no authentication).
   `storageMaximum` and `storageAvailable`).
 - jsonpath has no arithmetic, so the tile shows `Capacity` and `Available`
   (unit `bbytes`) instead of "used".
-- Source: Longhorn node CRD schema (Context7 `/longhorn/longhorn`:
-  `storageMaximum`, `storageAvailable`, volume `robustness`), checked
-  2026-12-08. The exact JSON of the manager REST API (`data[*].disks`) was not
-  confirmed against a live manager.
+- Source: confirmed against a live Longhorn manager (2026-12-08):
+  `/v1/nodes` `data[*].disks.*.storageMaximum` and `storageAvailable`, and
+  `/v1/volumes` `data[*].robustness`.
 
 ```yaml
 - template: longhorn

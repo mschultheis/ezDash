@@ -25,12 +25,26 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            # Unauthenticated listener, serves only /metrics and /healthz.
+            # Never expose it publicly: keep it out of any Ingress/IngressRoute
+            # and restrict it with a NetworkPolicy to your scraper.
+            - name: metrics
+              containerPort: 9090
           # Secrets: create a Secret with keys named EZDASH_SECRET_<NAME>
           # (e.g. EZDASH_SECRET_VM_TOKEN) and reference them in YAML as
           # ${EZDASH_SECRET_VM_TOKEN}. Create it yourself; no values live in Git.
           # For the built-in login add EZDASH_SECRET_ADMIN_HASH (output of
           # `ezdash hash-password`) and set auth.login.password_hash to
           # ${EZDASH_SECRET_ADMIN_HASH} in ezdash.yaml.
+          env:
+            - name: EZDASH_METRICS_LISTEN
+              value: ":9090"
+            - name: EZDASH_LOG_FORMAT
+              value: json
+            # Optional: keep the history store on its own volume (see the
+            # commented ezdash-data PVC below). Default: /config/.data
+            # - name: EZDASH_DATA_DIR
+            #   value: /data
           envFrom:
             - secretRef:
                 name: ezdash-secrets # placeholder, replace with your Secret
@@ -56,9 +70,16 @@ spec:
               drop: [ALL]
           volumeMounts:
             - name: config
-              mountPath: /config # also holds the history store (/config/.data/history.ezh)
+              # Must stay writable and persistent: besides the config it holds
+              # the editor's version history (/config/.history), the session
+              # key (/config/.ezdash) and, by default, the history store
+              # (/config/.data/history.ezh).
+              mountPath: /config
             - name: tmp # scripts and curl/jq need a writable /tmp (read-only root fs)
               mountPath: /tmp
+            # Optional separate history volume (with EZDASH_DATA_DIR=/data):
+            # - name: data
+            #   mountPath: /data
             # Optional seed config (used only when /config is empty):
             # - name: seed
             #   mountPath: /seed
@@ -70,6 +91,10 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        # Optional: PVC ezdash-data (copy pvc.yaml) for the history store
+        # - name: data
+        #   persistentVolumeClaim:
+        #     claimName: ezdash-data
         # Optional: seed from a ConfigMap holding ezdash.yaml, sources.yaml, dashboard.yaml
         # - name: seed
         #   configMap:
