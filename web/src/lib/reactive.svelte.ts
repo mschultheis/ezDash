@@ -54,6 +54,11 @@ export function useRange(tile: TileDef, updated: () => number | undefined, range
     const rng = range ? range() : fixed
     if (rng !== current || !loader) {
       loader?.dispose()
+      // Another range: never show the old graph under the new choice.
+      if (current) {
+        data = null
+        error = null
+      }
       current = rng
       loader = make(rng)
     }

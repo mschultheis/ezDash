@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** mounted dialogs that own a history entry; a remount (same flush) keeps the entry */
+  let live = 0
+</script>
+
 <script lang="ts">
   // Detail view of one tile: a large graph with range picker and cursor values,
   // or the current values large. Centred dialog on desktop (max 960 px),
@@ -50,7 +55,7 @@
     const f = formatValue(v, model.columns[i]?.unit ?? '', undefined)
     return f.unit ? `${f.text} ${f.unit}` : f.text
   }
-  const chartMsg = $derived(data?.error ?? (model.empty ? S.noData : null))
+  const chartMsg = $derived(data?.error ?? (data && !data.data ? S.loading : model.empty ? S.noData : null))
 
   const status: Status = $derived(st?.status ?? 'unknown')
   const link = $derived(safeHref(tile.href))
@@ -60,6 +65,26 @@
   const age = $derived(st && st.updated > 0 ? ago(clock.now - st.updated) : null)
 
   let closeBtn: HTMLButtonElement
+  let dialogEl: HTMLDivElement
+
+  // ---- focus trap: Tab stays inside the dialog ----
+  function trap(e: KeyboardEvent) {
+    if (e.key !== 'Tab') return
+    const els = [
+      ...dialogEl.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+    ]
+    if (!els.length) return
+    const first = els[0]
+    const last = els[els.length - 1]
+    const a = document.activeElement
+    if (e.shiftKey && (a === first || !dialogEl.contains(a))) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && (a === last || !dialogEl.contains(a))) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
 
   // ---- closing ----
   let done = false
@@ -106,17 +131,25 @@
       onclose()
     }
     if (useHistory) {
-      const prev = typeof history.state === 'object' && history.state ? history.state : {}
-      history.pushState({ ...prev, ezDetail: tile.id }, '')
+      // Remount of the same tile (config reload): adopt the existing entry.
+      if (!ours()) {
+        const prev = typeof history.state === 'object' && history.state ? history.state : {}
+        history.pushState({ ...prev, ezDetail: tile.id }, '')
+      }
       pushed = true
+      live++
       window.addEventListener('popstate', onPop)
     }
     restart()
     return () => {
       if (timer) clearTimeout(timer)
       window.removeEventListener('popstate', onPop)
-      // Unmounted by the parent (e.g. edit mode): drop our entry as well.
-      if (pushed && !done && ours()) history.back()
+      if (pushed) {
+        live--
+        // Unmounted by the parent (e.g. edit mode): drop our entry as well, unless
+        // a remount in the same flush took it over.
+        if (!done) queueMicrotask(() => live === 0 && ours() && history.back())
+      }
       done = true
       html.style.overflow = overflow
       before?.focus?.()
@@ -136,7 +169,11 @@
     aria-label={S5.detail(tile.title)}
     tabindex="-1"
     onpointerdown={restart}
-    onkeydown={restart}
+    onkeydown={(e) => {
+      restart()
+      trap(e)
+    }}
+    bind:this={dialogEl}
     onwheel={restart}
   >
     <header>

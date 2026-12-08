@@ -26,14 +26,14 @@
     /** tooltip value formatter */
     format: (v: number | null, seriesIdx: number) => string
     /**
-     * cursor with values: default only on hovering pointers (desktop tiles);
-     * true also follows touch (detail view)
+     * cursor with values: unset = only on hovering pointers (tiles); true =
+     * always, also following touch and pen (detail view)
      */
     cursor?: boolean
     /** fixed CSS height (e.g. "min(50dvh, 420px)"); default fills the parent */
     height?: string
   }
-  let { data, labels, colors, unit, format, cursor = canHover(), height }: Props = $props()
+  let { data, labels, colors, unit, format, cursor, height }: Props = $props()
 
   let el: HTMLDivElement
   let chart: Mounted | null = null
@@ -74,7 +74,8 @@
     const u = unit
     const t = themeColors()
     const font = `10px ${t.font}`
-    const hover = cursor
+    const touchCursor = cursor === true
+    const hover = cursor ?? canHover()
     const axis = {
       stroke: t.muted,
       font,
@@ -130,7 +131,7 @@
       const r = over.getBoundingClientRect()
       ch.plot.setCursor({ left: e.clientX - r.left, top: e.clientY - r.top })
     }
-    if (hover) {
+    if (touchCursor) {
       over.addEventListener('pointerdown', touch)
       over.addEventListener('pointermove', touch)
     }
@@ -151,7 +152,7 @@
 
 <div
   class="area ez-chart"
-  class:touch={cursor}
+  class:touch={cursor === true}
   class:fixed={!!height}
   style:height
   bind:this={el}
