@@ -19,6 +19,8 @@ import (
 type Resolver struct {
 	Env func(string) (string, bool)
 	Dir string
+
+	seen *seenSet // shared by copies; nil records nothing (see Seen)
 }
 
 // FromEnv returns a Resolver using the process environment and
@@ -28,7 +30,7 @@ func FromEnv() Resolver {
 	if dir == "" {
 		dir = "/secrets"
 	}
-	return Resolver{Env: os.LookupEnv, Dir: dir}
+	return Resolver{Env: os.LookupEnv, Dir: dir, seen: processSeen}
 }
 
 var envName = regexp.MustCompile(`^EZDASH_SECRET_[A-Za-z0-9_]+$`)
@@ -117,12 +119,15 @@ func (r Resolver) Expand(s string) (string, error) {
 			if err != nil {
 				return "", fmt.Errorf("secret reference %s: file not readable", ref)
 			}
-			return strings.TrimRight(string(b), "\r\n"), nil
+			v := strings.TrimRight(string(b), "\r\n")
+			r.seen.add(v)
+			return v, nil
 		}
 		v, ok := r.Env(body)
 		if !ok {
 			return "", fmt.Errorf("secret reference %s: variable not set", ref)
 		}
+		r.seen.add(v)
 		return v, nil
 	})
 }

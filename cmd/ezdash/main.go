@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -38,7 +39,11 @@ func main() {
 	if len(os.Args) > 1 {
 		os.Exit(runSubcommand(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	log, err := newLogger(os.Stderr, os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "ezdash:", err)
+		os.Exit(1)
+	}
 	slog.SetDefault(log) // also routes the std log package (config reloads) through slog
 	if err := run(log); err != nil {
 		log.Error("ezdash failed", "err", err)
