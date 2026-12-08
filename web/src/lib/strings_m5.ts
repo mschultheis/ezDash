@@ -2,5 +2,7 @@
 export const S5 = {
   themeError: (msg: string) => `Theme-Fehler: ${msg} – Standard-Theme aktiv.`,
   themeObjectHint: 'Hell/Dunkel-Paar: im Roh-Dateieditor bearbeiten.',
+  lineEndingsOnly: 'Nur Zeilenenden geändert (CRLF/LF oder Zeilenumbruch am Dateiende).',
+  discardChanges: 'Ungespeicherte Änderungen verwerfen?',
   readonlyHint: 'Wird im Datei-Editor bearbeitet.',
 }

@@ -6,6 +6,7 @@
   import Sheet from './Sheet.svelte'
   import { ConflictError, EDIT_FILES, ValidationError, getFile, putFile, type EditFile } from '../../lib/editor'
   import { S4 } from '../../lib/strings_m4'
+  import { panels } from '../../lib/editpanels.svelte'
 
   interface Props {
     file?: EditFile
@@ -30,6 +31,13 @@
   let pending = $state<{ to: EditFile | null } | null>(null)
 
   const dirty = $derived(loaded && draft !== base)
+
+  $effect(() => {
+    panels.fileDirty = dirty
+    return () => {
+      panels.fileDirty = false
+    }
+  })
 
   async function load(name: EditFile) {
     loaded = false

@@ -136,6 +136,9 @@ func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, 
 		default: // no samples, or several series of a timeseries tile
 			polledOK = true
 			sampleValue(&v, b, r.res, -1)
+			for _, sm := range r.res.Samples { // status: worst series
+				v.Status = worse(v.Status, reported(valueStatus(b, sm.Value), r.res))
+			}
 		}
 		if r.err == nil {
 			msgs = append(msgs, r.res.Message)

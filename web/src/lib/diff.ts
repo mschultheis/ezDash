@@ -21,6 +21,13 @@ function lines(s: string): string[] {
   return out
 }
 
+/** True if a and b differ only in CRLF/LF or a final line break. */
+export function lineEndingOnly(a: string, b: string): boolean {
+  if (a === b) return false
+  const norm = (s: string) => s.replace(/\r\n/g, '\n').replace(/\n$/, '')
+  return norm(a) === norm(b)
+}
+
 export function lineDiff(a: string, b: string): DiffLine[] {
   const x = lines(a)
   const y = lines(b)

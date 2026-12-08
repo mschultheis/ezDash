@@ -281,6 +281,20 @@ func TestTimeseriesPollsSeries(t *testing.T) {
 	testutil.Eq(t, s.Values[0].Unit, "B/s")
 }
 
+func TestTimeseriesMultiSeriesStatus(t *testing.T) {
+	src := newFake()
+	src.set("rx", 10, 60)
+	b := config.Binding{Label: "rx", Source: "prom", Query: "rx"}
+	plain := config.Tile{ID: "p", Widget: "timeseries", Interval: iv, Series: []config.Binding{b}}
+	b.Warn = f64(50)
+	warn := config.Tile{ID: "w", Widget: "timeseries", Interval: iv, Series: []config.Binding{b}}
+	e, _ := newEngine(t, cfg(plain, warn), map[string]source.Instant{"prom": src})
+	e.tick(context.Background(), iv)
+	testutil.Eq(t, byID(t, e, "p").Status, "ok")
+	testutil.Eq(t, byID(t, e, "w").Status, "warn")
+	testutil.Eq(t, byID(t, e, "w").Error, "")
+}
+
 func TestSlowSubscriberDoesNotBlock(t *testing.T) {
 	src := newFake()
 	e, clk := newEngine(t, cfg(stat("a", "prom", "q")), map[string]source.Instant{"prom": src})

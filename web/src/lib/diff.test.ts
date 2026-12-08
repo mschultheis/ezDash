@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { DIFF_LIMIT, lineDiff } from './diff'
+import { DIFF_LIMIT, lineDiff, lineEndingOnly } from './diff'
 
 const show = (a: string, b: string) => lineDiff(a, b).map((l) => l.op + l.text)
 
@@ -52,4 +52,11 @@ test('just below the limit an exact diff is computed', () => {
   const a = Array.from({ length: 50 }, (_, i) => (i % 2 ? `s${i}` : `a${i}`)).join('\n')
   const b = Array.from({ length: 50 }, (_, i) => (i % 2 ? `s${i}` : `b${i}`)).join('\n')
   expect(lineDiff(a, b).filter((l) => l.op === ' ')).toHaveLength(25)
+})
+
+test('lineEndingOnly: CRLF/LF and final newline only', () => {
+  expect(lineEndingOnly('a\r\nb\r\n', 'a\nb\n')).toBe(true)
+  expect(lineEndingOnly('a\n', 'a')).toBe(true)
+  expect(lineEndingOnly('a\n', 'b\n')).toBe(false)
+  expect(lineEndingOnly('a', 'a')).toBe(false)
 })

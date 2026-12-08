@@ -24,7 +24,7 @@
   const clock = useNow(15000)
 
   // Remount a tile when its graph-relevant config changes (range loader is per mount).
-  const key = (t: TileDef) => `${t.id}|${t.widget}|${t.range}|${t.series.length}|${t.sparkline}`
+  const key = (t: TileDef) => `${t.id}|${t.widget}|${t.range}|${t.series.length}|${t.sparkline}|${t.w}|${t.h}`
 
   // ---- edit mode: drag (move) ----
   let drag = $state<{ gi: number; ti: number; x: number; y: number; title: string } | null>(null)

@@ -11,7 +11,7 @@
   import FileEditor from './components/edit/FileEditor.svelte'
   import HistoryPanel from './components/edit/HistoryPanel.svelte'
   import ConflictDialog from './components/edit/ConflictDialog.svelte'
-  import { closeConflict, closePanel, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
+  import { closeConflict, closePanel, confirmDone, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
   import { getDashboard, getState } from './lib/api'
   import { AUTH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, getMe, logout } from './lib/auth'
   import { mergeStates } from './lib/states'
@@ -334,7 +334,9 @@
       onsources={editSchema ? () => showPanel('sources') : undefined}
       onfiles={() => showPanel('files')}
       onhistory={() => showPanel('history')}
-      ondone={() => (editRequested = false)}
+      ondone={() => {
+        if (confirmDone()) editRequested = false
+      }}
     />
     {#if editError}<p class="autherr" role="alert">{editError}</p>{/if}
   {/if}
