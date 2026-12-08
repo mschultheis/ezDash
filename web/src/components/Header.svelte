@@ -49,7 +49,7 @@
   const connLabel = $derived(conn === 'live' ? S.live : conn === 'reconnecting' ? S.reconnecting : S.connecting)
 </script>
 
-<header class="top">
+<header class="top ez-header">
   <h1>{title}</h1>
   <p class="state" aria-live="polite">
     <span class="dot {conn}" role="img" aria-label={connLabel} title={connLabel}></span>
@@ -115,7 +115,7 @@
     border-radius: var(--ez-radius);
     min-height: 28px;
     min-width: 28px;
-    padding: 0 8px;
+    padding: 0 calc(var(--ez-pad-x) * 0.667);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -181,6 +181,13 @@
   @media (prefers-reduced-motion: reduce) {
     .dot.reconnecting {
       animation: none;
+    }
+  }
+  @media (pointer: coarse) {
+    .icon,
+    .login {
+      min-height: 44px;
+      min-width: 44px;
     }
   }
 </style>

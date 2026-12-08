@@ -38,7 +38,7 @@
   }
 </script>
 
-<ul class="list" style:--rh="{ROW_HEIGHT}px">
+<ul class="list ez-list" style:--rh="{ROW_HEIGHT}px">
   {#each shown as r, i (i)}
     <li class="row">
       <i

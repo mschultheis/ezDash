@@ -22,7 +22,7 @@
   const asText = $derived(value == null && !!text)
 </script>
 
-<div class="stat {variant}" class:warn={status === 'warn'} class:bad={status === 'error'}>
+<div class="stat ez-stat {variant}" class:warn={status === 'warn'} class:bad={status === 'error'}>
   {#if label}
     <div class="lbl">
       {#if swatch}<i class="sw" style:background={swatch}></i>{/if}{label}

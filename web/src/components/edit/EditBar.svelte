@@ -30,7 +30,7 @@
     align-items: center;
     gap: 6px;
     margin: 0 0 var(--ez-gap);
-    padding: 6px;
+    padding: calc(var(--ez-pad-x) * 0.5);
     background: var(--ez-tile);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
@@ -46,7 +46,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 10px;
+    padding: 0 calc(var(--ez-pad-x) * 0.833);
     cursor: pointer;
   }
   button:disabled {
@@ -57,5 +57,11 @@
   .primary,
   .done {
     border-color: var(--ez-muted);
+  }
+  @media (pointer: coarse) {
+    button {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

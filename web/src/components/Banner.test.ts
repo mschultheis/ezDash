@@ -26,3 +26,10 @@ describe('Banner config error', () => {
     expect(text).toContain('boom')
   })
 })
+
+describe('Banner theme error', () => {
+  it('shows the theme error only when set', () => {
+    expect(render({ configError: null, themeError: 'kaputt' })).toContain('Theme-Fehler: kaputt')
+    expect(render({ configError: null })).not.toContain('Theme-Fehler')
+  })
+})

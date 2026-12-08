@@ -173,6 +173,7 @@ const dash = (): Dashboard => ({
   noAuth: false,
   noAuthAcknowledged: false,
   configError: null,
+  themeError: null,
   pages: [{ name: 'p', groups: [{ name: 'g', showTitle: false, tiles: [tdef('a'), tdef('b')] }] }],
 })
 

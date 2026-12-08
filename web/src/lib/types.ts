@@ -43,6 +43,8 @@ export interface Dashboard {
   /** auth.mode: none – no sign-in on purpose, hide the no-auth banner */
   noAuthAcknowledged: boolean
   configError: string | null
+  /** theme file problem; the built-in theme is active then */
+  themeError: string | null
   pages: Page[]
 }
 

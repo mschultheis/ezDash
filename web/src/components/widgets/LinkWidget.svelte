@@ -27,9 +27,13 @@
     text-decoration: none;
     min-width: 0;
   }
-  .link-w:hover,
   .link-w:focus-visible {
     color: var(--ez-text);
+  }
+  @media (hover: hover) {
+    .link-w:hover {
+      color: var(--ez-text);
+    }
   }
   .host {
     overflow: hidden;

@@ -18,6 +18,7 @@
   import { S } from './lib/strings'
   import { S4 } from './lib/strings_m4'
   import { connect } from './lib/stream'
+  import { reloadTheme } from './lib/theme'
   import {
     ConflictError,
     canOpenTile,
@@ -171,6 +172,7 @@
         lastEvent = Date.now()
       },
       onConfig() {
+        reloadTheme()
         void load()
       },
       onStatus(s) {
@@ -306,7 +308,7 @@
   })
 </script>
 
-<div class="app" class:sheet={editing && !!editTarget && !!editSchema}>
+<div class="app ez-app" class:sheet={editing && !!editTarget && !!editSchema}>
   <Header
     title={dashboard?.title || 'ezDash'}
     states={dashboardStates}
@@ -347,6 +349,7 @@
     noAuth={dashboard?.noAuth ?? false}
     noAuthAcknowledged={dashboard?.noAuthAcknowledged ?? false}
     configError={dashboard?.configError ?? null}
+    themeError={dashboard?.themeError ?? null}
     hasValidConfig={(dashboard?.pages.length ?? 0) > 0}
     {loadError}
     onedit={degradedEditor && !panels.open ? () => openPanel('files', fileOfError(dashboard?.configError)) : undefined}
@@ -439,5 +442,15 @@
   }
   .muted {
     color: var(--ez-muted);
+  }
+  @media (pointer: coarse) {
+    .expired button {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    .expired button {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

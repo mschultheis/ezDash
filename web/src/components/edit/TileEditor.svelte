@@ -193,7 +193,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 12px 14px;
+    padding: calc(var(--ez-pad-y) * 1.2) calc(var(--ez-pad-x) * 1.167);
     border-bottom: 1px solid var(--ez-line);
   }
   h2 {
@@ -208,7 +208,7 @@
     flex: 1 1 auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 12px 14px;
+    padding: calc(var(--ez-pad-y) * 1.2) calc(var(--ez-pad-x) * 1.167);
   }
   .grp {
     display: flex;
@@ -225,11 +225,11 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 8px;
+    padding: 0 calc(var(--ez-pad-x) * 0.667);
   }
   footer {
     border-top: 1px solid var(--ez-line);
-    padding: 10px 14px;
+    padding: var(--ez-pad-y) calc(var(--ez-pad-x) * 1.167);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -253,7 +253,7 @@
     border-radius: var(--ez-radius);
     min-height: 32px;
     min-width: 32px;
-    padding: 0 10px;
+    padding: 0 calc(var(--ez-pad-x) * 0.833);
     cursor: pointer;
   }
   button:disabled {
@@ -261,8 +261,8 @@
     cursor: default;
   }
   .primary {
-    border-color: var(--ez-chart-1);
-    color: var(--ez-chart-1);
+    border-color: var(--ez-accent);
+    color: var(--ez-accent);
   }
   .danger {
     color: var(--ez-bad);
@@ -282,6 +282,16 @@
       width: 100vw;
       left: 0;
       border-left: 0;
+    }
+  }
+  @media (pointer: coarse) {
+    select {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    button {
+      min-height: 44px;
+      min-width: 44px;
     }
   }
 </style>

@@ -10,7 +10,7 @@
   let { pages, active, onselect }: Props = $props()
 </script>
 
-<nav class="pages" aria-label={S.pages}>
+<nav class="pages ez-pagebar" aria-label={S.pages}>
   {#each pages as p, i (i)}
     <button
       type="button"
@@ -41,7 +41,7 @@
     scroll-snap-align: start;
     font: inherit;
     font-size: 12px;
-    padding: 4px 12px;
+    padding: 4px var(--ez-pad-x);
     border-radius: 999px;
     background: var(--ez-tile);
     border: 1px solid var(--ez-line);
@@ -49,15 +49,23 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  .chip:hover {
-    color: var(--ez-text);
+  @media (hover: hover) {
+    .chip:hover {
+      color: var(--ez-text);
+    }
   }
   .chip.on {
     color: var(--ez-text);
     border-color: var(--ez-muted);
   }
   .chip:focus-visible {
-    outline: 2px solid var(--ez-chart-1);
+    outline: 2px solid var(--ez-accent);
     outline-offset: 1px;
+  }
+  @media (pointer: coarse) {
+    .chip {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

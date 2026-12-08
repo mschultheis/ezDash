@@ -49,7 +49,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 28px;
-    padding: 0 10px;
+    padding: 0 calc(var(--ez-pad-x) * 0.833);
     cursor: pointer;
   }
   .plain {
@@ -82,5 +82,12 @@
     white-space: nowrap;
     border: 0;
     text-align: left;
+  }
+  @media (pointer: coarse) {
+    .btn,
+    .menu button {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

@@ -47,7 +47,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 12px 14px;
+    padding: calc(var(--ez-pad-y) * 1.2) calc(var(--ez-pad-x) * 1.167);
     border-bottom: 1px solid var(--ez-line);
   }
   h2 {
@@ -63,14 +63,14 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 12px 14px;
+    padding: calc(var(--ez-pad-y) * 1.2) calc(var(--ez-pad-x) * 1.167);
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
   footer {
     border-top: 1px solid var(--ez-line);
-    padding: 10px 14px;
+    padding: var(--ez-pad-y) calc(var(--ez-pad-x) * 1.167);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -93,6 +93,12 @@
       width: 100vw;
       left: 0;
       border-left: 0;
+    }
+  }
+  @media (pointer: coarse) {
+    .x {
+      min-height: 44px;
+      min-width: 44px;
     }
   }
 </style>

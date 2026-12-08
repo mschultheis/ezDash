@@ -103,7 +103,7 @@
   const shown = (t: TileDef): TileDef => (sizing && sizing.id === t.id ? { ...t, w: sizing.w, h: sizing.h } : t)
 </script>
 
-<div class="groups" bind:this={root}>
+<div class="groups ez-group" bind:this={root}>
   {#each page.groups as g, gi (gi)}
     {#if g.showTitle && g.name}
       <h2 class="gh">{g.name}</h2>
@@ -179,9 +179,9 @@
     font-size: 12px;
     color: var(--ez-text);
     background: var(--ez-tile);
-    border: 1px solid var(--ez-chart-1);
+    border: 1px solid var(--ez-accent);
     border-radius: var(--ez-radius);
-    padding: 4px 8px;
+    padding: 4px calc(var(--ez-pad-x) * 0.667);
     max-width: 200px;
     white-space: nowrap;
     overflow: hidden;
@@ -190,6 +190,12 @@
   @media (max-width: 699.98px) {
     .grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: var(--ez-row-c);
+      gap: var(--ez-gap-c);
+    }
+    .grid + .grid,
+    .grid + .gh {
+      margin-top: var(--ez-gap-c);
     }
   }
 </style>

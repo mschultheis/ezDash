@@ -26,7 +26,7 @@
   )
 </script>
 
-<header class="hd">
+<header class="hd ez-tile-header">
   {#if link}
     <a class="id" href={link} target="_blank" rel="noopener">
       <span class="ic" aria-hidden="true">{ic}</span><span class="nm">{title}</span>
@@ -58,11 +58,17 @@
     color: inherit;
     text-decoration: none;
   }
-  a.id:hover .nm,
   a.id:focus-visible .nm {
     text-decoration: underline;
     text-decoration-color: var(--ez-muted);
     text-underline-offset: 2px;
+  }
+  @media (hover: hover) {
+    a.id:hover .nm {
+      text-decoration: underline;
+      text-decoration-color: var(--ez-muted);
+      text-underline-offset: 2px;
+    }
   }
   .ic {
     width: 18px;

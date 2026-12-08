@@ -154,7 +154,7 @@
     background: var(--ez-page);
     border: 1px solid var(--ez-line);
     border-radius: calc(var(--ez-radius) - 2px);
-    padding: 5px 8px;
+    padding: calc(var(--ez-pad-y) * 0.5) calc(var(--ez-pad-x) * 0.667);
     font-size: 11px;
     white-space: nowrap;
     transform: translateX(10px);

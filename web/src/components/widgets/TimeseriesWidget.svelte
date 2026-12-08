@@ -102,7 +102,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0 8px;
+    padding: 0 calc(var(--ez-pad-x) * 0.667);
     text-align: center;
     color: var(--ez-muted);
     font-size: 12px;

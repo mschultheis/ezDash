@@ -255,7 +255,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 8px;
+    padding: 0 calc(var(--ez-pad-x) * 0.667);
     width: 100%;
     min-width: 0;
   }
@@ -274,7 +274,7 @@
     color: var(--ez-text);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: 6px 10px;
+    padding: calc(var(--ez-pad-y) * 0.6) calc(var(--ez-pad-x) * 0.833);
     overflow-wrap: anywhere;
   }
   code {
@@ -317,7 +317,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 10px;
+    padding: 0 calc(var(--ez-pad-x) * 0.833);
     cursor: pointer;
   }
   button:disabled {
@@ -325,8 +325,8 @@
     cursor: default;
   }
   .primary {
-    border-color: var(--ez-chart-1);
-    color: var(--ez-chart-1);
+    border-color: var(--ez-accent);
+    color: var(--ez-accent);
   }
   .danger {
     color: var(--ez-bad);
@@ -336,5 +336,16 @@
     font-size: 12px;
     color: var(--ez-bad);
     overflow-wrap: anywhere;
+  }
+  @media (pointer: coarse) {
+    input[type='text'],
+    select {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    button {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

@@ -65,7 +65,7 @@
     z-index: 50;
     display: grid;
     place-items: center;
-    padding: 16px;
+    padding: calc(var(--ez-pad-x) * 1.333);
     background: color-mix(in srgb, var(--ez-page) 70%, transparent);
   }
   .dialog {
@@ -75,7 +75,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 14px;
+    padding: calc(var(--ez-pad-x) * 1.167);
     background: var(--ez-tile);
     color: var(--ez-text);
     border: 1px solid var(--ez-bad);
@@ -107,12 +107,12 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 10px;
+    padding: 0 calc(var(--ez-pad-x) * 0.833);
     cursor: pointer;
   }
   .primary {
-    border-color: var(--ez-chart-1);
-    color: var(--ez-chart-1);
+    border-color: var(--ez-accent);
+    color: var(--ez-accent);
   }
   @media (max-width: 699.98px) {
     .backdrop {
@@ -126,6 +126,12 @@
       border-radius: 0;
       padding-top: calc(14px + env(safe-area-inset-top));
       padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    }
+  }
+  @media (pointer: coarse) {
+    button {
+      min-height: 44px;
+      min-width: 44px;
     }
   }
 </style>

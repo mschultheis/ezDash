@@ -25,7 +25,7 @@
 </script>
 
 <section
-  class="tile"
+  class="tile ez-tile"
   class:stale
   aria-label={tile.title}
   style:--w={tile.w}
@@ -42,7 +42,7 @@
     message={state?.message}
     showDot={tile.widget !== 'link'}
   />
-  <div class="body">
+  <div class="body ez-tile-body">
     {#if tile.widget === 'stat'}
       <StatWidget {tile} {state} />
     {:else if tile.widget === 'timeseries'}
@@ -67,7 +67,7 @@
     background: var(--ez-tile);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: 10px 12px;
+    padding: var(--ez-pad-y) var(--ez-pad-x);
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -95,7 +95,7 @@
   @media (max-width: 699.98px) {
     .tile {
       grid-column: span var(--mw);
-      padding: 9px 10px;
+      padding: var(--ez-pad-y-c) var(--ez-pad-x-c);
     }
   }
   @media (prefers-reduced-motion: reduce) {

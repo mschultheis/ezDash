@@ -187,7 +187,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 8px;
+    padding: 0 calc(var(--ez-pad-x) * 0.667);
   }
   ul {
     list-style: none;
@@ -223,7 +223,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 10px;
+    padding: 0 calc(var(--ez-pad-x) * 0.833);
     cursor: pointer;
   }
   button:disabled {
@@ -231,13 +231,23 @@
     cursor: default;
   }
   .primary {
-    border-color: var(--ez-chart-1);
-    color: var(--ez-chart-1);
+    border-color: var(--ez-accent);
+    color: var(--ez-accent);
   }
   .err {
     margin: 0;
     font-size: 12px;
     color: var(--ez-bad);
     overflow-wrap: anywhere;
+  }
+  @media (pointer: coarse) {
+    select {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    button {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>

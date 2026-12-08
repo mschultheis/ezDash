@@ -1,6 +1,7 @@
 <script lang="ts">
   import { S } from '../lib/strings'
   import { S4 } from '../lib/strings_m4'
+  import { S5 } from '../lib/strings_m5'
 
   interface Props {
     noAuth: boolean
@@ -13,8 +14,10 @@
     loadError?: string | null
     /** editors in degraded mode: open the raw file editor */
     onedit?: () => void
+    /** problem with the theme file; the default theme is active */
+    themeError?: string | null
   }
-  let { noAuth, noAuthAcknowledged = false, configError, hasValidConfig = true, loadError = null, onedit }: Props = $props()
+  let { noAuth, noAuthAcknowledged = false, configError, hasValidConfig = true, loadError = null, onedit, themeError = null }: Props = $props()
 </script>
 
 {#if loadError}
@@ -25,6 +28,9 @@
     <b>{hasValidConfig ? S.configError : S.configErrorNoConfig}</b> <code>{configError}</code>
     {#if onedit}<button type="button" onclick={onedit}>{S4.editFile}</button>{/if}
   </div>
+{/if}
+{#if themeError}
+  <div class="banner bad" role="alert">{S5.themeError(themeError)}</div>
 {/if}
 {#if noAuth && !noAuthAcknowledged}
   <div class="banner info" role="note"><span class="ic" aria-hidden="true">!</span>{S.noAuth}</div>
@@ -38,7 +44,7 @@
     gap: 4px 8px;
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: 7px 12px;
+    padding: calc(var(--ez-pad-y) * 0.7) var(--ez-pad-x);
     margin: 0 0 var(--ez-gap);
     font-size: 12px;
     color: var(--ez-muted);
@@ -75,12 +81,18 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 28px;
-    padding: 0 10px;
+    padding: 0 calc(var(--ez-pad-x) * 0.833);
     cursor: pointer;
   }
   code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11.5px;
     white-space: pre-wrap;
+  }
+  @media (pointer: coarse) {
+    button {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
 </style>
