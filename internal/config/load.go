@@ -34,6 +34,7 @@ type rawSettings struct {
 	DefaultInterval string     `yaml:"default_interval"`
 	Auth            rawAuth    `yaml:"auth"`
 	History         rawHistory `yaml:"history"`
+	Search          rawSearch  `yaml:"search"`
 }
 
 type rawSources struct {
@@ -72,6 +73,8 @@ type rawTile struct {
 	Series    []rawBinding `yaml:"series"`
 	Range     string       `yaml:"range"`
 	Interval  string       `yaml:"interval"`
+	Mobile    *rawMobile   `yaml:"mobile"`
+	Keywords  []string     `yaml:"keywords"`
 
 	// Widget template (see templates.go); expanded before buildTile.
 	Template string            `yaml:"template"`
@@ -79,7 +82,8 @@ type rawTile struct {
 }
 
 type rawDashboard struct {
-	Pages []struct {
+	Kiosks map[string]rawKiosk `yaml:"kiosks"`
+	Pages  []struct {
 		Name   string `yaml:"name"`
 		Groups []struct {
 			Name      string    `yaml:"name"`
@@ -257,7 +261,7 @@ func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
 		}
 		c.Pages = append(c.Pages, p)
 	}
-	return nil
+	return buildKiosks(r.Kiosks, c)
 }
 
 func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
@@ -296,6 +300,9 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 		return t, fmt.Errorf("stat widget allows at most %d values, got %d", maxStatValues, len(r.Values))
 	}
 	if err := checkTileM2(t, r); err != nil {
+		return t, err
+	}
+	if err := checkTileM5(&t, r); err != nil {
 		return t, err
 	}
 	if t.Widget == "timeseries" && len(r.Series) == 0 {

@@ -23,6 +23,9 @@ export interface TileDef {
   range: number
   series: SeriesDef[]
   values: ValueDef[]
+  /** phone-grid override (6 tracks); null = automatic */
+  mobile: { w: number; h: number; hide: boolean } | null
+  keywords: string[]
 }
 
 export interface Group {
@@ -36,6 +39,16 @@ export interface Page {
   groups: Group[]
 }
 
+/** kiosk profile; all durations in seconds */
+export interface Kiosk {
+  pages: string[]
+  interval: number
+  pause: number
+  detailTimeout: number
+  /** 0 = derived from the screen height */
+  rows: number
+}
+
 export interface Dashboard {
   title: string
   theme: string
@@ -46,6 +59,8 @@ export interface Dashboard {
   /** theme file problem; the built-in theme is active then */
   themeError: string | null
   pages: Page[]
+  kiosks: Record<string, Kiosk>
+  search: { url: string }
 }
 
 export interface ValueState {

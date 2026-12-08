@@ -20,6 +20,40 @@
       },
       "type": "object"
     },
+    "kiosk": {
+      "additionalProperties": false,
+      "properties": {
+        "detail_timeout": {
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+          "type": "string",
+          "x-ezdash-label": "Detailansicht schließt nach"
+        },
+        "interval": {
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+          "type": "string",
+          "x-ezdash-label": "Seitenwechsel"
+        },
+        "pages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-ezdash-label": "Seiten"
+        },
+        "pause": {
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+          "type": "string",
+          "x-ezdash-label": "Pause nach Antippen"
+        },
+        "rows": {
+          "maximum": 12,
+          "minimum": 0,
+          "type": "integer",
+          "x-ezdash-label": "Zeilen"
+        }
+      },
+      "type": "object"
+    },
     "page": {
       "additionalProperties": false,
       "properties": {
@@ -118,6 +152,30 @@
           "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
           "type": "string",
           "x-ezdash-label": "Intervall"
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "type": "array",
+          "x-ezdash-label": "Suchbegriffe"
+        },
+        "mobile": {
+          "additionalProperties": false,
+          "properties": {
+            "hide": {
+              "type": "boolean",
+              "x-ezdash-label": "Ausblenden"
+            },
+            "size": {
+              "pattern": "^(s|m|l|[1-6]x[1-4])$",
+              "type": "string",
+              "x-ezdash-label": "Größe"
+            }
+          },
+          "type": "object",
+          "x-ezdash-label": "Smartphone"
         },
         "params": {
           "additionalProperties": {
@@ -289,6 +347,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "kiosks": {
+      "additionalProperties": {
+        "$ref": "#/$defs/kiosk"
+      },
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]{1,32}$"
+      },
+      "type": "object",
+      "x-ezdash-label": "Kiosk-Profile"
+    },
     "pages": {
       "items": {
         "$ref": "#/$defs/page"

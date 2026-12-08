@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -37,4 +38,41 @@ func (t *themeSpec) UnmarshalYAML(n *yaml.Node) error {
 		return nil
 	}
 	return errors.New("theme must be a string or {dark, light}")
+}
+
+// MobileOpts overrides a tile's size on the phone grid (6 tracks). W=0 means
+// automatic; Hide drops the tile from the compact layout.
+type MobileOpts struct {
+	W, H int
+	Hide bool
+}
+
+// Kiosk is a wall-display profile served at /kiosk/<Name>.
+type Kiosk struct {
+	Name            string
+	Pages           []string // page names in display order
+	Interval, Pause time.Duration
+	DetailTimeout   time.Duration
+	Rows            int // 0: derived from the screen height
+}
+
+// Search is the web-search fallback of the dashboard search.
+type Search struct{ URL string }
+
+type rawMobile struct {
+	Size  string         `yaml:"size"`
+	Hide  bool           `yaml:"hide"`
+	Extra map[string]any `yaml:",inline"` // unknown keys, reported with the tile path
+}
+
+type rawKiosk struct {
+	Pages         []string `yaml:"pages"`
+	Interval      string   `yaml:"interval"`
+	Pause         string   `yaml:"pause"`
+	DetailTimeout string   `yaml:"detail_timeout"`
+	Rows          int      `yaml:"rows"`
+}
+
+type rawSearch struct {
+	URL string `yaml:"url"`
 }

@@ -164,6 +164,8 @@ const tdef = (id: string, extra: Partial<TileDef> = {}): TileDef => ({
   range: 0,
   series: [],
   values: [],
+  mobile: null,
+  keywords: [],
   ...extra,
 })
 
@@ -175,6 +177,8 @@ const dash = (): Dashboard => ({
   configError: null,
   themeError: null,
   pages: [{ name: 'p', groups: [{ name: 'g', showTitle: false, tiles: [tdef('a'), tdef('b')] }] }],
+  kiosks: {},
+  search: { url: '' },
 })
 
 test('previewDashboard applies title, icon, size and widget to a copy', () => {

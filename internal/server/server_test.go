@@ -166,7 +166,7 @@ func TestDashboardShape(t *testing.T) {
 	cpu := tiles[0].(map[string]any)
 	testutil.Eq(t, cpu, map[string]any{
 		"id": "cpu", "title": "CPU", "icon": "cpu", "href": "", "widget": "stat",
-		"w": 2.0, "h": 2.0, "sparkline": true, "range": 3600.0,
+		"w": 2.0, "h": 2.0, "sparkline": true, "range": 3600.0, "mobile": nil, "keywords": []any{},
 		"series": []any{},
 		"values": []any{map[string]any{"label": "CPU", "unit": "%"}},
 	})

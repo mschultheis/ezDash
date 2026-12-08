@@ -74,6 +74,18 @@ func tileFields() []field {
 			"type": "array", "maxItems": maxListValues, "items": binding(), "x-ezdash-label": "Werte",
 		}},
 		{name: "sparkline", widgets: w("stat", "list"), schema: obj{"type": "boolean", "x-ezdash-label": "Sparkline"}},
+		{name: "mobile", schema: obj{
+			"type":                 "object",
+			"additionalProperties": false,
+			"x-ezdash-label":       "Smartphone",
+			"properties": obj{
+				"size": obj{"type": "string", "pattern": mobileSizePattern, "x-ezdash-label": "Größe"},
+				"hide": obj{"type": "boolean", "x-ezdash-label": "Ausblenden"},
+			},
+		}},
+		{name: "keywords", schema: obj{
+			"type": "array", "maxItems": maxKeywords, "items": obj{"type": "string"}, "x-ezdash-label": "Suchbegriffe",
+		}},
 		{name: "series", widgets: w("timeseries"), schema: obj{
 			"type": "array", "items": binding(), "x-ezdash-label": "Reihen",
 		}},
@@ -83,6 +95,7 @@ func tileFields() []field {
 const (
 	maxStatValues = 3
 	maxListValues = 20
+	maxKeywords   = 10
 )
 
 // templateOnly are the tile fields that only a template tile has;
@@ -147,7 +160,8 @@ func Tile() map[string]any {
 func templateTile() obj {
 	props := obj{}
 	for _, f := range tileFields() {
-		if f.name == "id" || f.name == "template" || f.name == "params" {
+		// mobile and keywords are not template fields (the loader rejects them).
+		if f.name == "id" || f.name == "template" || f.name == "params" || f.name == "mobile" || f.name == "keywords" {
 			continue
 		}
 		s := f.schema

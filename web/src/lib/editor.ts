@@ -201,7 +201,7 @@ export function previewDashboard(d: Dashboard, id: string | null, t: TileObj, po
     if (!g) return out
     const base: TileDef = {
       id: NEW_TILE_ID, title: '', icon: '', href: '', widget: 'stat', w: 2, h: 2,
-      sparkline: false, range: 0, series: [], values: [],
+      sparkline: false, range: 0, series: [], values: [], mobile: null, keywords: [],
     }
     const at = pos!.index < 0 || pos!.index > g.tiles.length ? g.tiles.length : pos!.index
     g.tiles.splice(at, 0, previewTile(base, t))

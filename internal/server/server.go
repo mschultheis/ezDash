@@ -156,13 +156,15 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 // Dashboard JSON: layout only, never sources, queries, URLs or headers.
 type dashboard struct {
-	Title       string  `json:"title"`
-	Theme       string  `json:"theme"`
-	NoAuth      bool    `json:"noAuth"`
-	NoAuthAck   bool    `json:"noAuthAcknowledged"` // auth.mode: none – no banner
-	ConfigError *string `json:"configError"`
-	ThemeError  *string `json:"themeError"`
-	Pages       []dPage `json:"pages"`
+	Title       string            `json:"title"`
+	Theme       string            `json:"theme"`
+	NoAuth      bool              `json:"noAuth"`
+	NoAuthAck   bool              `json:"noAuthAcknowledged"` // auth.mode: none – no banner
+	ConfigError *string           `json:"configError"`
+	ThemeError  *string           `json:"themeError"`
+	Pages       []dPage           `json:"pages"`
+	Kiosks      map[string]dKiosk `json:"kiosks"`
+	Search      dSearch           `json:"search"`
 }
 
 type dPage struct {
@@ -177,17 +179,19 @@ type dGroup struct {
 }
 
 type dTile struct {
-	ID        string  `json:"id"`
-	Title     string  `json:"title"`
-	Icon      string  `json:"icon"`
-	Href      string  `json:"href"`
-	Widget    string  `json:"widget"`
-	W         int     `json:"w"`
-	H         int     `json:"h"`
-	Sparkline bool    `json:"sparkline"`
-	Range     int64   `json:"range"` // seconds, 0 = widget default
-	Series    []dBind `json:"series"`
-	Values    []dBind `json:"values"`
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Icon      string   `json:"icon"`
+	Href      string   `json:"href"`
+	Widget    string   `json:"widget"`
+	W         int      `json:"w"`
+	H         int      `json:"h"`
+	Sparkline bool     `json:"sparkline"`
+	Range     int64    `json:"range"` // seconds, 0 = widget default
+	Series    []dBind  `json:"series"`
+	Values    []dBind  `json:"values"`
+	Mobile    *dMobile `json:"mobile"`
+	Keywords  []string `json:"keywords"`
 }
 
 type dBind struct {
@@ -204,7 +208,7 @@ func binds(bs []config.Binding) []dBind {
 }
 
 func buildDashboard(c *config.Config, loadErr error) dashboard {
-	d := dashboard{NoAuth: true, Pages: []dPage{}}
+	d := dashboard{NoAuth: true, Pages: []dPage{}, Kiosks: map[string]dKiosk{}}
 	if loadErr != nil {
 		msg := loadErr.Error()
 		d.ConfigError = &msg
@@ -213,6 +217,10 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 		return d
 	}
 	d.Title, d.Theme = c.Settings.Title, c.Settings.Theme
+	d.Search = dSearch{URL: c.Settings.Search.URL}
+	for n, k := range c.Kiosks {
+		d.Kiosks[n] = kioskJSON(k)
+	}
 	for _, p := range c.Pages {
 		dp := dPage{Name: p.Name, Groups: []dGroup{}}
 		for _, g := range p.Groups {
@@ -223,6 +231,7 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 					W: t.Size.W, H: t.Size.H, Sparkline: t.Sparkline,
 					Range:  int64(t.Range / time.Second),
 					Series: binds(t.Series), Values: binds(t.Values),
+					Mobile: mobileJSON(t.Mobile), Keywords: keywordsJSON(t.Keywords),
 				})
 			}
 			dp.Groups = append(dp.Groups, dg)
