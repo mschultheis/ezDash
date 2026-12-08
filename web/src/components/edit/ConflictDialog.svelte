@@ -71,6 +71,7 @@
   .dialog {
     width: min(720px, 100%);
     max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -122,6 +123,7 @@
     .dialog {
       width: 100%;
       max-height: 100vh;
+      max-height: 100dvh;
       border: 0;
       border-radius: 0;
       padding-top: calc(14px + env(safe-area-inset-top));

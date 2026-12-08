@@ -66,11 +66,17 @@
   @media (pointer: coarse) {
     a.id {
       position: relative;
+      z-index: 1;
     }
+    /* 44 px touch target. The tile clips overflow, so it reaches up only into
+       the tile's top padding (--tile-pad-y, set by Tile) and the rest downwards. */
     a.id::after {
       content: '';
       position: absolute;
-      inset: -13px -6px;
+      left: -6px;
+      right: -6px;
+      top: calc(-1 * min(13px, var(--tile-pad-y, 0px)));
+      height: 44px;
       min-width: 44px;
     }
   }

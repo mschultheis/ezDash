@@ -6,8 +6,9 @@
   import ListWidget from './widgets/ListWidget.svelte'
   import StatWidget from './widgets/StatWidget.svelte'
   import TimeseriesWidget from './widgets/TimeseriesWidget.svelte'
-  import { mobileSpan } from '../lib/size'
+  import type { MobileLayout } from '../lib/size'
   import { ago, S } from '../lib/strings'
+  import { S5 } from '../lib/strings_m5'
   import type { TileDef, TileState } from '../lib/types'
 
   interface Props {
@@ -17,8 +18,17 @@
     now: number
     /** edit-mode layer over the tile */
     overlay?: Snippet
+    /** placement in the phone grid (applies below 700 px) */
+    layout?: MobileLayout
+    /** compact phone layout is active: widgets get the capped height */
+    phone?: boolean
   }
-  let { tile, state, now, overlay }: Props = $props()
+  let { tile, state, now, overlay, layout, phone = false }: Props = $props()
+
+  // Hidden on phones but rendered (edit mode): dimmed with a hint.
+  const offPhone = $derived(phone && !!layout?.hide)
+  // Widgets size themselves from tile.h; on phones that is the capped row count.
+  const view = $derived(phone && layout ? { ...tile, h: layout.rows } : tile)
 
   const stale = $derived(!!state?.stale)
   const age = $derived(stale && state && state.updated > 0 ? ago(now - state.updated) : undefined)
@@ -27,10 +37,12 @@
 <section
   class="tile ez-tile"
   class:stale
+  class:off-phone={offPhone}
   aria-label={tile.title}
   style:--w={tile.w}
   style:--h={tile.h}
-  style:--mw={mobileSpan(tile.w)}
+  style:--ms={layout?.span ?? 6}
+  style:--mr={layout?.rows ?? tile.h}
 >
   <TileHeader
     title={tile.title}
@@ -44,19 +56,20 @@
   />
   <div class="body ez-tile-body">
     {#if tile.widget === 'stat'}
-      <StatWidget {tile} {state} />
+      <StatWidget tile={view} {state} {phone} />
     {:else if tile.widget === 'timeseries'}
-      <TimeseriesWidget {tile} {state} />
+      <TimeseriesWidget tile={view} {state} />
     {:else if tile.widget === 'status'}
-      <StatusWidget {tile} {state} />
+      <StatusWidget tile={view} {state} />
     {:else if tile.widget === 'list'}
-      <ListWidget {tile} {state} />
+      <ListWidget tile={view} {state} />
     {:else if tile.widget === 'link'}
-      <LinkWidget {tile} />
+      <LinkWidget tile={view} />
     {:else}
       <span class="muted">{S.unknownWidget(tile.widget)}</span>
     {/if}
   </div>
+  {#if offPhone}<span class="off-hint">{S5.hiddenOnPhone}</span>{/if}
   {@render overlay?.()}
 </section>
 
@@ -74,6 +87,8 @@
     flex-direction: column;
     overflow: hidden;
     position: relative;
+    /* top padding, read by the tile header's touch target */
+    --tile-pad-y: var(--ez-pad-y);
   }
   .body {
     flex: 1 1 auto;
@@ -92,10 +107,23 @@
   .muted {
     color: var(--ez-muted);
   }
+  .off-phone {
+    opacity: 0.5;
+  }
+  .off-hint {
+    position: absolute;
+    left: var(--ez-pad-x-c);
+    bottom: 2px;
+    font-size: 11px;
+    color: var(--ez-muted);
+    pointer-events: none;
+  }
   @media (max-width: 699.98px) {
     .tile {
-      grid-column: span var(--mw);
+      grid-column: span var(--ms);
+      grid-row: span var(--mr);
       padding: var(--ez-pad-y-c) var(--ez-pad-x-c);
+      --tile-pad-y: var(--ez-pad-y-c);
     }
   }
   @media (prefers-reduced-motion: reduce) {

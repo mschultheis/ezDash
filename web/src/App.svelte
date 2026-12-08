@@ -319,7 +319,13 @@
     oneditrequest={() => (editRequested = !editRequested)}
     onlogin={() => (showLogin = true)}
     onlogout={doLogout}
-  />
+  >
+    {#snippet nav()}
+      {#if dashboard && dashboard.pages.length > 1 && !(needsLogin && me)}
+        <PageBar pages={dashboard.pages} active={pageIdx} onselect={selectPage} />
+      {/if}
+    {/snippet}
+  </Header>
   {#if sessionExpired}
     <div class="autherr expired" role="alert">
       <span>{S4.sessionExpired}</span>
@@ -356,9 +362,6 @@
     {loadError}
     onedit={degradedEditor && !panels.open ? () => openPanel('files', fileOfError(dashboard?.configError)) : undefined}
   />
-  {#if dashboard && dashboard.pages.length > 1}
-    <PageBar pages={dashboard.pages} active={pageIdx} onselect={selectPage} />
-  {/if}
   {#if page}
     {#key pageIdx}
       <Grid

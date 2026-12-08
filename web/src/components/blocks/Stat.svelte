@@ -89,6 +89,20 @@
     flex: none;
     overflow: visible;
   }
+  /* Compact phone layout: the value comes first, labels at 11 px. */
+  @media (max-width: 699.98px) {
+    .lbl {
+      font-size: 11px;
+    }
+    .stat:not(.inline) {
+      display: flex;
+      flex-direction: column-reverse;
+    }
+    .inline {
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+    }
+  }
   .warn .v {
     color: var(--ez-warn);
   }

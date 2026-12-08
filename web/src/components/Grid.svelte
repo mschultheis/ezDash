@@ -3,6 +3,7 @@
   import EditOverlay from './edit/EditOverlay.svelte'
   import { NEW_TILE_ID, dropPos, snapSize, type Phase, type Pos } from '../lib/editor'
   import { useNow } from '../lib/reactive.svelte'
+  import { COMPACT_MAX, mobileLayout } from '../lib/size'
   import type { Page, TileDef, TileState } from '../lib/types'
 
   interface Props {
@@ -23,8 +24,14 @@
   // Stale ages ("vor X min") re-render every 15 s.
   const clock = useNow(15000)
 
-  // Remount a tile when its graph-relevant config changes (range loader is per mount).
-  const key = (t: TileDef) => `${t.id}|${t.widget}|${t.range}|${t.series.length}|${t.sparkline}|${t.w}|${t.h}`
+  // Viewport width: phone layout (6 tracks, capped heights) up to COMPACT_MAX.
+  let vw = $state(typeof window === 'undefined' ? 1024 : window.innerWidth)
+  const phone = $derived(vw <= COMPACT_MAX)
+
+  // Remount a tile when its graph-relevant config changes (range loader is per mount),
+  // and when the phone layout switches (sparklines of one-row stats load only there).
+  const key = (t: TileDef) =>
+    `${t.id}|${t.widget}|${t.range}|${t.series.length}|${t.sparkline}|${t.w}|${t.h}|${phone}`
 
   // ---- edit mode: drag (move) ----
   let drag = $state<{ gi: number; ti: number; x: number; y: number; title: string } | null>(null)
@@ -84,6 +91,7 @@
     const gap = parseFloat(cs.columnGap) || 0
     const colW = parseFloat(cols[0]) || (grid.clientWidth - gap * 7) / 8
     const rowH = parseFloat(cs.gridAutoRows) || 74
+    // Desktop has 8 tracks, the phone grid 6: on phones only the height resizes.
     return { colW, rowH, gap, mobile: cols.length < 8 }
   }
 
@@ -103,6 +111,8 @@
   const shown = (t: TileDef): TileDef => (sizing && sizing.id === t.id ? { ...t, w: sizing.w, h: sizing.h } : t)
 </script>
 
+<svelte:window bind:innerWidth={vw} />
+
 <div class="groups ez-group" bind:this={root}>
   {#each page.groups as g, gi (gi)}
     {#if g.showTitle && g.name}
@@ -110,7 +120,11 @@
     {/if}
     <div class="grid" class:empty={editing && g.tiles.length === 0} data-group={gi}>
       {#each g.tiles as t, ti (key(t))}
-        <Tile tile={shown(t)} state={states[t.id]} now={clock.now}>
+        {@const st = shown(t)}
+        {@const ml = mobileLayout(st, vw)}
+        <!-- Hidden on phones: not rendered, except in edit mode (dimmed with a hint). -->
+        {#if !(phone && ml.hide) || editing}
+        <Tile tile={st} state={states[t.id]} now={clock.now} layout={ml} {phone}>
           {#snippet overlay()}
             {#if editing && t.id !== NEW_TILE_ID}
               <EditOverlay
@@ -126,6 +140,7 @@
             {/if}
           {/snippet}
         </Tile>
+        {/if}
       {/each}
     </div>
   {/each}
@@ -189,7 +204,7 @@
   }
   @media (max-width: 699.98px) {
     .grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       grid-auto-rows: var(--ez-row-c);
       gap: var(--ez-gap-c);
     }

@@ -5,4 +5,6 @@ export const S5 = {
   lineEndingsOnly: 'Nur Zeilenenden geändert (CRLF/LF oder Zeilenumbruch am Dateiende).',
   discardChanges: 'Ungespeicherte Änderungen verwerfen?',
   readonlyHint: 'Wird im Datei-Editor bearbeitet.',
+  hiddenOnPhone: 'auf dem Handy ausgeblendet',
+  search: 'Suchen',
 }

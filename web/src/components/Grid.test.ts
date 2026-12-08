@@ -1,0 +1,82 @@
+import { afterEach, expect, test, vi } from 'vitest'
+
+// uPlot (via the widgets) queries matchMedia at import time; jsdom has none.
+vi.hoisted(() => {
+  if (typeof globalThis.matchMedia !== 'function') {
+    globalThis.matchMedia = ((q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof matchMedia
+  }
+})
+import { flushSync, mount, unmount } from 'svelte'
+import Grid from './Grid.svelte'
+import { S5 } from '../lib/strings_m5'
+import type { Page, TileDef } from '../lib/types'
+
+function tile(id: string, p: Partial<TileDef> = {}): TileDef {
+  return {
+    id,
+    title: id,
+    icon: '',
+    href: '',
+    widget: 'link',
+    w: 1,
+    h: 1,
+    sparkline: false,
+    range: 0,
+    series: [],
+    values: [],
+    mobile: null,
+    keywords: [],
+    ...p,
+  }
+}
+
+const page: Page = {
+  name: 'p',
+  groups: [{ name: '', showTitle: false, tiles: [tile('shown'), tile('gone', { mobile: { w: 0, h: 0, hide: true } })] }],
+}
+
+function setWidth(w: number) {
+  Object.defineProperty(window, 'innerWidth', { value: w, configurable: true })
+}
+
+afterEach(() => setWidth(1024))
+
+function render(width: number, editing: boolean) {
+  setWidth(width)
+  const target = document.createElement('div')
+  const app = mount(Grid, { target, props: { page, states: {}, editing } })
+  flushSync()
+  const tiles = [...target.querySelectorAll<HTMLElement>('.ez-tile')]
+  const res = {
+    labels: tiles.map((t) => t.getAttribute('aria-label')),
+    text: target.textContent ?? '',
+    spans: tiles.map((t) => t.style.getPropertyValue('--ms')),
+  }
+  unmount(app)
+  return res
+}
+
+test('phone: hidden tiles are not rendered', () => {
+  expect(render(440, false).labels).toEqual(['shown'])
+})
+
+test('phone edit mode: hidden tiles render with a hint', () => {
+  const r = render(440, true)
+  expect(r.labels).toEqual(['shown', 'gone'])
+  expect(r.text).toContain(S5.hiddenOnPhone)
+})
+
+test('desktop: mobile.hide has no effect', () => {
+  const r = render(1280, false)
+  expect(r.labels).toEqual(['shown', 'gone'])
+  expect(r.text).not.toContain(S5.hiddenOnPhone)
+})
+
+test('tiles carry their phone span', () => {
+  expect(render(440, false).spans).toEqual(['3'])
+})

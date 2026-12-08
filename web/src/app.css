@@ -36,10 +36,22 @@ body {
     calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 16px);
 }
 
+/* Compact phone layout (COMPACT_MAX in lib/size.ts). The sticky header pads
+   itself below the notch, so the body has no top padding; --ez-inset-* let the
+   header reach edge to edge. */
 @media (max-width: 699.98px) {
   body {
-    padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 10px)
-      calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 10px);
+    --ez-inset-l: max(8px, env(safe-area-inset-left));
+    --ez-inset-r: max(8px, env(safe-area-inset-right));
+    min-height: 100dvh;
+    padding: 0 var(--ez-inset-r) max(12px, env(safe-area-inset-bottom)) var(--ez-inset-l);
+  }
+  /* 16 px stops Safari from zooming into focused fields; !important beats the
+     components' scoped `font: inherit` / smaller sizes. */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 

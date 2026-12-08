@@ -34,6 +34,7 @@
     z-index: 30;
     width: var(--w);
     max-width: 100vw;
+    max-height: 100dvh;
     display: flex;
     flex-direction: column;
     background: var(--ez-tile);

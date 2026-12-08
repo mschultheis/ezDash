@@ -8,9 +8,17 @@
     onselect: (i: number) => void
   }
   let { pages, active, onselect }: Props = $props()
+
+  let bar = $state<HTMLElement | null>(null)
+
+  // Keep the active chip visible when the bar scrolls sideways (slim phone header).
+  $effect(() => {
+    const el = bar?.children[active] as HTMLElement | undefined
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  })
 </script>
 
-<nav class="pages ez-pagebar" aria-label={S.pages}>
+<nav class="pages ez-pagebar" aria-label={S.pages} bind:this={bar}>
   {#each pages as p, i (i)}
     <button
       type="button"
@@ -27,6 +35,7 @@
     display: flex;
     gap: 6px;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;

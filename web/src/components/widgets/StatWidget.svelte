@@ -10,8 +10,10 @@
   interface Props {
     tile: TileDef
     state?: TileState
+    /** compact phone layout: a one-row tile keeps its sparkline beside the value */
+    phone?: boolean
   }
-  let { tile, state }: Props = $props()
+  let { tile, state, phone = false }: Props = $props()
 
   // Up to three values; without state yet, show the configured labels with "–".
   const values: ValueState[] = $derived(
@@ -25,11 +27,12 @@
   // Narrow tall tiles stack their values (mockup: Cluster tile), others sit side by side.
   const stacked = $derived(!compact && tile.w <= 2 && values.length > 1)
   const variant = $derived(compact ? 'inline' : stacked ? 'normal' : 'big')
-  const showSpark = $derived(tile.sparkline && !compact)
+  const showSpark = $derived(tile.sparkline && (!compact || phone))
 
-  // Sparkline: the graph of the first value. useRange runs once per mounted tile.
+  // Sparkline: the graph of the first value. useRange runs once per mounted tile
+  // (the Grid remounts tiles when the phone layout switches on or off).
   // svelte-ignore state_referenced_locally
-  const range = tile.sparkline && tile.h > 1 ? useRange(tile, () => state?.updated) : null
+  const range = tile.sparkline && (tile.h > 1 || phone) ? useRange(tile, () => state?.updated) : null
 
   const sparkColor = $derived(
     values[0]?.status === 'warn'
@@ -40,7 +43,7 @@
   )
 </script>
 
-<div class="stat-w" class:compact class:stacked>
+<div class="stat-w" class:compact class:stacked class:spark-row={compact && showSpark}>
   <div class="vals">
     {#each values as v, i (i)}
       <div class="val">
@@ -92,12 +95,24 @@
     flex: 0 1 auto;
     min-width: 0;
   }
-  /* Narrow 1-column mobile tiles: wrap values onto a second line rather than
-     ellipsizing numbers. */
+  /* One-row phone tile with sparkline: value left, sparkline fills the rest. */
+  .spark-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .spark-row .vals {
+    flex: 0 1 auto;
+  }
+  .spark-row :global(.spark) {
+    align-self: stretch;
+    min-width: 40px;
+  }
+  /* Phones cap stat tiles at one row: values stay on one line, the labels give
+     way first (numbers never truncate). */
   @media (max-width: 699.98px) {
     .compact .vals {
-      flex-wrap: wrap;
-      row-gap: 2px;
+      gap: 10px;
     }
   }
 </style>
