@@ -16,7 +16,10 @@ var DurationBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5
 // Default is the process-wide registry.
 var Default = NewRegistry()
 
-var nameRe = regexp.MustCompile(`^[a-zA-Z_:][a-zA-Z0-9_:]*$`)
+var (
+	nameRe  = regexp.MustCompile(`^[a-zA-Z_:][a-zA-Z0-9_:]*$`)
+	labelRe = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+)
 
 // family is one registered metric family able to render itself.
 type family interface {
@@ -50,7 +53,7 @@ func validate(name string, labels []string) {
 		panic(fmt.Sprintf("metrics: invalid metric name %q", name))
 	}
 	for _, l := range labels {
-		if !nameRe.MatchString(l) || strings.HasPrefix(l, "__") {
+		if !labelRe.MatchString(l) || strings.HasPrefix(l, "__") {
 			panic(fmt.Sprintf("metrics: invalid label name %q on %q", l, name))
 		}
 	}
@@ -104,8 +107,12 @@ func (v *vec) Delete(lvs ...string) {
 	delete(v.series, strings.Join(lvs, "\xff"))
 }
 
-// RetainFirst drops every series whose first label value is not in keep.
+// RetainFirst drops every series whose first label value is not in keep. It
+// is a no-op for a vec without labels.
 func (v *vec) RetainFirst(keep map[string]bool) {
+	if len(v.labels) == 0 {
+		return
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	for k, s := range v.series {

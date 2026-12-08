@@ -61,7 +61,7 @@ func (e *Engine) tick(parent context.Context, iv time.Duration) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				r.res, r.err = runQuery(ctx, src, k.query)
+				r.res, r.err = instrumentedQuery(ctx, k.source, src, k.query)
 				if r.err == nil && ctx.Err() != nil {
 					r.err = ctx.Err()
 				}

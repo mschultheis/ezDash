@@ -19,6 +19,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
+	"github.com/mschultheis/ezdash/internal/metrics"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/server"
 	"github.com/mschultheis/ezdash/internal/source"
@@ -96,10 +97,12 @@ func run(log *slog.Logger) error {
 
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {
 		eng.Apply(c, buildSources(log, c, resolver))
+		metrics.ConfigReloads.Inc("ok")
 		reloadHistory(log, hist, c)
 		warnAuthInactive(log, c)
 		srv.NotifyConfig()
 	}, func(error) {
+		metrics.ConfigReloads.Inc("error")
 		// Open dashboards reload /api/dashboard and show the config error.
 		srv.NotifyConfig()
 	})
