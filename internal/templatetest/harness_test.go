@@ -102,6 +102,7 @@ func values(t *testing.T, tile config.Tile, srcs map[string]source.Instant) map[
 type fakeRoute struct {
 	Status     int               // 0 means 200
 	File       string            // body file below testdata/
+	WantQuery  string            // if set, the exact raw query string; 400 otherwise
 	WantHeader map[string]string // 401 when a header is missing or different
 }
 
@@ -125,6 +126,10 @@ func fake(t *testing.T, routes map[string]fakeRoute) *httptest.Server {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
+		}
+		if rt.WantQuery != "" && r.URL.RawQuery != rt.WantQuery {
+			http.Error(w, "bad query", http.StatusBadRequest)
+			return
 		}
 		data, err := os.ReadFile(filepath.Join("testdata", rt.File))
 		if err != nil {

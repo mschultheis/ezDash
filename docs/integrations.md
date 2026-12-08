@@ -59,12 +59,12 @@ Shows how many Grafana-managed alerts are firing and pending.
 
 ## Home Assistant (`home-assistant`)
 
-Shows the state of up to four entities.
+Shows the state of up to three entities.
 
 - Params: `url` (required), `token` (required, secret), `entity_1` (required),
-  `entity_2` ... `entity_4`, `label_1` ... `label_4` (default: the entity id),
-  `unit_1` ... `unit_4`, `title`. A value is only shown when its `entity_n` is
-  set.
+  `entity_2`, `entity_3`, `label_1` ... `label_3` (default: the entity id),
+  `unit_1` ... `unit_3`, `title`. A value is only shown when its `entity_n` is
+  set. A stat tile shows at most three values, hence the limit of three entities.
 - Token: a long-lived access token (profile page, "Security"). Home Assistant
   has no read-only token; create the token under a non-admin user to limit the
   damage if it leaks.

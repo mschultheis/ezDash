@@ -1,5 +1,5 @@
 ezdash_template: 1
-description: State of up to four Home Assistant entities
+description: State of up to three Home Assistant entities
 params:
   url:      { required: true, description: "Home Assistant base URL, e.g. http://homeassistant.local:8123" }
   token:    { required: true, secret: true, description: "long-lived access token as a secret reference" }
@@ -7,15 +7,12 @@ params:
   entity_1: { required: true, description: "entity id, e.g. sensor.living_room_temperature" }
   entity_2: { default: "", description: "optional entity id" }
   entity_3: { default: "", description: "optional entity id" }
-  entity_4: { default: "", description: "optional entity id" }
   label_1:  { default: "{{entity_1}}", description: "label of entity 1" }
   label_2:  { default: "{{entity_2}}", description: "label of entity 2" }
   label_3:  { default: "{{entity_3}}", description: "label of entity 3" }
-  label_4:  { default: "{{entity_4}}", description: "label of entity 4" }
   unit_1:   { default: "", description: "unit of entity 1" }
   unit_2:   { default: "", description: "unit of entity 2" }
   unit_3:   { default: "", description: "unit of entity 3" }
-  unit_4:   { default: "", description: "unit of entity 4" }
 sources:
   ha:
     type: http
@@ -29,4 +26,4 @@ tile:
     - { label: "{{label_1}}", source: ha, query: "/api/states/{{entity_1}} $.state", unit: "{{unit_1}}" }
     - { label: "{{label_2}}", source: ha, query: "/api/states/{{entity_2}} $.state", unit: "{{unit_2}}", when: "{{entity_2}}" }
     - { label: "{{label_3}}", source: ha, query: "/api/states/{{entity_3}} $.state", unit: "{{unit_3}}", when: "{{entity_3}}" }
-    - { label: "{{label_4}}", source: ha, query: "/api/states/{{entity_4}} $.state", unit: "{{unit_4}}", when: "{{entity_4}}" }
+

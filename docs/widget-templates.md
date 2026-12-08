@@ -17,14 +17,14 @@ loaded.
 
 Built-in templates:
 
-| Name           | Params                                            | Shows                          |
-| -------------- | ------------------------------------------------- | ------------------------------ |
-| `netdata-host` | `url` (required), `token` (secret), `title`       | CPU, RAM, load (sparkline)     |
-| `zabbix-host`  | `url`, `token` (secret), `host` (all required), `title` | CPU, RAM (sparkline)     |
-| `argocd` | `url`, `token` (secret) (required), `title` | Apps, Synced, OutOfSync, Degraded |
-| `grafana-alerts` | `url`, `token` (secret) (required), `title` | Firing, Pending alerts |
-| `home-assistant` | `url`, `token` (secret), `entity_1` (required), `entity_2..4`, `label_1..4`, `unit_1..4`, `title` | up to four entity states |
-| `unifi` | `url`, `key` (secret) (required), `site`, `title` | WAN, LAN/WLAN users, devices |
+| Name             | Params                                                                                            | Shows                             |
+| ---------------- | ------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `netdata-host`   | `url` (required), `token` (secret), `title`                                                       | CPU, RAM, load (sparkline)        |
+| `zabbix-host`    | `url`, `token` (secret), `host` (all required), `title`                                           | CPU, RAM (sparkline)              |
+| `argocd`         | `url`, `token` (secret) (required), `title`                                                       | Apps, Synced, OutOfSync, Degraded |
+| `grafana-alerts` | `url`, `token` (secret) (required), `title`                                                       | Firing, Pending alerts            |
+| `home-assistant` | `url`, `token` (secret), `entity_1` (required), `entity_2..3`, `label_1..3`, `unit_1..3`, `title` | up to three entity states         |
+| `unifi`          | `url`, `key` (secret) (required), `site`, `title`                                                 | WAN, LAN/WLAN users, devices      |
 
 Setup details for the service templates (tokens, permissions, examples) are in
 [integrations.md](integrations.md).

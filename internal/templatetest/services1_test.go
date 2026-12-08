@@ -1,10 +1,28 @@
 package templatetest
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/secrets"
 )
+
+func writeCfg(t *testing.T, dir, tile string) {
+	t.Helper()
+	files := map[string]string{
+		"sources.yaml":   "sources: {}\n",
+		"dashboard.yaml": "pages:\n  - name: P\n    groups:\n      - name: G\n        tiles:\n          - " + strings.ReplaceAll(strings.TrimRight(tile, "\n"), "\n", "\n            ") + "\n",
+	}
+	for n, c := range files {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(c), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
 
 const goodToken = "tok-0123456789-abcdef-GOOD"
 const badToken = "tok-0123456789-abcdef-BAD!"
@@ -37,7 +55,7 @@ func allUnauthorized(t *testing.T, got map[string]string, n int, secrets ...stri
 
 func TestArgoCD(t *testing.T) {
 	srv := fake(t, map[string]fakeRoute{
-		"/api/v1/applications": {File: "argocd/applications.json", WantHeader: map[string]string{"Authorization": "Bearer " + goodToken}},
+		"/api/v1/applications": {File: "argocd/applications.json", WantQuery: "fields=items.status.sync.status,items.status.health.status", WantHeader: map[string]string{"Authorization": "Bearer " + goodToken}},
 	})
 	tile := "template: argocd\nparams:\n  url: " + srv.URL + "\n  token: \"${EZDASH_SECRET_ARGO}\"\n"
 	tl, srcs := load(t, tile, map[string]string{"EZDASH_SECRET_ARGO": goodToken})
@@ -74,10 +92,13 @@ func TestHomeAssistant(t *testing.T) {
 	tl, srcs := load(t, base+"  entity_1: sensor.temp\n", env)
 	eqMap(t, values(t, tl, srcs), map[string]string{"sensor.temp": "21.5"})
 
-	// Three entities with labels; a non-numeric state yields its text.
+	// All three entities with labels; a non-numeric state yields its text.
 	tl, srcs = load(t, base+"  entity_1: sensor.temp\n  label_1: Temp\n  unit_1: \"°C\"\n"+
-		"  entity_2: light.kitchen\n  label_2: Kitchen\n  entity_3: sensor.pressure\n", env)
-	eqMap(t, values(t, tl, srcs), map[string]string{"Temp": "21.5", "Kitchen": "on", "sensor.pressure": "1013"})
+		"  entity_2: light.kitchen\n  label_2: Kitchen\n  entity_3: sensor.pressure\n  label_3: Pressure\n  unit_3: hPa\n", env)
+	eqMap(t, values(t, tl, srcs), map[string]string{"Temp": "21.5", "Kitchen": "on", "Pressure": "1013"})
+	if len(tl.Values) != 3 || tl.Values[2].Unit != "hPa" {
+		t.Errorf("values = %+v", tl.Values)
+	}
 	if tl.Values[0].Unit != "°C" {
 		t.Errorf("unit_1 = %q", tl.Values[0].Unit)
 	}
@@ -107,4 +128,42 @@ func TestUniFi(t *testing.T) {
 
 	tl, srcs = load(t, tile, map[string]string{"EZDASH_SECRET_UNIFI": badToken})
 	allUnauthorized(t, values(t, tl, srcs), 4, badToken, goodToken)
+}
+
+// A fourth entity is not offered (a stat tile shows at most three values).
+func TestHomeAssistantEntity4Rejected(t *testing.T) {
+	dir := t.TempDir()
+	writeCfg(t, dir, "template: home-assistant\nparams:\n  url: http://ha:8123\n  token: \"${EZDASH_SECRET_HA}\"\n  entity_1: a.b\n  entity_4: c.d\n")
+	t.Setenv("EZDASH_SECRET_HA", goodToken)
+	_, err := config.LoadWith(dir, secrets.FromEnv())
+	if err == nil || !strings.Contains(err.Error(), "unknown param") {
+		t.Fatalf("err = %v, want unknown param", err)
+	}
+}
+
+// A source that sends no credential header gets 401 from a server that wants
+// one: every value is an HTTP 401 error and nothing leaks.
+func TestMissingCredentialHeader(t *testing.T) {
+	cases := []struct {
+		tmpl, extra, secret, path string
+		n                         int
+	}{
+		{"argocd", "", "ARGO", "/api/v1/applications", 4},
+		{"grafana-alerts", "", "GF", "/api/prometheus/grafana/api/v1/alerts", 2},
+		{"home-assistant", "  entity_1: sensor.temp\n", "HA", "/api/states/sensor.temp", 1},
+		{"unifi", "", "UNIFI", "/api/s/default/stat/health", 4},
+	}
+	for _, c := range cases {
+		t.Run(c.tmpl, func(t *testing.T) {
+			// The route demands a header no template sends.
+			srv := fake(t, map[string]fakeRoute{c.path: {File: "unifi/health.json", WantHeader: map[string]string{"X-Absent": "1"}}})
+			key := "token"
+			if c.tmpl == "unifi" {
+				key = "key"
+			}
+			tile := "template: " + c.tmpl + "\nparams:\n  url: " + srv.URL + "\n  " + key + ": \"${EZDASH_SECRET_" + c.secret + "}\"\n" + c.extra
+			tl, srcs := load(t, tile, map[string]string{"EZDASH_SECRET_" + c.secret: goodToken})
+			allUnauthorized(t, values(t, tl, srcs), c.n, goodToken)
+		})
+	}
 }
