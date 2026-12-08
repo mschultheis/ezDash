@@ -20,8 +20,10 @@
     ondetail?: (id: string) => void
     onmove?: (id: string, from: Pos, to: Pos) => void
     onresize?: (id: string, w: number, h: number) => void
+    /** render phone-hidden tiles normally (search results) */
+    showHidden?: boolean
   }
-  let { page, states, editing = false, pageIndex = 0, locked = false, onopen, ondetail, onmove, onresize }: Props =
+  let { page, states, editing = false, pageIndex = 0, locked = false, onopen, ondetail, onmove, onresize, showHidden = false }: Props =
     $props()
 
   // Stale ages ("vor X min") re-render every 15 s.
@@ -124,7 +126,8 @@
     <div class="grid" class:empty={editing && g.tiles.length === 0} data-group={gi}>
       {#each g.tiles as t, ti (key(t))}
         {@const st = shown(t)}
-        {@const ml = mobileLayout(st, vw)}
+        {@const ml0 = mobileLayout(st, vw)}
+        {@const ml = showHidden && !editing ? { ...ml0, hide: false } : ml0}
         <!-- Hidden on phones: not rendered, except in edit mode (dimmed with a hint). -->
         {#if !(phone && ml.hide) || editing}
         <Tile

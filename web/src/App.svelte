@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import Banner from './components/Banner.svelte'
   import Grid from './components/Grid.svelte'
   import Header from './components/Header.svelte'
@@ -110,11 +110,14 @@
 
   // Search is a view-mode feature: editing closes it.
   const searching = $derived(searchOpen && !editing && query.trim() !== '')
-  const hits = $derived(dashboard && searching ? searchTiles(dashboard, query) : [])
+  const hits = $derived(dashboard && searching && !query.trim().startsWith('?') ? searchTiles(dashboard, query) : [])
 
   function closeSearch() {
+    const hadFocus = !!document.activeElement?.closest('.ez-search')
     searchOpen = false
     query = ''
+    // Esc/close: hand focus back to the header button that opened the search.
+    if (hadFocus) void tick().then(() => document.querySelector<HTMLElement>('.ez-header .search')?.focus())
   }
   $effect(() => {
     if (editing && searchOpen) closeSearch()
@@ -130,7 +133,7 @@
 
   function onGlobalKey(e: KeyboardEvent) {
     // Not while a sheet, dialog or the detail view is open, or on the login view.
-    if (!isSlashShortcut(e) || editing || sheetOpen || detailId || panels.conflict || needsLogin || !dashboard) return
+    if (e.repeat || e.isComposing || e.defaultPrevented || !isSlashShortcut(e) || editing || sheetOpen || detailId || panels.conflict || needsLogin || !dashboard) return
     e.preventDefault()
     if (searchOpen) searchBox?.focus()
     else searchOpen = true

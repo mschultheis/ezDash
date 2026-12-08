@@ -51,8 +51,11 @@ body {
     min-height: 100dvh;
     padding: 0 var(--ez-inset-r) max(12px, env(safe-area-inset-bottom)) var(--ez-inset-l);
   }
-  /* 16 px stops Safari from zooming into focused fields; !important beats the
-     components' scoped `font: inherit` / smaller sizes. */
+}
+
+/* 16 px stops Safari from zooming into focused fields (also phones in landscape);
+   !important beats the components' scoped `font: inherit` / smaller sizes. */
+@media (max-width: 699.98px), (pointer: coarse) {
   input,
   select,
   textarea {

@@ -87,7 +87,7 @@
     justify-content: center;
     cursor: pointer;
   }
-  @media (max-width: 699.98px) {
+  @media (max-width: 699.98px), (pointer: coarse) {
     input {
       font-size: 16px; /* no iOS zoom on focus */
     }

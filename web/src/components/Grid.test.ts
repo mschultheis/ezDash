@@ -71,6 +71,16 @@ test('phone edit mode: hidden tiles render with a hint', () => {
   expect(r.text).toContain(S5.hiddenOnPhone)
 })
 
+test('phone: showHidden renders hidden tiles without the hint', () => {
+  setWidth(440)
+  const target = document.createElement('div')
+  const app = mount(Grid, { target, props: { page, states: {}, showHidden: true } })
+  flushSync()
+  expect([...target.querySelectorAll('.ez-tile')].map((t) => t.getAttribute('aria-label'))).toEqual(['shown', 'gone'])
+  expect(target.textContent).not.toContain(S5.hiddenOnPhone)
+  unmount(app)
+})
+
 test('desktop: mobile.hide has no effect', () => {
   const r = render(1280, false)
   expect(r.labels).toEqual(['shown', 'gone'])

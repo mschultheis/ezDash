@@ -10,6 +10,7 @@ export const S5 = {
   searchPlaceholder: 'Kacheln suchen – Enter ohne Treffer: Websuche',
   searchNone: 'Keine Kachel gefunden. Enter startet die Websuche.',
   searchWeb: (q: string) => `Websuche nach „${q}“ (Enter)`,
+  searchWebEmpty: 'Text nach „?“ eingeben, um im Web zu suchen.',
   searchClose: 'Suche schließen',
   detail: (title: string) => `Details: ${title}`,
   open: 'Öffnen',

@@ -13,16 +13,17 @@
   let { query, hits, states, ondetail }: Props = $props()
 
   const webMode = $derived(query.trim().startsWith('?'))
+  const webText = $derived(webQuery(query))
   const page = $derived(resultPage(hits))
 </script>
 
 <div class="results">
   {#if webMode}
-    <p class="hint" aria-live="polite">{S5.searchWeb(webQuery(query))}</p>
+    <p class="hint" aria-live="polite">{webText ? S5.searchWeb(webText) : S5.searchWebEmpty}</p>
   {:else if hits.length === 0}
     <p class="hint" aria-live="polite">{S5.searchNone}</p>
   {:else}
-    <Grid {page} {states} {ondetail} />
+    <Grid {page} {states} {ondetail} showHidden />
   {/if}
 </div>
 

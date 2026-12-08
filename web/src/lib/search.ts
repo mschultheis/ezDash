@@ -46,7 +46,7 @@ export function resultPage(hits: Hit[]): Page {
 }
 
 export function webSearchURL(tpl: string, q: string): string {
-  return (tpl || DEFAULT_SEARCH_URL).replace('{q}', encodeURIComponent(q))
+  return (tpl || DEFAULT_SEARCH_URL).replace('{q}', () => encodeURIComponent(q))
 }
 
 /** Web query of q: the text after a leading "?", else q itself, trimmed. */
