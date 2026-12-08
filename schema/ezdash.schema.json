@@ -123,6 +123,21 @@
       "type": "object",
       "x-ezdash-label": "Verlauf"
     },
+    "metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "x-ezdash-label": "Metrik-Endpunkt aktiv"
+        },
+        "public": {
+          "type": "boolean",
+          "x-ezdash-label": "Ohne Anmeldung abrufbar"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Metriken"
+    },
     "theme": {
       "type": "string",
       "x-ezdash-label": "Theme"

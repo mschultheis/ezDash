@@ -115,8 +115,15 @@ func run(log *slog.Logger) error {
 		// SIGINT/SIGTERM instead of blocking Shutdown.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
-	errCh := make(chan error, 1)
+	errCh := make(chan error, 2)
 	go func() { errCh <- hs.ListenAndServe() }()
+	if addr := os.Getenv("EZDASH_METRICS_LISTEN"); addr != "" {
+		go func() {
+			if err := metricsListener(ctx, log, addr, server.MetricsHandler(store, metrics.Default.Handler())); err != nil {
+				errCh <- err // a clean stop on shutdown must not end run early
+			}
+		}()
+	}
 	log.Info("ezdash listening", "addr", listen, "config", configDir)
 
 	select {

@@ -95,6 +95,8 @@ func TestSchemaRejects(t *testing.T) {
 		{"ezdash", "history:\n  retention: 1w\n", `history.retention:`},
 		{"ezdash", "history:\n  enabled: yes please\n", `history.enabled:`},
 		{"ezdash", "history:\n  keep: 1d\n", `history: unknown property "keep"`},
+		{"ezdash", "metrics:\n  public: maybe\n", `metrics.public:`},
+		{"ezdash", "metrics:\n  port: 1\n", `metrics: unknown property "port"`},
 		{"sources", "sources:\n  z:\n    type: zabbix\n    url: http://z\n", `sources.z: missing required property "token"`},
 		{"sources", "sources:\n  s:\n    type: script\n    command: a.sh\n    url: http://x\n", `sources.s: unknown property "url"`},
 		{"sources", "sources:\n  s:\n    type: script\n", `sources.s: missing required property "command"`},

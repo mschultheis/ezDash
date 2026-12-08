@@ -270,6 +270,15 @@ func ezdashFile() obj {
 					"resolution": longDuration("Auflösung"),
 				},
 			},
+			"metrics": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Metriken",
+				"properties": obj{
+					"enabled": obj{"type": "boolean", "x-ezdash-label": "Metrik-Endpunkt aktiv"},
+					"public":  obj{"type": "boolean", "x-ezdash-label": "Ohne Anmeldung abrufbar"},
+				},
+			},
 		},
 	}
 }

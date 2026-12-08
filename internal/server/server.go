@@ -85,6 +85,7 @@ type Server struct {
 	auth      *auth.Service                                 // nil: no access control (everyone is a viewer)
 	gate      func(http.ResponseWriter, *http.Request) bool // false: request answered, stop
 	editor    *editor.Store                                 // nil: no editor API
+	metrics   http.Handler                                  // nil: metrics.Default
 
 	cmu     sync.Mutex
 	cfgSubs map[int]chan struct{}
@@ -125,6 +126,7 @@ func New(eng Engine, cfg ConfigSource, configDir string, static fs.FS, opts ...O
 	m.HandleFunc("GET /readyz", s.handleReady)
 	m.HandleFunc("GET /", s.handleStatic)
 	s.registerM4(m)
+	s.registerM5(m)
 	s.mux = m
 	return s
 }
