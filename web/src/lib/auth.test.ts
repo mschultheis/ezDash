@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getDashboard } from './api'
-import { offline } from './offline.svelte'
+import { needsLoad, offline } from './offline.svelte'
 import { ApiError, apiSend, getMe, lastMe, login, LoginError, logout, reloadOnce, resetReloadGuard, SESSION_EXPIRED_EVENT } from './auth'
 
 const me = {
@@ -189,4 +189,45 @@ test('offline flag: cached response or network error sets it, a fresh response c
   expect(offline.value).toBe(true)
   await expect(getDashboard()).rejects.toThrow('boom')
   expect(offline.value).toBe(false)
+})
+
+test('getMe with role none clears the offline cache', async () => {
+  localStorage.clear()
+  const c = stubCaches()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, me)))
+  await getMe()
+  c.delete.mockClear()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { ...me, user: '', role: 'none', csrf: '' })))
+  await getMe()
+  expect(c.delete).toHaveBeenCalledWith('ezdash-v1')
+})
+
+test('getMe clears the offline cache when the signed-in identity changes', async () => {
+  localStorage.clear()
+  const c = stubCaches()
+  const f = vi.fn()
+  vi.stubGlobal('fetch', f)
+  f.mockResolvedValueOnce(json(200, me))
+  await getMe()
+  expect(c.delete).toHaveBeenCalledTimes(1) // no identity known yet: start clean
+  c.delete.mockClear()
+  f.mockResolvedValueOnce(json(200, me))
+  await getMe()
+  expect(c.delete).not.toHaveBeenCalled() // same account keeps its cache
+  f.mockResolvedValueOnce(json(200, { ...me, user: 'other' }))
+  await getMe()
+  expect(c.delete).toHaveBeenCalledWith('ezdash-v1')
+  c.delete.mockClear()
+  f.mockResolvedValueOnce(json(200, { ...me, user: 'other', method: 'proxy' }))
+  await getMe()
+  expect(c.delete).toHaveBeenCalledWith('ezdash-v1')
+})
+
+test('needsLoad: live stream reloads while the view is from the offline cache', () => {
+  offline.value = false
+  expect(needsLoad(true)).toBe(false)
+  expect(needsLoad(false)).toBe(true)
+  offline.value = true
+  expect(needsLoad(true)).toBe(true)
+  offline.value = false
 })

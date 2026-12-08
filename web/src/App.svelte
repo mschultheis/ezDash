@@ -17,7 +17,7 @@
   import { closeConflict, closePanel, confirmDone, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
   import { getDashboard, getState } from './lib/api'
   import { AUTH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, getMe, logout } from './lib/auth'
-  import { offline } from './lib/offline.svelte'
+  import { needsLoad, offline } from './lib/offline.svelte'
   import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
   import { S4 } from './lib/strings_m4'
@@ -212,6 +212,14 @@
 
   let stopStreamFn: (() => void) | null = null
 
+  // "live" arrives with every state event: one load at a time is enough.
+  let liveLoad = false
+  function loadOnLive() {
+    if (liveLoad) return
+    liveLoad = true
+    void load().finally(() => (liveLoad = false))
+  }
+
   function stopStream() {
     stopStreamFn?.()
     stopStreamFn = null
@@ -236,10 +244,12 @@
         conn = s
         if (s !== 'live') return
         // Initial loads failed (server down at start): retry once the stream is back.
+        // Also reload a view from the offline cache: connectivity may return without
+        // an `online` event (VPN up, server restart).
         if (!me) void loadMe().then(() => {
-          if (me && me.role !== 'none' && !dashboard) void load()
+          if (me && me.role !== 'none' && needsLoad(!!dashboard)) loadOnLive()
         })
-        else if (!dashboard && me.role !== 'none') void load()
+        else if (me.role !== 'none' && needsLoad(!!dashboard)) loadOnLive()
       },
     })
   }

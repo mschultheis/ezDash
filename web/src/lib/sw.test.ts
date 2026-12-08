@@ -184,8 +184,48 @@ test('cache-first answers from the cache without the network', async () => {
   expect(sw.fetchFn).toHaveBeenCalledTimes(1)
 })
 
+test('a fetch started before a clear does not refill the cache', async () => {
+  let resolve!: (r: FakeRes) => void
+  sw.fetchFn.mockReturnValueOnce(new Promise<FakeRes>((r) => (resolve = r)))
+  const pending = fetchEvent('/api/dashboard')
+  const waits: Promise<unknown>[] = []
+  sw.listeners.get('message')!({ data: { type: 'clear' }, waitUntil: (p: Promise<unknown>) => waits.push(p) })
+  await Promise.all(waits)
+  resolve(res(200, 'basic', 'old account'))
+  await pending.settle()
+  expect(await cached('/api/dashboard')).toBeUndefined()
+  // later fetches cache again
+  sw.fetchFn.mockResolvedValueOnce(res(200, 'basic', 'dash'))
+  await fetchEvent('/api/dashboard').settle()
+  expect((await cached('/api/dashboard'))?.body).toBe('dash')
+})
+
+test('cache-first never stores an HTML answer (SPA fallback for a missing asset)', async () => {
+  sw.fetchFn.mockResolvedValueOnce(res(200, 'basic', '<!doctype html>', { 'Content-Type': 'text/html; charset=utf-8' }))
+  await fetchEvent('/assets/gone.js').settle()
+  expect(await cached('/assets/gone.js')).toBeUndefined()
+})
+
+test('install precaches the shell and its same-origin /assets/ references, best effort', async () => {
+  const html =
+    '<link rel="stylesheet" href="/assets/index-a.css"><script type="module" src="/assets/index-b.js"></script>' +
+    '<script src="https://cdn.example/assets/x.js"></script><link rel="icon" href="/icon.svg">'
+  sw.fetchFn.mockImplementation(async (u: string) => {
+    if (u === '/') return { ...res(200, 'basic', html, { 'Content-Type': 'text/html' }), text: async () => html, clone() { return this } }
+    if (u === '/assets/index-a.css') return res(200, 'basic', 'css', { 'Content-Type': 'text/css' })
+    throw new TypeError('flaky')
+  })
+  const waits: Promise<unknown>[] = []
+  sw.listeners.get('install')!({ waitUntil: (p: Promise<unknown>) => waits.push(p) })
+  await Promise.all(waits)
+  expect((await cached('/'))?.body).toBe(html)
+  expect((await cached('/assets/index-a.css'))?.body).toBe('css')
+  expect(await cached('/assets/index-b.js')).toBeUndefined() // failed fetch: install still succeeds
+  expect(sw.fetchFn.mock.calls.map((c) => c[0])).toEqual(['/', '/assets/index-a.css', '/assets/index-b.js'])
+})
+
 test('install stores /, activate drops other ezdash caches and claims clients', async () => {
-  sw.fetchFn.mockResolvedValueOnce(res(200, 'basic', 'shell'))
+  sw.fetchFn.mockResolvedValueOnce({ ...res(200, 'basic', 'shell'), text: async () => 'shell', clone() { return this } })
   const waits: Promise<unknown>[] = []
   const ev = { waitUntil: (p: Promise<unknown>) => waits.push(p) }
   sw.listeners.get('install')!(ev)
