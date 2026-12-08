@@ -19,7 +19,7 @@ pages:
             sparkline: true
             range: 6h
             values:
-              - label: Auslastung
+              - label: Utilization
                 source: vm
                 query: '100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))'
                 unit: "%"
@@ -27,11 +27,11 @@ pages:
                 warn: 80
                 crit: 95
                 max: 100
-              - label: Kerne genutzt
+              - label: Cores used
                 source: vm
                 query: 'count(node_cpu_seconds_total{mode="idle"}) - sum(rate(node_cpu_seconds_total{mode="idle"}[5m]))'
                 decimals: 1
-              - label: Kerne gesamt
+              - label: Cores total
                 source: vm
                 query: 'count(node_cpu_seconds_total{mode="idle"})'
                 decimals: 0
@@ -45,7 +45,7 @@ pages:
             sparkline: true
             range: 6h
             values:
-              - label: Auslastung
+              - label: Utilization
                 source: vm
                 query: '100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))'
                 unit: "%"
@@ -53,12 +53,12 @@ pages:
                 warn: 85
                 crit: 95
                 max: 100
-              - label: Genutzt
+              - label: Used (bytes)
                 source: vm
                 query: 'sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)'
                 unit: bbytes
                 decimals: 0
-              - label: Gesamt
+              - label: Total
                 source: vm
                 query: 'sum(node_memory_MemTotal_bytes)'
                 unit: bbytes
@@ -88,7 +88,7 @@ pages:
                 query: 'sum(increase(kube_pod_container_status_restarts_total[1h]))'
                 decimals: 0
                 warn: 5
-              - label: Nodes bereit
+              - label: Nodes ready
                 source: vm
                 query: 'sum(kube_node_status_condition{condition="Ready",status="true"})'
                 decimals: 0
@@ -98,7 +98,7 @@ pages:
                 below: true
 
           - id: cluster-net-storage
-            title: Netz & Speicher
+            title: Network & storage
             icon: ⇅
             href: https://grafana.home.example
             widget: list
@@ -106,12 +106,12 @@ pages:
             sparkline: true
             range: 6h
             values:
-              - label: Rein
+              - label: In
                 source: vm
                 query: 'sum(rate(node_network_receive_bytes_total{device!~"lo|veth.*|lxc.*|cilium.*|br.*|vxlan.*"}[5m]))'
                 unit: B/s
                 decimals: 1
-              - label: Raus
+              - label: Out
                 source: vm
                 query: 'sum(rate(node_network_transmit_bytes_total{device!~"lo|veth.*|lxc.*|cilium.*|br.*|vxlan.*"}[5m]))'
                 unit: B/s
@@ -124,16 +124,16 @@ pages:
                 warn: 75
                 crit: 90
                 max: 100
-              - label: Longhorn gesamt
+              - label: Longhorn total
                 source: vm
                 query: 'sum(longhorn_node_storage_capacity_bytes)'
                 unit: bytes
                 decimals: 1
 
       # ------------------------------------------------------------------
-      # Netz & NAS
+      # Network & NAS
       # ------------------------------------------------------------------
-      - name: Netz & NAS
+      - name: Network & NAS
         show_title: true
         tiles:
           # PLACEHOLDER: VictoriaMetrics has no WAN counters today. This graph
@@ -143,7 +143,7 @@ pages:
           # Prometheus exporter (port 9100, scraper bearer token), which the
           # cluster does not scrape yet.
           - id: wan
-            title: WAN (Platzhalter sw1 ether24)
+            title: WAN (placeholder sw1 ether24)
             icon: 🌐
             href: https://192.0.2.1
             widget: timeseries
@@ -271,7 +271,7 @@ pages:
                 crit: 95
                 below: true
                 max: 100
-              - label: DNS-Antwort
+              - label: DNS response
                 source: vm
                 query: '1000 * max(probe_duration_seconds{device="pi-dns",job="blackbox-dns"})'
                 unit: ms
@@ -329,7 +329,7 @@ pages:
       # Services: href = what the browser opens, check.http = Homepage's
       # siteMonitor URL (in-cluster where Homepage used one).
       # ------------------------------------------------------------------
-      - name: Infrastruktur
+      - name: Infrastructure
         show_title: true
         tiles:
           - id: argocd
@@ -353,7 +353,7 @@ pages:
 
           # Homepage's Longhorn info widget (widgets.yaml), from VM metrics.
           - id: longhorn-storage
-            title: Longhorn Speicher
+            title: Longhorn storage
             icon: 🐮
             href: https://longhorn.home.example
             widget: stat
@@ -361,7 +361,7 @@ pages:
             sparkline: true
             range: 6h
             values:
-              - label: Belegt
+              - label: Used
                 source: vm
                 query: '100 * sum(longhorn_node_storage_usage_bytes) / sum(longhorn_node_storage_capacity_bytes)'
                 unit: "%"
@@ -369,12 +369,12 @@ pages:
                 warn: 75
                 crit: 90
                 max: 100
-              - label: Genutzt
+              - label: Used (bytes)
                 source: vm
                 query: 'sum(longhorn_node_storage_usage_bytes)'
                 unit: bbytes
                 decimals: 1
-              - label: Kapazität
+              - label: Capacity
                 source: vm
                 query: 'sum(longhorn_node_storage_capacity_bytes)'
                 unit: bbytes
@@ -468,7 +468,7 @@ pages:
             check:
               http: https://wazuh.home.example
 
-      - name: Zuhause
+      - name: Home automation
         show_title: true
         tiles:
           - id: home-assistant
@@ -490,7 +490,7 @@ pages:
           # Homepage's "Wetter" field of the Home Assistant tile: an attribute,
           # not the state, so the template cannot show it; plain `ha` binding.
           - id: weather
-            title: Wetter
+            title: Weather
             icon: ☀
             href: https://ha.home.example
             widget: stat
@@ -498,7 +498,7 @@ pages:
             sparkline: true
             range: 24h
             values:
-              - label: Außen
+              - label: Outside
                 source: ha
                 query: '/states/weather.home $.attributes.temperature'
                 unit: °C
@@ -542,7 +542,7 @@ pages:
             check:
               http: http://pbx.freepbx.svc:8080
 
-      - name: Sonstiges
+      - name: Other
         show_title: true
         tiles:
           - id: docs

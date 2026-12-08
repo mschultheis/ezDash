@@ -41,8 +41,10 @@ spec:
               value: ":9090"
             - name: EZDASH_LOG_FORMAT
               value: json
-            # Optional: keep the history store on its own volume (see the
-            # commented ezdash-data PVC below). Default: /config/.data
+            # Optional: keep the history store on its own volume. This needs
+            # all of these together: this env var, the "data" volume and
+            # volumeMount below, and a PVC named ezdash-data (copy pvc.yaml
+            # and rename it). Default: /config/.data
             # - name: EZDASH_DATA_DIR
             #   value: /data
           envFrom:

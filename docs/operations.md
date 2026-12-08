@@ -12,7 +12,7 @@ duplicate these two without a maintainer.
 | `EZDASH_SEED_DIR` | `/seed` | Seed config, copied only when the config directory is empty. |
 | `EZDASH_DATA_DIR` | `<config dir>/.data` | History store (`history.ezh`). Set it to put the history on its own volume. |
 | `EZDASH_LISTEN` | `:8080` | Address of the main listener. |
-| `EZDASH_METRICS_LISTEN` | unset | Address of the separate metrics listener, e.g. `:9090`. Unset means no extra listener. |
+| `EZDASH_METRICS_LISTEN` | unset | Address of the separate metrics listener, e.g. `:9090`. Unset means no extra listener. An invalid or already occupied address makes the start fail. |
 | `EZDASH_LOG_FORMAT` | `text` | `text` or `json`. Any other value stops the start. |
 | `EZDASH_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Any other value stops the start. |
 | `EZDASH_SCRIPT_FORMAT` | `1` | Not a setting: ezDash sets it in the environment of `script` sources (the output format version they must produce). It cannot be overridden in a source's `env`. |
@@ -40,12 +40,17 @@ metrics:
 - **Separate listener** (`EZDASH_METRICS_LISTEN`). It serves only `/metrics`
   and `/healthz` and is **unauthenticated**. Do not expose it publicly: keep
   it out of every Ingress/IngressRoute and restrict it with a NetworkPolicy to
-  your scraper. `metrics.enabled: false` still applies (404).
+  your scraper. `metrics.enabled: false` still applies (404). The compose file
+  leaves it commented out for that reason.
 
 The Kubernetes base exposes the listener as container and Service port
 `metrics` (9090). `deploy/kubernetes/servicemonitor.yaml` is an optional
 `ServiceMonitor` (not in `kustomization.yaml`; uncomment the include line).
 The VictoriaMetrics operator converts it.
+`deploy/kubernetes/networkpolicy.yaml` is an optional example NetworkPolicy
+(also not in `kustomization.yaml`): it allows port 9090 only from the
+`monitoring` namespace and port 8080 from anywhere. It needs a CNI that
+enforces NetworkPolicy.
 
 | Metric | Type | Labels |
 | --- | --- | --- |
@@ -67,7 +72,13 @@ configuration; series of removed sources are dropped on reload.
 
 Logs go to stderr, as `text` or `json` (`EZDASH_LOG_FORMAT`). Every resolved
 secret value is redacted from all log output, including its escaped and quoted
-variants. `configError` messages in `/api/dashboard` are redacted the same way.
+variants, in attribute values as well as attribute keys and group names.
+
+`configError` in `/api/dashboard` depends on the caller. When authentication is
+configured, anonymous callers get only the fixed message
+`configuration invalid – see server log`. Signed-in users get the real error
+text with secret values redacted. Without any sign-in method everyone sees the
+redacted text.
 
 ## Client IP and proxies
 
@@ -85,4 +96,8 @@ logs a warning at start and on reload. Details:
 `/config` must stay writable and persistent (the container root filesystem is
 read-only). The history store lives in `/config/.data` unless
 `EZDASH_DATA_DIR` points elsewhere; the Kubernetes example has a commented
-`ezdash-data` PVC for that. See [History](history.md).
+`ezdash-data` PVC for that. A separate data volume needs all of these together
+(uncomment or add them in one change): `EZDASH_DATA_DIR`, the volume, the
+volumeMount, and a PVC (copy `pvc.yaml` with the name `ezdash-data`). Missing
+one leaves the history on the config volume or the pod unschedulable. See
+[History](history.md).

@@ -221,3 +221,17 @@ func TestProcessValues(t *testing.T) {
 		t.Fatalf("ProcessValues = %v", vals)
 	}
 }
+
+func TestRedactHandlerKeysAndGroupNames(t *testing.T) {
+	var buf bytes.Buffer
+	log := newTest(&buf, "s3cr3tv4l")
+	log.Warn("m", "key-s3cr3tv4l", 1, slog.Group("grp-s3cr3tv4l", "inner-s3cr3tv4l", 2))
+	log.WithGroup("wg-s3cr3tv4l").With("wa-s3cr3tv4l", 3).Info("m2", "x", 4)
+	out := buf.String()
+	if strings.Contains(out, "s3cr3tv4l") {
+		t.Fatalf("secret leaked via key or group name: %s", out)
+	}
+	if !strings.Contains(out, "key-***=1") {
+		t.Fatalf("key not redacted as expected: %s", out)
+	}
+}

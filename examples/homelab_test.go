@@ -55,7 +55,7 @@ func TestHomelabLoads(t *testing.T) {
 		t.Fatalf("load: %v", err)
 	}
 	tiles := 0
-	services := map[string]bool{"Infrastruktur": true, "Monitoring": true, "Zuhause": true, "Sonstiges": true}
+	services := map[string]bool{"Infrastructure": true, "Monitoring": true, "Home automation": true, "Other": true}
 	seen := map[string]bool{}
 	for _, p := range c.Pages {
 		for _, g := range p.Groups {
@@ -71,7 +71,7 @@ func TestHomelabLoads(t *testing.T) {
 			}
 		}
 	}
-	for _, g := range []string{"Cluster", "Netz & NAS", "Infrastruktur", "Monitoring", "Zuhause", "Sonstiges"} {
+	for _, g := range []string{"Cluster", "Network & NAS", "Infrastructure", "Monitoring", "Home automation", "Other"} {
 		if !seen[g] {
 			t.Errorf("group %q missing", g)
 		}

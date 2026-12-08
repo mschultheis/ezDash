@@ -214,11 +214,14 @@ just schema  # write the JSON schemas to schema/
 just image   # multi-arch (amd64 + arm64) container build
 ```
 
-## History, http, script, list
+## Documentation
 
 - [Operations](docs/operations.md): environment variables, metrics, logs, proxies, volumes
 - [Integrations](docs/integrations.md): ready-made widget templates for common services
 - [Authentication and editor](docs/auth-and-editor.md): roles, proxy and login, editing, rollback
+
+## History, http, script, list
+
 - [History](docs/history.md): on-disk time-series history behind graphs
 - [`list` widget](docs/widgets/list.md)
 - [`http` source](docs/sources/http.md)

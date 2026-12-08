@@ -101,17 +101,23 @@ func run(log *slog.Logger) error {
 	srv := server.New(eng, store, configDir, static, server.WithLogger(log), server.WithAuth(authSvc),
 		server.WithEditor(editor.NewStore(configDir, resolver, time.Now)))
 
+	var lastReloadErr string // only touched from the Watch goroutine
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {
 		eng.Apply(c, buildSources(log, c, resolver))
 		metrics.ConfigReloads.Inc("ok")
+		lastReloadErr = ""
 		reloadHistory(log, hist, c)
 		warnAuthInactive(log, c)
 		warnTrustAll(log, c)
 		srv.NotifyConfig()
-	}, func(error) {
-		metrics.ConfigReloads.Inc("error")
-		// Open dashboards reload /api/dashboard and show the config error.
-		srv.NotifyConfig()
+	}, func(err error) {
+		metrics.ConfigReloads.Inc("error") // every failed attempt counts
+		// Open dashboards reload /api/dashboard and show the config error;
+		// notify only when the error text changed.
+		if msg := err.Error(); msg != lastReloadErr {
+			lastReloadErr = msg
+			srv.NotifyConfig()
+		}
 	})
 
 	hs := &http.Server{

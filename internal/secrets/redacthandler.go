@@ -68,7 +68,7 @@ func (h *redactHandler) Handle(ctx context.Context, r slog.Record) error {
 	next := h.next
 	for _, o := range h.ops {
 		if o.group != "" {
-			next = next.WithGroup(o.group)
+			next = next.WithGroup(red.str(o.group))
 			continue
 		}
 		next = next.WithAttrs(red.attrs(o.attrs))
@@ -182,20 +182,21 @@ func (r redactor) attrs(in []slog.Attr) []slog.Attr {
 }
 
 func (r redactor) attr(a slog.Attr) slog.Attr {
+	key := r.str(a.Key) // keys and group names can carry secrets too
 	v := a.Value.Resolve()
 	switch v.Kind() {
 	case slog.KindString:
-		return slog.String(a.Key, r.str(v.String()))
+		return slog.String(key, r.str(v.String()))
 	case slog.KindGroup:
-		return slog.Attr{Key: a.Key, Value: slog.GroupValue(r.attrs(v.Group())...)}
+		return slog.Attr{Key: key, Value: slog.GroupValue(r.attrs(v.Group())...)}
 	case slog.KindAny:
 		for _, text := range renderings(v.Any()) {
 			if red := r.str(text); red != text {
-				return slog.String(a.Key, red)
+				return slog.String(key, red)
 			}
 		}
 	}
-	return slog.Attr{Key: a.Key, Value: v}
+	return slog.Attr{Key: key, Value: v}
 }
 
 // renderings returns the texts an inner handler may write for x: the text

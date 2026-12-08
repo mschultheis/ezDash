@@ -7,7 +7,11 @@ services:
       # it only on a trusted network, never to the internet.
       # - "127.0.0.1:9090:9090"
     environment:
-      EZDASH_METRICS_LISTEN: ":9090"
+      # The metrics listener is unauthenticated and therefore off by default.
+      # Enable it (together with the port mapping above) only when a scraper
+      # on a trusted network needs /metrics. The main port serves /metrics
+      # behind the normal access rules.
+      # EZDASH_METRICS_LISTEN: ":9090"
       EZDASH_LOG_FORMAT: text # or json
       # Secrets are passed as environment variables and referenced in YAML as
       # ${EZDASH_SECRET_<NAME>}. Never put real values into this file.
