@@ -3,10 +3,9 @@ package config
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
-)
 
-var themeNameRe = regexp.MustCompile(`^[a-z0-9-]+$`)
+	"github.com/mschultheis/ezdash/internal/theme"
+)
 
 // checkSettingsM5 validates the theme setting and fills Settings.Theme and
 // Settings.ThemeLight.
@@ -21,7 +20,7 @@ func checkSettingsM5(r *rawSettings, s *Settings) error {
 		}
 	}
 	for _, n := range []struct{ key, name string }{{"theme.dark", t.Dark}, {"theme.light", t.Light}} {
-		if n.name != "" && (!themeNameRe.MatchString(n.name) || len(n.name) > 64) {
+		if n.name != "" && !theme.ValidName(n.name) {
 			return fmt.Errorf("ezdash.yaml: %s: invalid theme name %q", n.key, n.name)
 		}
 	}

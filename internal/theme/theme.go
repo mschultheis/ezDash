@@ -57,9 +57,12 @@ var (
 	colorKeys = []string{"accent", "bad", "line", "muted", "ok", "page", "text", "tile", "warn"}
 )
 
+// ValidName reports whether name is a legal theme name.
+func ValidName(name string) bool { return nameRe.MatchString(name) && len(name) <= 64 }
+
 // Load reads configDir/themes/<name>.yaml, falling back to the built-in theme.
 func Load(name, configDir string) (Theme, error) {
-	if !nameRe.MatchString(name) || len(name) > 64 {
+	if !ValidName(name) {
 		return Theme{}, fmt.Errorf("invalid theme name %q", name)
 	}
 	data, err := os.ReadFile(filepath.Join(configDir, "themes", name+".yaml"))
@@ -74,7 +77,7 @@ func Load(name, configDir string) (Theme, error) {
 
 // Builtin loads an embedded theme, ignoring any user override.
 func Builtin(name string) (Theme, error) {
-	if !nameRe.MatchString(name) || len(name) > 64 {
+	if !ValidName(name) {
 		return Theme{}, fmt.Errorf("invalid theme name %q", name)
 	}
 	data, err := builtin.ReadFile("themes/" + name + ".yaml")

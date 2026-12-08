@@ -30,6 +30,7 @@ func TestThemeSetting(t *testing.T) {
 		"no dark":  {"theme: {light: daylight}\n", "ezdash.yaml: theme.dark is required"},
 		"bad name": {"theme: {dark: \"../x\", light: daylight}\n", "invalid theme name"},
 		"bad one":  {"theme: ../x\n", "invalid theme name"},
+		"number":   {"theme: 5\n", "theme must be a string or {dark, light}"},
 		"unknown":  {"theme: {dark: a, light: b, mid: c}\n", "mid"},
 	}
 	for n, c := range bad {

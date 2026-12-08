@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sync"
 
 	"github.com/mschultheis/ezdash/internal/auth"
@@ -17,8 +16,6 @@ import (
 
 // maxCustomCSS is the largest custom.css that is served.
 const maxCustomCSS = 256 << 10
-
-var themeNameRe = regexp.MustCompile(`^[a-z0-9-]+$`)
 
 // m5State holds the state of the milestone 5 routes.
 type m5State struct {
@@ -34,7 +31,7 @@ func (s *Server) registerM5(m *http.ServeMux) {
 // ?name= override; ok is false for a malformed name.
 func (s *Server) themeCSS(name string, hasName bool) (css string, ok bool) {
 	if hasName {
-		if !themeNameRe.MatchString(name) || len(name) > 64 {
+		if !theme.ValidName(name) {
 			return "", false
 		}
 		return s.loadOrDefault(name).CSS(), true
@@ -48,19 +45,23 @@ func (s *Server) themeCSS(name string, hasName bool) (css string, ok bool) {
 	}
 	css = s.loadOrDefault(name).CSS()
 	if light != "" {
-		if t, err := theme.Load(light, s.configDir); err == nil {
+		if t, err := s.loadTheme(light); err == nil {
 			css += t.CSSFor("light")
-		} else {
-			s.logTheme(light, err)
 		}
 	}
 	return css, true
 }
 
-// loadOrDefault loads a theme, falling back to the built-in graphite.
-func (s *Server) loadOrDefault(name string) theme.Theme {
+// loadTheme loads a theme and logs a failure once per distinct error.
+func (s *Server) loadTheme(name string) (theme.Theme, error) {
 	t, err := theme.Load(name, s.configDir)
 	s.logTheme(name, err)
+	return t, err
+}
+
+// loadOrDefault loads a theme, falling back to the built-in graphite.
+func (s *Server) loadOrDefault(name string) theme.Theme {
+	t, err := s.loadTheme(name)
 	if err != nil {
 		t, _ = theme.Builtin(defaultTheme)
 	}
@@ -101,7 +102,7 @@ func (s *Server) applyThemeError(d *dashboard, c *config.Config, r *http.Request
 		if n == "" {
 			continue
 		}
-		if _, err := theme.Load(n, s.configDir); err != nil {
+		if _, err := s.loadTheme(n); err != nil {
 			first = err
 			break
 		}

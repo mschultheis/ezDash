@@ -90,7 +90,7 @@ type Server struct {
 	nextSub int
 
 	tmu       sync.Mutex
-	themeLast string // last theme load outcome that was logged ("name\x00err")
+	themeLast map[string]string // theme name -> last logged load outcome
 
 	m5 m5State
 }
@@ -294,18 +294,21 @@ func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(css))
 }
 
-// logTheme logs a theme load failure once per distinct (name, error) outcome.
+// logTheme logs a theme load failure once per distinct error per theme name.
 func (s *Server) logTheme(name string, err error) {
-	key := name
+	out := ""
 	if err != nil {
-		key += "\x00" + err.Error()
+		out = err.Error()
 	}
 	s.tmu.Lock()
-	changed := key != s.themeLast
-	s.themeLast = key
+	if s.themeLast == nil {
+		s.themeLast = map[string]string{}
+	}
+	changed := out != s.themeLast[name]
+	s.themeLast[name] = out
 	s.tmu.Unlock()
 	if changed && err != nil {
-		s.log.Error("theme load failed, using built-in graphite", "theme", name, "err", err)
+		s.log.Error("theme load failed", "theme", name, "err", err)
 	}
 }
 

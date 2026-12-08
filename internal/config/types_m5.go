@@ -15,14 +15,17 @@ type themeSpec struct {
 func (t *themeSpec) UnmarshalYAML(n *yaml.Node) error {
 	switch n.Kind {
 	case yaml.ScalarNode:
-		return n.Decode(&t.Dark)
+		if n.Tag != "!!str" {
+			return errors.New("theme must be a string or {dark, light}")
+		}
+		t.Dark = n.Value
+		return nil
 	case yaml.MappingNode:
 		var m struct {
 			Dark  string `yaml:"dark"`
 			Light string `yaml:"light"`
 		}
-		dec := n.Decode // unknown keys are caught below
-		if err := dec(&m); err != nil {
+		if err := n.Decode(&m); err != nil { // unknown keys are caught below
 			return err
 		}
 		for i := 0; i < len(n.Content); i += 2 {
@@ -33,5 +36,5 @@ func (t *themeSpec) UnmarshalYAML(n *yaml.Node) error {
 		*t = themeSpec{Dark: m.Dark, Light: m.Light, Pair: true}
 		return nil
 	}
-	return errors.New("theme must be a name or {dark, light}")
+	return errors.New("theme must be a string or {dark, light}")
 }
