@@ -152,7 +152,7 @@ func TestHostHeaderRejected(t *testing.T) {
 }
 
 const m5HTTPTpl = "params:\n  url: { required: true }\n  token: { secret: true, required: true }\n  body: { default: \"q=1\" }\n" +
-	"sources:\n  s: { type: http, url: \"{{url}}/api\", method: POST, insecure_tls: true, body: \"{{body}}&k={{token}}\" }\n" + m5Tile
+	"sources:\n  s: { type: http, url: \"{{url}}/api\", method: POST, body: \"{{body}}&k={{token}}\" }\n" + m5Tile
 
 func TestSecretInBodyAllowed(t *testing.T) {
 	c, err := m5Load(t, m5HTTPTpl, `url: "https://ha:8123", token: "${EZDASH_SECRET_T}"`)
@@ -168,22 +168,26 @@ func TestHTTPFieldsExpanded(t *testing.T) {
 	s := c.Sources[name]
 	testutil.Eq(t, s.Type, "http")
 	testutil.Eq(t, s.URL, "https://ha:8123/api")
-	testutil.Eq(t, s.HTTP, HTTPOptions{Method: "POST", Body: "q=1&k=${EZDASH_SECRET_T}", InsecureTLS: true})
+	testutil.Eq(t, s.HTTP, HTTPOptions{Method: "POST", Body: "q=1&k=${EZDASH_SECRET_T}"})
 
 	c2, err := m5Load(t, m5HTTPTpl, `url: "https://ha:8123", token: "${EZDASH_SECRET_T}", body: "q=2"`)
 	testutil.Require(t, err == nil, err)
 	name2 := c2.Pages[0].Groups[0].Tiles[0].Values[0].Source
 	testutil.Require(t, name != name2, "body must change the implicit source name: ", name)
 
-	for field, repl := range map[string][2]string{
-		"method":       {"method: POST", "method: GET"},
-		"insecure_tls": {"insecure_tls: true", "insecure_tls: false"},
-	} {
-		c3, err := m5Load(t, strings.Replace(m5HTTPTpl, repl[0], repl[1], 1), `url: "https://ha:8123", token: "${EZDASH_SECRET_T}"`)
-		testutil.Require(t, err == nil, field, ": ", err)
-		n3 := c3.Pages[0].Groups[0].Tiles[0].Values[0].Source
-		testutil.Require(t, n3 != name, field, " must change the implicit source name")
-	}
+	c3, err := m5Load(t, strings.Replace(m5HTTPTpl, "method: POST", "method: GET", 1), `url: "https://ha:8123", token: "${EZDASH_SECRET_T}"`)
+	testutil.Require(t, err == nil, err)
+	testutil.Require(t, c3.Pages[0].Groups[0].Tiles[0].Values[0].Source != name, "method must change the implicit source name")
+
+	// insecure_tls (only without secrets) reaches HTTP and changes the hash.
+	plain := "params:\n  url: { required: true }\nsources:\n  s: { type: http, url: \"{{url}}\", insecure_tls: true }\n" + m5Tile
+	c5, err := m5Load(t, plain, `url: "https://ha"`)
+	testutil.Require(t, err == nil, err)
+	s5 := c5.Sources[c5.Pages[0].Groups[0].Tiles[0].Values[0].Source]
+	testutil.Eq(t, s5.HTTP, HTTPOptions{Method: "GET", InsecureTLS: true})
+	c6, err := m5Load(t, strings.Replace(plain, "insecure_tls: true", "insecure_tls: false", 1), `url: "https://ha"`)
+	testutil.Require(t, err == nil, err)
+	testutil.Require(t, c6.Pages[0].Groups[0].Tiles[0].Values[0].Source != s5.Name, "insecure_tls must change the implicit source name")
 
 	// Default method is GET; an invalid method and http fields on other
 	// types are rejected like in sources.yaml.
@@ -267,3 +271,23 @@ func TestWhenNotAllowedInDashboard(t *testing.T) {
 
 // tplOkHash is the implicit source hash of testdata/tpl-ok before M5.
 const tplOkHash = "0fd27249"
+
+func TestSecretSourceNoInsecureTLS(t *testing.T) {
+	tpl := strings.Replace(m5HTTPTpl, "method: POST,", "method: POST, insecure_tls: true,", 1)
+	_, err := m5Load(t, tpl, `url: "https://ha:8123", token: "${EZDASH_SECRET_T}"`)
+	m5WantErr(t, "insecure", err, `template "t": sources.s.insecure_tls: not allowed on a source that uses secret param "token" (use a source in sources.yaml for self-signed certificates)`)
+	// Without a secret param insecure_tls stays allowed.
+	c, err := m5Load(t, "params:\n  url: { required: true }\nsources:\n  s: { type: http, url: \"{{url}}\", insecure_tls: true }\n"+m5Tile, `url: "https://ha"`)
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, c.Sources[c.Pages[0].Groups[0].Tiles[0].Values[0].Source].HTTP.InsecureTLS, true)
+}
+
+func TestSecretURLKelvinHost(t *testing.T) {
+	testutil.Require(t, !asciiEqualFold("Kha", "kha"), "Kelvin sign must not fold to k")
+	testutil.Require(t, asciiEqualFold("HA.Example", "ha.example"), "ASCII case must fold")
+	// {{url}}@<Kelvin>ha: userinfo shift to a host Unicode-equal to the user's.
+	tpl := "params:\n  url: { required: true }\n  token: { secret: true, required: true }\n" +
+		"sources:\n  s: { type: netdata, url: \"{{url}}@\\u212Aha\", token: \"{{token}}\" }\n" + m5Tile
+	_, err := m5Load(t, tpl, `url: "http://kha", token: "${EZDASH_SECRET_T}"`)
+	m5WantErr(t, "kelvin", err, `sources.s.url: url host changed by the template (kha → `)
+}

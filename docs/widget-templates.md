@@ -113,7 +113,15 @@ value or `body`) must send it only to the URL the dashboard user gave:
    change the host (`{{url}}@evil.example`, `{{url}}.evil.example`,
    `{{url}}:9999`). This also holds when another param is appended
    (`{{url}}{{path}}`): whatever `path` is, the host must stay the same.
-4. Templates may not set the `Host` header (any case), secret or not.
+4. It must not set `insecure_tls: true`: a template could otherwise turn off
+   certificate checks on the user's `https` URL while sending the secret. For a
+   server with a self-signed certificate, define the source in `sources.yaml`
+   instead.
+5. Templates may not set the `Host` header (any case), secret or not.
+
+Scheme and host are compared with ASCII-only case folding, so look-alike
+Unicode characters (e.g. the Kelvin sign U+212A for `k`) count as a different
+host.
 
 The rule applies to the source as written in the template: a source that
 inserts an optional secret param must follow it even when the tile leaves that
@@ -194,6 +202,7 @@ dashboard.yaml: pages[0].groups[0].tiles[0]: template "zabbix-host": missing req
 ... template "t": sources.s.url: url host changed by the template (ha:8123 → evil.example)
 ... template "t": sources.s.url: url does not parse after substitution
 ... template "t": param "url" must be an absolute http(s) URL
+... template "t": sources.s.insecure_tls: not allowed on a source that uses secret param "token" (use a source in sources.yaml for self-signed certificates)
 ... template "t": sources.s: method: must be GET or POST
 ... template "t": every value is disabled by when
 ... tiles[0]: params require template

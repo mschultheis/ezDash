@@ -66,6 +66,9 @@ func checkSecretDestinations(t *template, vals map[string]string, subst map[stri
 		if len(secret) == 0 {
 			continue
 		}
+		if ts.InsecureTLS {
+			return fmt.Errorf("sources.%s.insecure_tls: not allowed on a source that uses secret param %q (use a source in sources.yaml for self-signed certificates)", ln, secret[0])
+		}
 		pre := "sources." + ln + ".url: "
 		m := leadingParamRe.FindStringSubmatch(ts.URL)
 		if m == nil || !t.Params[m[1]].Required || t.Params[m[1]].Secret {
@@ -79,8 +82,8 @@ func checkSecretDestinations(t *template, vals map[string]string, subst map[stri
 		if err != nil {
 			return errors.New(pre + "url does not parse after substitution")
 		}
-		sameScheme := strings.EqualFold(final.Scheme, base.Scheme)
-		if !sameScheme || !strings.EqualFold(final.Host, base.Host) {
+		sameScheme := asciiEqualFold(final.Scheme, base.Scheme)
+		if !sameScheme || !asciiEqualFold(final.Host, base.Host) {
 			return fmt.Errorf("%surl host changed by the template (%s → %s)", pre,
 				hostLabel(base, !sameScheme), hostLabel(final, !sameScheme))
 		}
@@ -89,7 +92,28 @@ func checkSecretDestinations(t *template, vals map[string]string, subst map[stri
 }
 
 func isHTTPScheme(s string) bool {
-	return strings.EqualFold(s, "http") || strings.EqualFold(s, "https")
+	return asciiEqualFold(s, "http") || asciiEqualFold(s, "https")
+}
+
+// asciiEqualFold compares byte-wise, folding only ASCII A-Z. Unlike
+// strings.EqualFold it does not treat e.g. the Kelvin sign (U+212A) as "k".
+func asciiEqualFold(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := 0; i < len(a); i++ {
+		if lowerASCII(a[i]) != lowerASCII(b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func lowerASCII(c byte) byte {
+	if 'A' <= c && c <= 'Z' {
+		return c + 'a' - 'A'
+	}
+	return c
 }
 
 // hostLabel is host:port of u for error messages, with the scheme if the
