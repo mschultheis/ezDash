@@ -15,6 +15,8 @@
     conn: Conn
     /** unix ms of the last state event, 0 = none yet */
     lastEvent: number
+    /** data comes from the offline cache: "offline" replaces the age */
+    offline?: boolean
     /** signed-in state from /api/auth/me; null while unknown */
     me?: Me | null
     /** edit mode is on (Task 9) */
@@ -33,6 +35,7 @@
     states,
     conn,
     lastEvent,
+    offline = false,
     me = null,
     editing = false,
     oneditrequest,
@@ -93,7 +96,9 @@
       {#each summary as p, i (p.text)}
         {#if i > 0}<span class="sep"> · </span>{/if}<span class={p.cls}>{p.text}</span>
       {/each}
-      {#if conn === 'reconnecting'}
+      {#if offline}
+        <span class="sep"> · </span><span class="warn">{S5.offline}</span>
+      {:else if conn === 'reconnecting'}
         <span class="sep"> · </span><span>{S.reconnecting}</span>
       {:else if lastEvent > 0}
         <span class="sep age-sep"> · </span><span class="age">{ago(clock.now - lastEvent)}</span>

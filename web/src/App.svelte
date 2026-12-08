@@ -17,6 +17,7 @@
   import { closeConflict, closePanel, confirmDone, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
   import { getDashboard, getState } from './lib/api'
   import { AUTH_REQUIRED_EVENT, SESSION_EXPIRED_EVENT, getMe, logout } from './lib/auth'
+  import { offline } from './lib/offline.svelte'
   import { mergeStates } from './lib/states'
   import { S } from './lib/strings'
   import { S4 } from './lib/strings_m4'
@@ -228,6 +229,9 @@
         reloadTheme()
         void load()
       },
+      onResume() {
+        if (me?.role !== 'none') void load() // a view left in the background is stale
+      },
       onStatus(s) {
         conn = s
         if (s !== 'live') return
@@ -369,6 +373,7 @@
     states={dashboardStates}
     {conn}
     {lastEvent}
+    offline={offline.value}
     {me}
     {editing}
     oneditrequest={() => (editRequested = !editRequested)}

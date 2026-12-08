@@ -6,11 +6,15 @@ export interface StreamOptions {
   onState(s: TileState): void
   onConfig(): void
   onStatus(s: 'live' | 'reconnecting'): void
+  /** back in the foreground or online again; called after the immediate reconnect */
+  onResume?(): void
 }
 
 export interface StreamDeps {
   EventSource?: typeof EventSource
   doc?: Document
+  /** target of `pageshow` and `online` */
+  win?: Window
 }
 
 const MIN_DELAY = 1000
@@ -19,6 +23,7 @@ const MAX_DELAY = 30000
 export function connect(opts: StreamOptions, deps: StreamDeps = {}): () => void {
   const ES = deps.EventSource ?? EventSource
   const doc = deps.doc ?? document
+  const win = deps.win ?? window
 
   let es: EventSource | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -85,8 +90,10 @@ export function connect(opts: StreamOptions, deps: StreamDeps = {}): () => void 
     cur.addEventListener('config', () => opts.onConfig())
   }
 
-  const onVisibility = () => {
-    if (disposed || doc.visibilityState !== 'visible') return
+  // Foreground again (tab visible, restored from the back/forward cache) or back
+  // online: reconnect now instead of waiting for the backoff, then refresh.
+  const resume = () => {
+    if (disposed) return
     clearTimer()
     open()
     getState()
@@ -96,9 +103,19 @@ export function connect(opts: StreamOptions, deps: StreamDeps = {}): () => void 
       .catch(() => {
         /* stream state events will catch up */
       })
+    opts.onResume?.()
+  }
+
+  const onVisibility = () => {
+    if (doc.visibilityState === 'visible') resume()
+  }
+  const onPageShow = (e: Event) => {
+    if ((e as PageTransitionEvent).persisted) resume()
   }
 
   doc.addEventListener('visibilitychange', onVisibility)
+  win.addEventListener('pageshow', onPageShow)
+  win.addEventListener('online', resume)
   open()
 
   return () => {
@@ -106,5 +123,7 @@ export function connect(opts: StreamOptions, deps: StreamDeps = {}): () => void 
     clearTimer()
     closeStream()
     doc.removeEventListener('visibilitychange', onVisibility)
+    win.removeEventListener('pageshow', onPageShow)
+    win.removeEventListener('online', resume)
   }
 }

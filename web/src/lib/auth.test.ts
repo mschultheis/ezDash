@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getDashboard } from './api'
+import { offline } from './offline.svelte'
 import { ApiError, apiSend, getMe, lastMe, login, LoginError, logout, reloadOnce, resetReloadGuard, SESSION_EXPIRED_EVENT } from './auth'
 
 const me = {
@@ -149,4 +150,43 @@ test('the 30 s guard also fires the expired notice', () => {
   expect(reloadOnce()).toBe(false)
   window.removeEventListener(SESSION_EXPIRED_EVENT, fn)
   expect(fn).toHaveBeenCalledTimes(1)
+})
+
+function stubCaches() {
+  const c = { keys: vi.fn(async () => ['ezdash-v1', 'other']), delete: vi.fn(async () => true) }
+  vi.stubGlobal('caches', c)
+  return c
+}
+
+test('401 clears the offline cache', async () => {
+  const c = stubCaches()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(401, { error: 'login required' })))
+  await expect(getDashboard()).rejects.toThrow()
+  await vi.waitFor(() => expect(c.delete).toHaveBeenCalledWith('ezdash-v1'))
+  expect(c.delete).not.toHaveBeenCalledWith('other')
+})
+
+test('logout clears the offline cache', async () => {
+  const c = stubCaches()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+  await logout()
+  expect(c.delete).toHaveBeenCalledWith('ezdash-v1')
+})
+
+test('offline flag: cached response or network error sets it, a fresh response clears it', async () => {
+  const f = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{}', { status: 200, headers: { 'X-Ezdash-Offline': '1' } }))
+    .mockResolvedValueOnce(json(200, {}))
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce(json(500, { error: 'boom' }))
+  vi.stubGlobal('fetch', f)
+  await getDashboard()
+  expect(offline.value).toBe(true)
+  await getDashboard()
+  expect(offline.value).toBe(false)
+  await expect(getDashboard()).rejects.toThrow(TypeError)
+  expect(offline.value).toBe(true)
+  await expect(getDashboard()).rejects.toThrow('boom')
+  expect(offline.value).toBe(false)
 })

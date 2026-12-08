@@ -1,3 +1,4 @@
+import { clearOfflineCache } from './pwa'
 import type { Me } from './types'
 
 export class ApiError extends Error {
@@ -77,6 +78,7 @@ export function handleAuthLost(res: Response): boolean {
   }
   if (res.status === 401) {
     if (current) current = { ...current, user: '', role: 'none', csrf: '' }
+    void clearOfflineCache() // no cached views of a signed-out session
     window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
     return true
   }
@@ -150,4 +152,5 @@ export async function apiSend<T>(method: string, url: string, body?: unknown, re
 export async function logout(): Promise<void> {
   await apiSend<void>('POST', '/api/auth/logout')
   current = null
+  await clearOfflineCache()
 }

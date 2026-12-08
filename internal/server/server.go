@@ -326,6 +326,12 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 	if name != "" && name != "index.html" && path.Base(name) != ".placeholder" && s.static != nil {
 		if fi, err := fs.Stat(s.static, name); err == nil && fi.Mode().IsRegular() {
+			switch {
+			case name == "sw.js": // the browser must see a new worker at once
+				w.Header().Set("Cache-Control", "no-cache")
+			case strings.HasPrefix(name, "assets/"): // content-hashed build output
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
 			http.ServeFileFS(w, r, s.static, name)
 			return
 		}

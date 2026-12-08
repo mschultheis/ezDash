@@ -18,4 +18,5 @@ export const S5 = {
   ranges: { '1h': '1 Std.', '6h': '6 Std.', '24h': '24 Std.', '7d': '7 Tage', '30d': '30 Tage' },
   latency: 'Antwortzeit',
   updated: 'Aktualisiert',
+  offline: 'offline',
 }

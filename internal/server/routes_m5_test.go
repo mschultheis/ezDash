@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/mschultheis/ezdash/internal/testutil"
 )
@@ -117,4 +118,28 @@ func TestThemeErrorLoggedOnce(t *testing.T) {
 		testutil.Eq(t, serve(h, "GET", "/api/dashboard", nil, "").Code, 200)
 	}
 	testutil.Eq(t, strings.Count(buf.String(), "level=ERROR"), 1)
+}
+
+func TestStaticCacheHeaders(t *testing.T) {
+	static := fstest.MapFS{
+		"index.html":  {Data: []byte("<!doctype html><title>ezDash app</title>")},
+		"sw.js":       {Data: []byte("self.addEventListener('fetch', () => {})")},
+		"assets/a.js": {Data: []byte("console.log(1)")},
+	}
+	ts := newTestServer(t, newFakeEngine(), fakeStore{cfg: testConfig()}, static)
+
+	resp, body := get(t, ts.URL+"/sw.js")
+	testutil.Eq(t, resp.StatusCode, 200)
+	testutil.Require(t, strings.Contains(body, "addEventListener"), body) // the file, not the SPA page
+	testutil.Require(t, strings.HasPrefix(resp.Header.Get("Content-Type"), "text/javascript"), resp.Header.Get("Content-Type"))
+	testutil.Eq(t, resp.Header.Get("Cache-Control"), "no-cache")
+
+	resp, _ = get(t, ts.URL+"/assets/a.js")
+	testutil.Eq(t, resp.StatusCode, 200)
+	testutil.Eq(t, resp.Header.Get("Cache-Control"), "public, max-age=31536000, immutable")
+
+	for _, p := range []string{"/", "/kiosk/wand"} {
+		resp, _ = get(t, ts.URL+p)
+		testutil.Eq(t, resp.Header.Get("Cache-Control"), "no-cache")
+	}
 }
