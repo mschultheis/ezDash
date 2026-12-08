@@ -10,6 +10,7 @@ import (
 
 	"github.com/mschultheis/ezdash/internal/check"
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/metrics"
 	"github.com/mschultheis/ezdash/internal/source"
 )
 
@@ -59,6 +60,11 @@ func (e *Engine) Apply(c *config.Config, sources map[string]source.Instant) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.sources = sources
+	names := make(map[string]bool, len(sources))
+	for n := range sources {
+		names[n] = true
+	}
+	metrics.RetainSources(names)
 	e.dropRangeCache()
 	e.tiles = map[string]config.Tile{}
 	e.order = nil

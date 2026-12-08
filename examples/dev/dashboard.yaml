@@ -73,7 +73,7 @@ pages:
                 source: vm
                 query: 'count(argocd_app_info{sync_status="OutOfSync"}) or vector(0) # fake 0.4 1.2'
                 decimals: 0
-                warn: 1
+                warn: 0
 
           - id: alerts
             title: Alerts
@@ -87,12 +87,12 @@ pages:
                 source: vm
                 query: 'count(ALERTS{alertstate="firing",severity="critical"}) or vector(0) # fake 0 0.5'
                 decimals: 0
-                crit: 1
+                crit: 0
               - label: warn
                 source: vm
                 query: 'count(ALERTS{alertstate="firing",severity="warning"}) or vector(0) # fake 2 2'
                 decimals: 0
-                warn: 1
+                warn: 0
 
           - id: nas
             title: Synology NAS

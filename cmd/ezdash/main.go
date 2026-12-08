@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
+	"github.com/mschultheis/ezdash/internal/metrics"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/server"
 	"github.com/mschultheis/ezdash/internal/source"
@@ -37,7 +39,11 @@ func main() {
 	if len(os.Args) > 1 {
 		os.Exit(runSubcommand(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	log, err := newLogger(os.Stderr, os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "ezdash:", err)
+		os.Exit(1)
+	}
 	slog.SetDefault(log) // also routes the std log package (config reloads) through slog
 	if err := run(log); err != nil {
 		log.Error("ezdash failed", "err", err)
@@ -68,6 +74,7 @@ func run(log *slog.Logger) error {
 		log.Warn("config invalid, serving degraded", "dir", configDir, "err", loadErr)
 	}
 	warnAuthInactive(log, cfg)
+	warnTrustAll(log, cfg)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -97,14 +104,23 @@ func run(log *slog.Logger) error {
 	srv := server.New(eng, store, configDir, static, server.WithLogger(log), server.WithAuth(authSvc),
 		server.WithEditor(editor.NewStore(configDir, resolver, time.Now)))
 
+	var lastReloadErr string // only touched from the Watch goroutine
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {
 		eng.Apply(c, buildSources(log, c, resolver))
+		metrics.ConfigReloads.Inc("ok")
+		lastReloadErr = ""
 		reloadHistory(log, hist, c)
 		warnAuthInactive(log, c)
+		warnTrustAll(log, c)
 		srv.NotifyConfig()
-	}, func(error) {
-		// Open dashboards reload /api/dashboard and show the config error.
-		srv.NotifyConfig()
+	}, func(err error) {
+		metrics.ConfigReloads.Inc("error") // every failed attempt counts
+		// Open dashboards reload /api/dashboard and show the config error;
+		// notify only when the error text changed.
+		if msg := err.Error(); msg != lastReloadErr {
+			lastReloadErr = msg
+			srv.NotifyConfig()
+		}
 	})
 
 	hs := &http.Server{
@@ -115,8 +131,15 @@ func run(log *slog.Logger) error {
 		// SIGINT/SIGTERM instead of blocking Shutdown.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
-	errCh := make(chan error, 1)
+	errCh := make(chan error, 2)
 	go func() { errCh <- hs.ListenAndServe() }()
+	if addr := os.Getenv("EZDASH_METRICS_LISTEN"); addr != "" {
+		go func() {
+			if err := metricsListener(ctx, log, addr, server.MetricsHandler(store, metrics.Default.Handler())); err != nil {
+				errCh <- err // a clean stop on shutdown must not end run early
+			}
+		}()
+	}
 	log.Info("ezdash listening", "addr", listen, "config", configDir)
 
 	select {
@@ -151,20 +174,4 @@ func buildSources(log *slog.Logger, c *config.Config, r secrets.Resolver) map[st
 		out[name] = s
 	}
 	return out
-}
-
-// warnAuthInactive logs a warning when auth.public_view or auth.editors is
-// set although no sign-in method (proxy or login) is configured: then they
-// have no effect and the dashboard is open to anyone who can reach it.
-func warnAuthInactive(log *slog.Logger, c *config.Config) {
-	if c == nil {
-		return
-	}
-	a := c.Settings.Auth
-	if a.Configured() {
-		return
-	}
-	if a.PublicView || len(a.Editors.Users) > 0 || len(a.Editors.Groups) > 0 {
-		log.Warn("auth is not active: auth.public_view and auth.editors have no effect without auth.proxy or auth.login")
-	}
 }

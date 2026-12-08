@@ -9,11 +9,15 @@ import (
 type AuthConfig struct {
 	// Mode is "" or "none" (sign-in deliberately disabled; never combined
 	// with Proxy or Login).
-	Mode       string
-	Proxy      *ProxyAuth
-	Login      *LoginAuth
-	Editors    Editors
-	PublicView bool
+	Mode  string
+	Proxy *ProxyAuth
+	// TrustedProxies are the peers whose X-Forwarded-For is believed (client
+	// IP for the login rate limit). It defaults to Proxy.Trusted when
+	// auth.trusted_proxies is absent; an explicit empty list trusts none.
+	TrustedProxies []netip.Prefix
+	Login          *LoginAuth
+	Editors        Editors
+	PublicView     bool
 }
 
 // Configured reports whether any sign-in method is set up. Mode "none" never

@@ -19,6 +19,7 @@ type Settings struct {
 	Auth            AuthConfig
 	History         History
 	Search          Search
+	Metrics         Metrics
 }
 
 type SourceConfig struct {

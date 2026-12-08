@@ -7,6 +7,8 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+
+	"github.com/mschultheis/ezdash/internal/metrics"
 )
 
 type ctxKey struct{}
@@ -142,11 +144,13 @@ func (s *Service) LoginHandler() http.Handler {
 		}
 		ip := s.ClientIP(r)
 		if ok, retry := s.lim.allow(ip); !ok {
+			metrics.LoginFailures.Inc("rate_limited")
 			w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(retry.Seconds())))))
 			writeError(w, http.StatusTooManyRequests, "too many login attempts")
 			return
 		}
 		if !s.CheckPassword(body.Username, body.Password) {
+			metrics.LoginFailures.Inc("invalid_credentials")
 			writeError(w, http.StatusUnauthorized, "invalid credentials")
 			return
 		}

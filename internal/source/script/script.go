@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/metrics"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
 )
@@ -150,13 +151,28 @@ func (w *limitWriter) Write(p []byte) (int, error) {
 
 // fetch runs the script once (the key is unused) and parses its output.
 func (s *Script) fetch(ctx context.Context, _ string) (Output, error) {
+	start := time.Now()
 	out, stderr, err := s.run(ctx)
+	s.observe(start, err)
 	if err != nil {
 		s.logFailure(err, stderr)
 		return Output{}, err
 	}
 	s.logOK()
 	return out, nil
+}
+
+// observe records one script run under the configured source name.
+func (s *Script) observe(start time.Time, err error) {
+	result := "ok"
+	switch {
+	case errors.Is(err, errTimeout):
+		result = "timeout"
+	case err != nil:
+		result = "error"
+	}
+	metrics.ScriptRunDuration.Observe(time.Since(start).Seconds(), s.name)
+	metrics.ScriptRuns.Inc(s.name, result)
 }
 
 func (s *Script) run(ctx context.Context) (Output, string, error) {

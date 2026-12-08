@@ -11,6 +11,7 @@ auth:
     trusted: [172.18.0.0/16]   # required: CIDRs of the proxies (IPv4 or IPv6)
     user_header: Remote-User   # default Remote-User
     groups_header: Remote-Groups   # default Remote-Groups, comma separated
+  trusted_proxies: [172.18.0.0/16]   # optional: peers whose X-Forwarded-For is believed (defaults to proxy.trusted)
   login:                  # built-in single account
     username: admin       # default admin
     password_hash: ${EZDASH_SECRET_ADMIN_HASH}   # required, must be a secret reference
@@ -22,6 +23,8 @@ auth:
 ```
 
 - **Warning:** a `proxy` section always turns on header login, with the default header names `Remote-User` and `Remote-Groups` if none are set. Every proxy listed in `proxy.trusted` must strip or overwrite these identity headers on incoming client requests (an authenticating proxy such as oauth2-proxy, Authelia or Authentik does; a plain Traefik, Caddy or nginx forwards them unchanged). Otherwise any client can send `Remote-User: <editor>` and is signed in as that user. Only list a proxy there if it does the sign-in.
+- Two separate lists decide what ezDash believes from a peer. `auth.proxy.trusted`: peers whose identity headers sign users in. `auth.trusted_proxies`: peers whose `X-Forwarded-For` is believed, which gives the client IP for the login rate limit. If `trusted_proxies` is not set it defaults to `proxy.trusted` (a proxy that injects identity headers is also trusted to forward the client IP; the reverse is not implied). An explicit `trusted_proxies: []` trusts no forwarded IP. `trusted_proxies` also works without a `proxy` section, so a plain, non-authenticating proxy can be listed there without enabling header login.
+- A prefix of length 0 (`0.0.0.0/0`, `::/0`) in either list means every client is trusted; ezDash logs a warning at start and on reload. IPv4-mapped prefixes (`::ffff:10.0.0.0/104`) are stored as plain IPv4 (`10.0.0.0/8`).
 - `proxy` and `login` can be combined. A request from a trusted proxy with a user header is identified by the proxy; otherwise the session cookie counts.
 - Every account signed in with `login` is an editor. `editors.users` and `editors.groups` only apply to proxy identities.
 - With a sign-in method set and `public_view: false`, anonymous visitors see only the login page (API calls answer 401).
@@ -48,9 +51,9 @@ auth:
 The hash contains `$` characters: in a Compose file write them as `$$`, in a shell single-quote them. Changing the hash or username signs everybody out.
 
 - **Cookie:** `ezdash_session`, `HttpOnly`, `SameSite=Lax`, path `/`. It carries a signature over user, expiry and the password hash; renewed when less than half of its lifetime is left. Shortening `session` also applies to existing cookies.
-- **HTTPS:** the cookie gets `Secure` when the request came in over TLS, when it carries `X-Forwarded-Proto: https`, or when its `Origin` has the scheme `https` (the login request always sends `Origin`). These hints count from any client, trusted proxy or not: a forged hint can only add `Secure`. So behind a TLS-terminating proxy (Traefik, Caddy, nginx) the flag is set without any proxy settings in ezDash; do **not** add the proxy to `proxy.trusted` for this. Plain HTTP works but is only sensible on a trusted network.
+- **HTTPS:** the cookie gets `Secure` when the request came in over TLS, when it carries `X-Forwarded-Proto: https`, or when its `Origin` has the scheme `https` (the login request always sends `Origin`). These hints count from any client, trusted proxy or not: a forged hint can only add `Secure`. So behind a TLS-terminating proxy (Traefik, Caddy, nginx) the flag is set without any proxy settings in ezDash; do **not** add the proxy to `proxy.trusted` for this (`trusted_proxies` is only for the client IP). Plain HTTP works but is only sensible on a trusted network.
 - **Session key:** `<config-dir>/.ezdash/session.key` (32 random bytes, created on first start with mode `0600`). Keep it on the persistent volume, otherwise sessions end at every restart. Deleting it signs everybody out.
-- **Rate limit:** 5 failed logins per client IP in 15 minutes, and 30 login attempts per minute in total; beyond that the login answers 429 with `Retry-After`. The client IP is the last `X-Forwarded-For` entry when the request comes from a trusted proxy, else the peer address (so behind a plain, non-authenticating proxy all clients share the proxy's address; see the warning above before listing such a proxy in `proxy.trusted`).
+- **Rate limit:** 5 failed logins per client IP in 15 minutes, and 30 login attempts per minute in total; beyond that the login answers 429 with `Retry-After`. The client IP is the last `X-Forwarded-For` entry when the request comes from a peer in `trusted_proxies`, else the peer address (so behind a plain, non-authenticating proxy all clients share the proxy's address until you list it in `auth.trusted_proxies`; do not list it in `proxy.trusted`).
 - **CSRF:** every state-changing `/api/` request must be JSON (`application/json`, at most 1 MiB), must not be cross-origin or `Sec-Fetch-Site: cross-site`, and needs the `X-CSRF-Token` header from `GET /api/auth/me` (the web UI does this).
 
 ## Reverse proxy

@@ -1,0 +1,2 @@
+auth:
+  trusted_proxies: ["::ffff:10.0.0.0/104"]

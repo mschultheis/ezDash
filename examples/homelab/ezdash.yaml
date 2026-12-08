@@ -1,0 +1,13 @@
+# Acceptance config: rebuild of the Homepage dashboard of the talos homelab
+# (apps/platform/homepage/config in the talos repo). See README.md.
+title: Home
+theme: graphite
+# Homepage refreshed its Prometheus widgets every 15 s.
+default_interval: 15s
+# History feeds the sparklines and the /range endpoint; defaults shown.
+history:
+  retention: 7d
+  raw: 24h
+  resolution: 5m
+# Sign-in is left to the deployment (e.g. oauth2-proxy in front); see
+# docs/auth-and-editor.md. Without an auth block everybody can view.

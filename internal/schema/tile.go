@@ -171,6 +171,12 @@ func templateTile() obj {
 		}
 		props[f.name] = s
 	}
+	// Template bindings also take when: (dropped if it expands to empty).
+	for _, n := range []string{"values", "series"} {
+		b := binding()
+		b["properties"].(obj)["when"] = str("Nur wenn (Platzhalter nicht leer)")
+		props[n].(obj)["items"] = b
+	}
 	return obj{
 		"type":                 "object",
 		"additionalProperties": false,

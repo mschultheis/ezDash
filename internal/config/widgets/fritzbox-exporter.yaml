@@ -1,0 +1,16 @@
+ezdash_template: 1
+description: Uptime, WAN rates and DSL sync of a FRITZ!Box scraped by fritz_exporter (pdreker), via Prometheus (metric names partly unverified)
+params:
+  url:    { required: true, description: "Prometheus-compatible base URL, e.g. http://vmsingle-vm.monitoring.svc:8428" }
+  title:  { default: "FRITZ!Box", description: tile title }
+sources:
+  prom: { type: prometheus, url: "{{url}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Uptime, source: prom, query: 'max({__name__=~"fritz_uptime(_total|_seconds)?"})', unit: s, decimals: 0 }
+    - { label: WAN in, source: prom, query: 'sum({__name__=~"fritz_wan_datarate(_bytes)?",direction="rx"})', unit: "B/s", decimals: 1 }
+    - { label: WAN out, source: prom, query: 'sum({__name__=~"fritz_wan_datarate(_bytes)?",direction="tx"})', unit: "B/s", decimals: 1 }
+    - { label: DSL sync, source: prom, query: '1000 * max(fritz_dsl_datarate{direction="rx",type="curr"})', unit: "bit/s", decimals: 1 }

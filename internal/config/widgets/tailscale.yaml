@@ -1,0 +1,20 @@
+ezdash_template: 1
+description: Device, online and update counts of a tailnet
+params:
+  url:     { required: true, description: "Tailscale API base URL, normally https://api.tailscale.com" }
+  token:   { required: true, secret: true, description: "API access token (scope devices:core:read) as a secret reference" }
+  tailnet: { default: "-", description: "tailnet name; - means the default tailnet of the token" }
+  title:   { default: "Tailscale", description: tile title }
+sources:
+  ts:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  size: m
+  values:
+    - { label: Devices, source: ts, query: "/api/v2/tailnet/{{tailnet}}/devices $.devices[*] | count", decimals: 0 }
+    - { label: Online, source: ts, query: "/api/v2/tailnet/{{tailnet}}/devices $.devices[?(@.connectedToControl == true)] | count", decimals: 0 }
+    - { label: Updates, source: ts, query: "/api/v2/tailnet/{{tailnet}}/devices $.devices[?(@.updateAvailable == true)] | count", decimals: 0, warn: 0 }

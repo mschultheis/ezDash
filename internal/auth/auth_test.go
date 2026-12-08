@@ -78,6 +78,7 @@ func (f *fixture) advance(d time.Duration) {
 
 func proxyCfg() *config.AuthConfig {
 	return &config.AuthConfig{
+		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Proxy: &config.ProxyAuth{
 			Trusted:      []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 			UserHeader:   "Remote-User",
@@ -296,4 +297,30 @@ func TestCheckPasswordNonBcryptHash(t *testing.T) {
 	start := time.Now()
 	f.svc.CheckPassword("admin", "x")
 	Require(t, time.Since(start) > 20*time.Millisecond, "no bcrypt work for invalid hash")
+}
+
+func TestClientIPUsesTrustedProxies(t *testing.T) {
+	cfg := proxyCfg()
+	cfg.Proxy.Trusted = []netip.Prefix{netip.MustParsePrefix("172.18.0.0/16")}
+	f := newFixture(t, cfg)
+	r := req("10.0.0.5:1", "X-Forwarded-For", "1.2.3.4", "Remote-User", "carol")
+	Eq(t, f.svc.ClientIP(r), netip.MustParseAddr("1.2.3.4"))
+	Eq(t, f.svc.Identify(r), Principal{Role: RoleNone}) // not a header-login proxy
+}
+
+func TestHeaderLoginNeedsProxyTrusted(t *testing.T) {
+	cfg := proxyCfg()
+	cfg.TrustedProxies = nil // trust no forwarded IP
+	f := newFixture(t, cfg)
+	r := req("10.1.2.3:1", "X-Forwarded-For", "1.2.3.4", "Remote-User", "carol")
+	Eq(t, f.svc.Identify(r).Method, "proxy")
+	Eq(t, f.svc.ClientIP(r), netip.MustParseAddr("10.1.2.3"))
+}
+
+func TestMappedPrefix(t *testing.T) {
+	// The loader stores ::ffff:10.0.0.0/104 as 10.0.0.0/8; the peer is unmapped.
+	cfg := &config.AuthConfig{TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}}
+	f := newFixture(t, cfg)
+	Eq(t, f.svc.ClientIP(req("10.1.2.3:5", "X-Forwarded-For", "9.9.9.9")), netip.MustParseAddr("9.9.9.9"))
+	Eq(t, f.svc.ClientIP(req("[::ffff:10.1.2.3]:5", "X-Forwarded-For", "9.9.9.9")), netip.MustParseAddr("9.9.9.9"))
 }

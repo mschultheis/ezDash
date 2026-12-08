@@ -35,6 +35,7 @@ type rawSettings struct {
 	Auth            rawAuth    `yaml:"auth"`
 	History         rawHistory `yaml:"history"`
 	Search          rawSearch  `yaml:"search"`
+	Metrics         rawMetrics `yaml:"metrics"`
 }
 
 type rawSources struct {
@@ -186,6 +187,7 @@ func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 	if c.Settings.Auth, err = buildAuth(r.Auth, sr); err != nil {
 		return err
 	}
+	loadMetrics(r.Metrics, &c.Settings)
 	return loadHistory(r.History, &c.Settings)
 }
 

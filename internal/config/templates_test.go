@@ -95,8 +95,8 @@ func TestTemplateErrors(t *testing.T) {
 		"tpl-literal-header":    `widgets/t.yaml: sources.nd.headers.X-Leak: secret references must come from a param marked secret: true`,
 		"tpl-literal-default":   `widgets/t.yaml: params.other.default: secret references must come from a param marked secret: true`,
 		"tpl-literal-query":     `widgets/t.yaml: tile.values[0].query: secret references must come from a param marked secret: true`,
-		"tpl-secret-in-title":   `widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (token, headers, url)`,
-		"tpl-secret-in-default": `widgets/t.yaml: params.title.default: param "token" is secret and may only be used in sources (token, headers, url)`,
+		"tpl-secret-in-title":   `widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (token, headers, url, body)`,
+		"tpl-secret-in-default": `widgets/t.yaml: params.title.default: param "token" is secret and may only be used in sources (token, headers, url, body)`,
 		"tpl-required-empty":    `template "t": missing required param "url"`,
 		"tpl-tile-bad-source":   `tiles[0]: template "t": unknown source "nosuch"`,
 		"tpl-tile-bad-widget":   `tiles[0]: template "t": unknown widget "gauge3000"`,
@@ -120,10 +120,9 @@ params:
   host:  { required: true }
   url:   { default: "http://{{host}}:19999" }
   title: { default: "{{ host }}" }
-  token: { secret: true }
   extra: {}
 sources:
-  nd: { type: netdata, url: "{{url}}", token: "{{token}}", headers: { X-Extra: "{{extra}}" } }
+  nd: { type: netdata, url: "{{url}}", headers: { X-Extra: "{{extra}}" } }
 tile:
   title: "{{title}}{{extra}}"
   widget: stat
@@ -137,7 +136,7 @@ tile:
           - template: t
             id: nas
             title: Override
-            params: { host: nas, token: "${EZDASH_SECRET_ND}" }
+            params: { host: nas }
           - template: t
             params: { host: pi, extra: "{{host}}" }
 `)
@@ -148,7 +147,6 @@ tile:
 	testutil.Eq(t, a.Title, "Override")
 	sa := c.Sources[a.Values[0].Source]
 	testutil.Eq(t, sa.URL, "http://nas:19999")
-	testutil.Eq(t, sa.Token, "${EZDASH_SECRET_ND}")
 	testutil.Eq(t, sa.Timeout, 10*time.Second)
 	// User-supplied values are inserted literally (single pass).
 	testutil.Eq(t, b.Title, "pi{{host}}")
@@ -161,19 +159,21 @@ func TestTemplateSecretParamInSourceURLAndHeader(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "sources.yaml"), "sources: {}\n")
 	writeFile(t, filepath.Join(dir, "widgets", "t.yaml"), `ezdash_template: 1
 params:
+  url: { required: true }
   key: { secret: true, required: true }
 sources:
-  nd: { type: netdata, url: "http://nd:19999/?k={{key}}", headers: { X-Key: "{{key}}" }, token: "{{key}}" }
+  nd: { type: netdata, url: "{{url}}/?k={{key}}", headers: { X-Key: "{{key}}" }, token: "{{key}}" }
 tile:
   title: T
   widget: stat
   values: [ { label: CPU, source: nd, query: q } ]
 `)
 	writeFile(t, filepath.Join(dir, "dashboard.yaml"), "pages:\n  - name: P\n    groups:\n      - name: G\n        tiles:\n"+
-		"          - template: t\n            params: { key: \"${EZDASH_SECRET_K}\" }\n")
+		"          - template: t\n            params: { url: \"http://nd:19999\", key: \"${EZDASH_SECRET_K}\" }\n")
 	c, err := LoadWith(dir, testResolver(t))
 	testutil.Require(t, err == nil, err)
 	s := c.Sources[c.Pages[0].Groups[0].Tiles[0].Values[0].Source]
+	testutil.Eq(t, s.Token, "${EZDASH_SECRET_K}")
 	testutil.Eq(t, s.URL, "http://nd:19999/?k=${EZDASH_SECRET_K}")
 	testutil.Eq(t, s.Headers["X-Key"], "${EZDASH_SECRET_K}")
 }

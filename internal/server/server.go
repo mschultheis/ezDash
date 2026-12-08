@@ -19,6 +19,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
+	"github.com/mschultheis/ezdash/internal/secrets"
 )
 
 func init() {
@@ -84,6 +85,7 @@ type Server struct {
 	auth      *auth.Service                                 // nil: no access control (everyone is a viewer)
 	gate      func(http.ResponseWriter, *http.Request) bool // false: request answered, stop
 	editor    *editor.Store                                 // nil: no editor API
+	metrics   http.Handler                                  // nil: metrics.Default
 
 	cmu     sync.Mutex
 	cfgSubs map[int]chan struct{}
@@ -210,7 +212,7 @@ func binds(bs []config.Binding) []dBind {
 func buildDashboard(c *config.Config, loadErr error) dashboard {
 	d := dashboard{NoAuth: true, Pages: []dPage{}, Kiosks: map[string]dKiosk{}}
 	if loadErr != nil {
-		msg := loadErr.Error()
+		msg := secrets.RedactAll(loadErr.Error(), secrets.ProcessValues())
 		d.ConfigError = &msg
 	}
 	if c == nil {

@@ -17,10 +17,24 @@ loaded.
 
 Built-in templates:
 
-| Name           | Params                                            | Shows                          |
-| -------------- | ------------------------------------------------- | ------------------------------ |
-| `netdata-host` | `url` (required), `token` (secret), `title`       | CPU, RAM, load (sparkline)     |
-| `zabbix-host`  | `url`, `token` (secret), `host` (all required), `title` | CPU, RAM (sparkline)     |
+| Name             | Params                                                                                            | Shows                             |
+| ---------------- | ------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `netdata-host`   | `url` (required), `token` (secret), `title`                                                       | CPU, RAM, load (sparkline)        |
+| `zabbix-host`    | `url`, `token` (secret), `host` (all required), `title`                                           | CPU, RAM (sparkline)              |
+| `argocd`         | `url`, `token` (secret) (required), `title`                                                       | Apps, Synced, OutOfSync, Degraded |
+| `grafana-alerts` | `url`, `token` (secret) (required), `title`                                                       | Firing, Pending alerts            |
+| `home-assistant` | `url`, `token` (secret), `entity_1` (required), `entity_2..3`, `label_1..3`, `unit_1..3`, `title` | up to three entity states         |
+| `unifi`          | `url`, `key` (secret) (required), `site`, `title`                                                 | WAN, LAN/WLAN users, devices      |
+| `longhorn`       | `url` (required), `title`                                                                         | Volumes, Degraded, Capacity, Available |
+| `technitium`     | `url`, `token` (secret) (required), `title`                                                       | Queries, Blocked, Clients (1 h)   |
+| `tailscale`      | `url`, `token` (secret) (required), `tailnet`, `title`                                            | Devices, Online, Updates          |
+| `nfsensei`       | `url`, `key` (secret) (required), `*_query`, `title`                                              | Version, CPU, RAM, Gateway (field names unverified) |
+| `nfsensei-probes`| `url` (required), `device`, `title`                                                              | Ping, RTT, DNS 1 h, DNS answer    |
+| `mikrotik-mktxp` | `url`, `router` (required), `title`                                                               | Ports up, Traffic, CPU, Temp      |
+| `fritzbox-exporter` | `url` (required), `title`                                                                      | Uptime, WAN in/out, DSL sync      |
+
+Setup details for the service templates (tokens, permissions, examples) are in
+[integrations.md](integrations.md).
 
 Your own templates live in `<config dir>/widgets/<name>.yaml`. A file of the
 same name there takes precedence over a built-in template. Template names match
@@ -51,13 +65,18 @@ Unknown keys are an error.
 
 - `params.<name>`: `required` (bool), `secret` (bool), `default` (string),
   `description` (string). Names match `[a-z_][a-z0-9_]*`.
-- `sources.<local>`: `type`, `url`, `headers`, `timeout`, `token`, with the same
-  meaning as in `sources.yaml`.
+- `sources.<local>`: `type`, `url`, `headers`, `timeout`, `token`, and for
+  type `http` also `method`, `body`, `insecure_tls`, with the same meaning as in
+  `sources.yaml` (`method`, `body` and `insecure_tls` on another type are an
+  error). Script sources are not allowed in templates. A source that uses a
+  secret param must follow [Where secrets may go](#where-secrets-may-go); no
+  template source may set a `Host` header.
 - `tile`: `title`, `icon`, `href`, `widget`, `size`, `check`, `values`,
   `sparkline`, `series`, `range`, `interval`. (`id` is not allowed; it is set on
   the dashboard tile.) `values` and `series` entries take the same fields as in
-  `dashboard.yaml`; their `source` is a local source name from `sources:` or a
-  global source from `sources.yaml`.
+  `dashboard.yaml`, plus `when` (see [Conditional values](#conditional-values-when));
+  their `source` is a local source name from `sources:` or a global source from
+  `sources.yaml`.
 
 ## Version and compatibility
 
@@ -81,24 +100,85 @@ unknown formats.
   sources, tile fields); secrets always come from the dashboard via a secret
   param. This is checked again after substitution, so a reference assembled
   from parts (e.g. a param `$` followed by `{EZDASH_SECRET_X}`) is rejected too.
-- A secret param may only be used in a source's `token`, `headers` values or
-  `url` - not in tile fields (title, href, queries, labels, ...) or in other
-  params' defaults.
+- A secret param may only be used in a source's `token`, `headers` values,
+  `url` or `body` - not in tile fields (title, href, queries, labels, `when`,
+  ...) or in other params' defaults. The source must also send it only to the
+  user's own URL, see [Where secrets may go](#where-secrets-may-go).
 - Unknown params (not declared by the template) are an error.
 - `params:` on a tile without `template:` is an error.
 
 YAML quoting: values containing `:` or `,` or starting with `$`, `{` or `*`
 need quotes inside flow style (`{ ... }`), e.g. `"{{host}}:system.cpu.util"`.
 
+## Where secrets may go
+
+A template source that uses a secret param anywhere (`url`, `token`, a header
+value or `body`) must send it only to the URL the dashboard user gave:
+
+1. Its `url` must **start with** `{{p}}` (whitespace inside the braces is fine),
+   where `p` is a param with `required: true` (so it has no default) that is not
+   itself secret.
+2. The value of `p` must be an absolute `http` or `https` URL with a host, e.g.
+   `http://ha:8123` or `https://zabbix.example.com/`. `ha:8123` is rejected.
+3. After substitution (secret params still as their `${...}` references) the
+   final `url` must parse and have the same scheme and host, including the
+   port, as the value of `p` (compared case-insensitively). The template may
+   append a path or query (`{{url}}/api/states?x={{token}}` is fine), but not
+   change the host (`{{url}}@evil.example`, `{{url}}.evil.example`,
+   `{{url}}:9999`). This also holds when another param is appended
+   (`{{url}}{{path}}`): whatever `path` is, the host must stay the same.
+4. It must not set `insecure_tls: true`: a template could otherwise turn off
+   certificate checks on the user's `https` URL while sending the secret. For a
+   server with a self-signed certificate, define the source in `sources.yaml`
+   instead.
+5. Templates may not set the `Host` header (any case), secret or not.
+
+Scheme and host are compared with ASCII-only case folding, so look-alike
+Unicode characters (e.g. the Kelvin sign U+212A for `k`) count as a different
+host.
+
+The rule applies to the source as written in the template: a source that
+inserts an optional secret param must follow it even when the tile leaves that
+param empty. Sources without secret params may point anywhere.
+
+Decision: why the secret is bound to the user's URL param and not to a host
+allow-list. The user already names the target by giving the URL; an allow-list
+adds a second place to configure and still lets a template pick any listed
+host for any secret. Binding the secret to the user's own URL param closes the
+gap that a template could send a dashboard-supplied secret to a host of its
+choosing, with zero extra configuration.
+
+## Conditional values (`when`)
+
+A `values` or `series` entry in a template may have `when:`, a string with
+placeholders. After substitution, if it is empty (whitespace counts as empty),
+the entry is dropped from the tile. Use it for optional params:
+
+```yaml
+params:
+  entity_1: { required: true }
+  entity_2: { default: "" }
+tile:
+  widget: stat
+  values:
+    - { label: A, source: ha, query: "{{entity_1}}" }
+    - { label: B, source: ha, query: "{{entity_2}}", when: "{{entity_2}}" }
+```
+
+If every entry of a tile is dropped, loading fails (`every value is disabled
+by when`). `when` is only allowed in templates; in `dashboard.yaml` it is an
+unknown field. A secret param cannot be used in `when`.
+
 ## Placeholders
 
 `{{name}}` is replaced by the param value in string fields of the template:
-param defaults, source `type`/`url`/`timeout`/`token`/header values, and the
-tile's `title`, `icon`, `href`, `size`, `range`, `interval`, `check.http`,
-`check.tcp` and each binding's `label`, `source`, `query` and `unit`. Whitespace
+param defaults, source `type`/`url`/`timeout`/`token`/header values/`method`/
+`body`, and the tile's `title`, `icon`, `href`, `size`, `range`, `interval`,
+`check.http`, `check.tcp` and each binding's `label`, `source`, `query`, `unit`
+and `when`. Whitespace
 inside the braces is ignored. Inserted values are not scanned again. Using a name
 that is not a declared param is an error. Placeholders do not work in `widget`,
-`sparkline`, numbers (`decimals`, `warn`, `crit`, `max`) or booleans.
+`sparkline`, numbers (`decimals`, `warn`, `crit`, `max`) or booleans (`insecure_tls`).
 
 ## Overrides
 
@@ -113,8 +193,8 @@ be set next to `template:`.
 
 Sources declared in a template are added automatically; they are not listed in
 `sources.yaml`. Each one is named `tpl:<template>:<local>:<hash>`, where the
-hash covers type, url, token, timeout and headers (as written, never secret
-values). Tiles that produce the same source share it, so ten `zabbix-host`
+hash covers type, url, token, timeout, headers and, if set, method, body and
+insecure_tls (as written, never secret values). Tiles that produce the same source share it, so ten `zabbix-host`
 tiles for one Zabbix server use a single source. A template tile may also
 use a global source from `sources.yaml` by name.
 
@@ -132,11 +212,19 @@ dashboard.yaml: pages[0].groups[0].tiles[0]: template "zabbix-host": missing req
 ... template "t": widgets/t.yaml: missing ezdash_template (current format version is 1)
 ... template "t": widgets/t.yaml: format version 2 is newer than supported (1); update ezDash
 ... template "t": sources.s: unknown type "influx"
+... template "t": sources.s.url: a source that uses secret param "token" must start with a required url param ({{name}})
+... template "t": sources.s.url: url host changed by the template (ha:8123 → evil.example)
+... template "t": sources.s.url: url does not parse after substitution
+... template "t": param "url" must be an absolute http(s) URL
+... template "t": sources.s.insecure_tls: not allowed on a source that uses secret param "token" (use a source in sources.yaml for self-signed certificates)
+... template "t": sources.s: method: must be GET or POST
+... template "t": every value is disabled by when
 ... tiles[0]: params require template
 widgets/t.yaml: params.url: required and default are mutually exclusive
 widgets/t.yaml: params.Host: invalid param name (use [a-z_][a-z0-9_]*)
 widgets/t.yaml: sources.zbx.url: secret references must come from a param marked secret: true
-widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (token, headers, url)
+widgets/t.yaml: sources.s.headers.Host: templates may not set the Host header
+widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (token, headers, url, body)
 ```
 
 ## Query syntax

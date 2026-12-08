@@ -96,3 +96,32 @@ func TestLoadSettingsOnly(t *testing.T) {
 	testutil.Require(t, err == nil, err)
 	testutil.Eq(t, s.Title, "X")
 }
+
+func TestTrustedProxiesDefault(t *testing.T) {
+	s, err := LoadSettings("testdata/auth-tp-default", authResolver())
+	testutil.Require(t, err == nil, err)
+	want := []netip.Prefix{netip.MustParsePrefix("192.168.1.5/32"), netip.MustParsePrefix("10.0.0.0/8")}
+	testutil.Eq(t, s.Auth.Proxy.Trusted, want)
+	testutil.Eq(t, s.Auth.TrustedProxies, want)
+}
+
+func TestTrustedProxiesOnly(t *testing.T) {
+	s, err := LoadSettings("testdata/auth-tp-only", authResolver())
+	testutil.Require(t, err == nil, err)
+	testutil.Require(t, s.Auth.Proxy == nil, "no proxy block expected")
+	testutil.Require(t, !s.Auth.Configured(), "trusted_proxies alone must not configure auth")
+	testutil.Eq(t, s.Auth.TrustedProxies, []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")})
+}
+
+func TestTrustedProxiesExplicitEmpty(t *testing.T) {
+	s, err := LoadSettings("testdata/auth-tp-empty", authResolver())
+	testutil.Require(t, err == nil, err)
+	testutil.Require(t, s.Auth.TrustedProxies != nil && len(s.Auth.TrustedProxies) == 0, "explicit [] must stay empty, not default")
+	testutil.Eq(t, len(s.Auth.Proxy.Trusted), 1)
+}
+
+func TestTrustedProxiesMapped(t *testing.T) {
+	s, err := LoadSettings("testdata/auth-tp-mapped", authResolver())
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, s.Auth.TrustedProxies, []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")})
+}

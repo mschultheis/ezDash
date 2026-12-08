@@ -10,6 +10,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/history"
+	"github.com/mschultheis/ezdash/internal/metrics"
 	"github.com/mschultheis/ezdash/internal/secrets"
 )
 
@@ -67,6 +68,10 @@ func setupHistory(ctx context.Context, log *slog.Logger, eng *engine.Engine, con
 		return nil, func() {}
 	}
 	eng.SetHistory(st)
+	metrics.RegisterHistory(func() (int, int, int64) {
+		s := st.Stats()
+		return s.Series, s.Points, s.FileBytes
+	})
 	return st, startHistory(ctx, st)
 }
 

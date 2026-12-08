@@ -1,0 +1,18 @@
+ezdash_template: 1
+description: Firing and pending Grafana-managed alerts
+params:
+  url:   { required: true, description: "Grafana base URL, e.g. https://grafana.example.com" }
+  token: { required: true, secret: true, description: "service account token (Viewer role) as a secret reference" }
+  title: { default: "Grafana alerts", description: tile title }
+sources:
+  gf:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  size: m
+  values:
+    - { label: Firing, source: gf, query: "/api/prometheus/grafana/api/v1/alerts $.data.alerts[?(@.state == \"Alerting\")] | count", decimals: 0, crit: 0 }
+    - { label: Pending, source: gf, query: "/api/prometheus/grafana/api/v1/alerts $.data.alerts[?(@.state == \"Pending\")] | count", decimals: 0, warn: 0 }

@@ -1,0 +1,22 @@
+ezdash_template: 1
+description: WAN status, client counts and adopted devices of a UniFi Network controller
+params:
+  url:   { required: true, description: "controller base URL; UniFi OS consoles need the /proxy/network suffix, e.g. https://unifi.example.com/proxy/network" }
+  key:   { required: true, secret: true, description: "API key as a secret reference" }
+  site:  { default: "default", description: "site name" }
+  title: { default: "UniFi", description: tile title }
+sources:
+  unifi:
+    type: http
+    url: "{{url}}"
+    headers: { X-API-KEY: "{{key}}" }
+    insecure_tls: false
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: WAN, source: unifi, query: "/api/s/{{site}}/stat/health $.data[?(@.subsystem == \"wan\")].status" }
+    - { label: LAN users, source: unifi, query: "/api/s/{{site}}/stat/health $.data[?(@.subsystem == \"lan\")].num_user", decimals: 0 }
+    - { label: WLAN users, source: unifi, query: "/api/s/{{site}}/stat/health $.data[?(@.subsystem == \"wlan\")].num_user", decimals: 0 }
+    - { label: Devices, source: unifi, query: "/api/s/{{site}}/stat/health $.data[*].num_adopted | sum", decimals: 0 }
