@@ -40,6 +40,10 @@ type tplSource struct {
 	Headers map[string]string `yaml:"headers"`
 	Timeout string            `yaml:"timeout"`
 	Token   string            `yaml:"token"`
+	// http only.
+	Method      string `yaml:"method"`
+	Body        string `yaml:"body"`
+	InsecureTLS bool   `yaml:"insecure_tls"`
 }
 
 // tplTile is rawTile without id, template and params.
@@ -50,9 +54,9 @@ type tplTile struct {
 	Widget    string       `yaml:"widget"`
 	Size      string       `yaml:"size"`
 	Check     *Check       `yaml:"check"`
-	Values    []rawBinding `yaml:"values"`
+	Values    []tplBinding `yaml:"values"`
 	Sparkline bool         `yaml:"sparkline"`
-	Series    []rawBinding `yaml:"series"`
+	Series    []tplBinding `yaml:"series"`
 	Range     string       `yaml:"range"`
 	Interval  string       `yaml:"interval"`
 }
@@ -123,12 +127,15 @@ func parseTemplate(data []byte) (*template, error) {
 	if err := checkTemplateText(&t); err != nil {
 		return nil, err
 	}
+	if err := checkHostHeaders(&t); err != nil {
+		return nil, err
+	}
 	return &t, nil
 }
 
 // tplField is one literal string of a template file, with its path for
-// error messages. inSource marks a source's url, token or header value: the
-// only places a secret param may be inserted.
+// error messages. inSource marks a source's url, token, header value or
+// body: the only places a secret param may be inserted.
 type tplField struct {
 	path     string
 	value    string
@@ -150,7 +157,7 @@ func checkTemplateText(t *template) error {
 		}
 		for _, m := range placeholderRe.FindAllStringSubmatch(f.value, -1) {
 			if p, ok := t.Params[m[1]]; ok && p.Secret {
-				return fmt.Errorf("%s: param %q is secret and may only be used in sources (token, headers, url)", f.path, m[1])
+				return fmt.Errorf("%s: param %q is secret and may only be used in sources (token, headers, url, body)", f.path, m[1])
 			}
 		}
 	}
@@ -198,6 +205,8 @@ func templateFields(t *template) []tplField {
 		for _, h := range sortedKeys(s.Headers) {
 			add(pre+"headers."+h, s.Headers[h], true)
 		}
+		add(pre+"method", s.Method, false)
+		add(pre+"body", s.Body, true)
 	}
 	tt := t.Tile
 	for _, f := range []struct{ n, v string }{
@@ -212,7 +221,7 @@ func templateFields(t *template) []tplField {
 	}
 	for _, l := range []struct {
 		n  string
-		bs []rawBinding
+		bs []tplBinding
 	}{{"values", tt.Values}, {"series", tt.Series}} {
 		for i, b := range l.bs {
 			pre := fmt.Sprintf("tile.%s[%d].", l.n, i)
@@ -220,6 +229,7 @@ func templateFields(t *template) []tplField {
 			add(pre+"source", b.Source, false)
 			add(pre+"query", b.Query, false)
 			add(pre+"unit", b.Unit, false)
+			add(pre+"when", b.When, false)
 		}
 	}
 	return fields
@@ -272,10 +282,11 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	}
 
 	// Implicit sources: local name -> global name.
-	local := map[string]string{}
+	subst := map[string]tplSource{}
 	for _, ln := range sortedKeys(t.Sources) {
 		ts := t.Sources[ln]
-		s := tplSource{Type: sub(ts.Type), URL: sub(ts.URL), Timeout: sub(ts.Timeout), Token: sub(ts.Token)}
+		s := tplSource{Type: sub(ts.Type), URL: sub(ts.URL), Timeout: sub(ts.Timeout), Token: sub(ts.Token),
+			Method: sub(ts.Method), Body: sub(ts.Body), InsecureTLS: ts.InsecureTLS}
 		if ts.Headers != nil {
 			s.Headers = make(map[string]string, len(ts.Headers))
 			for h, v := range ts.Headers {
@@ -285,7 +296,14 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 		if err != nil {
 			return fail("%v", err)
 		}
-		sc, e := implicitSource(name, ln, s, r)
+		subst[ln] = s
+	}
+	if err := checkSecretDestinations(t, vals, subst); err != nil {
+		return fail("%v", err)
+	}
+	local := map[string]string{}
+	for _, ln := range sortedKeys(subst) {
+		sc, e := implicitSource(name, ln, subst[ln], r)
 		if e != nil {
 			return fail("sources.%s: %v", ln, e)
 		}
@@ -300,9 +318,13 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	if tt.Check != nil {
 		out.Check = &Check{HTTP: sub(tt.Check.HTTP), TCP: sub(tt.Check.TCP)}
 	}
-	bind := func(in []rawBinding) []rawBinding {
+	bind := func(in []tplBinding) []rawBinding {
 		var res []rawBinding
-		for _, b := range in {
+		for _, tb := range in {
+			if strings.TrimSpace(sub(tb.When)) == "" && tb.When != "" {
+				continue // disabled by when
+			}
+			b := tb.rawBinding
 			b.Label, b.Source, b.Query, b.Unit = sub(b.Label), sub(b.Source), sub(b.Query), sub(b.Unit)
 			if g, ok := local[b.Source]; ok {
 				b.Source = g
@@ -313,6 +335,9 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	}
 	out.Values, out.Series = bind(tt.Values), bind(tt.Series)
 	if err != nil {
+		return fail("%v", err)
+	}
+	if err := checkWhenLeft(tt, out); err != nil {
 		return fail("%v", err)
 	}
 
@@ -398,7 +423,7 @@ func substitute(s string, vals map[string]string) (string, error) {
 // implicitSource validates a substituted template source like loadSources
 // and names it tpl:<template>:<local>:<hash>, so identical sources from
 // several tiles collapse into one. The hash covers only unexpanded strings,
-// never secret values.
+// never secret values (http fields included, see hashHTTP).
 func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceConfig, error) {
 	if s.Type == "script" {
 		// Scripts run commands on the server; only sources.yaml may define them.
@@ -421,6 +446,10 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	if err := checkToken(s.Token, r); err != nil {
 		return SourceConfig{}, fmt.Errorf("token: %w", err)
 	}
+	httpOpts, err := implicitHTTP(s, r)
+	if err != nil {
+		return SourceConfig{}, err
+	}
 	to, err := parseDur(s.Timeout, 10*time.Second)
 	if err != nil {
 		return SourceConfig{}, fmt.Errorf("timeout: %w", err)
@@ -430,8 +459,10 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	for _, k := range sortedKeys(s.Headers) {
 		fmt.Fprintf(h, "|%s=%s", k, s.Headers[k])
 	}
+	hashHTTP(h, s)
 	name := fmt.Sprintf("tpl:%s:%s:%08x", tpl, local, h.Sum64()>>32)
-	return SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token}, nil
+	return SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
+		HTTP: httpOpts}, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

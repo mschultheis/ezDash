@@ -122,6 +122,9 @@ func TestSchemaRejects(t *testing.T) {
 		{"template", "ezdash_template: 1\nsources:\n  s: {type: script, url: http://x}\ntile: {widget: stat}\n", `sources.s.type: must be one of http, netdata, prometheus, zabbix`},
 		{"template", "ezdash_template: 1\ntile: {title: x}\n", `tile: missing required property "widget"`},
 		{"ezdash", "auth:\n  public_view: 1\n", `auth.public_view:`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - widget: stat\n      values: [{source: a, query: q, when: x}]\n", `unknown property "when"`},
+		{"template", "ezdash_template: 1\ntile: {widget: stat, values: [{source: a, query: q, if: x}]}\n", `unknown property "if"`},
+		{"template", "ezdash_template: 1\nsources:\n  s: {type: http, url: u, insecure_tls: 1}\ntile: {widget: stat}\n", `sources.s.insecure_tls:`},
 	}
 	for _, c := range cases {
 		s, _ := File(c.file)
@@ -130,6 +133,14 @@ func TestSchemaRejects(t *testing.T) {
 			t.Errorf("%s %q: want error containing %q, got %v", c.file, c.yaml, c.want, errs)
 		}
 	}
+}
+
+func TestTemplateM5FieldsAccepted(t *testing.T) {
+	s, _ := File("template")
+	y := "ezdash_template: 1\nsources:\n  s: {type: http, url: \"{{url}}\", method: POST, body: \"{{b}}\", insecure_tls: true}\n" +
+		"tile:\n  widget: timeseries\n  values: [{source: s, query: q, when: \"{{e}}\"}]\n  series: [{source: s, query: q, when: \"{{e}}\"}]\n"
+	errs := Validate(s, doc(t, y))
+	testutil.Require(t, len(errs) == 0, errs)
 }
 
 func TestSecretMarked(t *testing.T) {

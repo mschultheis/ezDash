@@ -46,6 +46,10 @@
       "additionalProperties": {
         "additionalProperties": false,
         "properties": {
+          "body": {
+            "type": "string",
+            "x-ezdash-label": "Body"
+          },
           "headers": {
             "additionalProperties": {
               "type": "string"
@@ -53,6 +57,14 @@
             "type": "object",
             "x-ezdash-label": "Header",
             "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
+          },
+          "insecure_tls": {
+            "type": "boolean",
+            "x-ezdash-label": "TLS-Zertifikat nicht prüfen"
+          },
+          "method": {
+            "type": "string",
+            "x-ezdash-label": "Methode"
           },
           "timeout": {
             "type": "string",
@@ -163,6 +175,10 @@
               "warn": {
                 "type": "number",
                 "x-ezdash-label": "Warnschwelle"
+              },
+              "when": {
+                "type": "string",
+                "x-ezdash-label": "Nur wenn (Platzhalter nicht leer)"
               }
             },
             "required": [
@@ -232,6 +248,10 @@
               "warn": {
                 "type": "number",
                 "x-ezdash-label": "Warnschwelle"
+              },
+              "when": {
+                "type": "string",
+                "x-ezdash-label": "Nur wenn (Platzhalter nicht leer)"
               }
             },
             "required": [

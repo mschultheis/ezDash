@@ -363,6 +363,10 @@ func templateFile() obj {
 			"headers": headers(),
 			"timeout": str("Timeout"),
 			"token":   obj{"type": "string", "x-ezdash-label": "API-Token"},
+			// http only (the loader rejects them for other types).
+			"method":       str("Methode"),
+			"body":         str("Body"),
+			"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "TLS-Zertifikat nicht prüfen"},
 		},
 	}
 	param := obj{
