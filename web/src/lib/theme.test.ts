@@ -53,3 +53,35 @@ describe('syncThemeMeta', () => {
     expect(d.querySelector('meta[name="color-scheme"]')!.getAttribute('content')).toBe('light')
   })
 })
+
+describe('reloadTheme with ?theme', () => {
+  it('puts the name into the theme href', () => {
+    const d = doc()
+    history.replaceState(null, '', '/?theme=daylight')
+    try {
+      Object.defineProperty(d, 'defaultView', { value: window, configurable: true })
+      reloadTheme(d)
+      expect(d.getElementById('ez-theme')!.getAttribute('href')).toMatch(/\?name=daylight&v=\d+$/)
+    } finally {
+      history.replaceState(null, '', '/')
+    }
+  })
+  it('encodes the name', () => expect(themeHref('a b', 1)).toBe('/api/theme.css?name=a%20b&v=1'))
+})
+
+describe('syncThemeMeta via getComputedStyle', () => {
+  it('reads values from the computed style', () => {
+    const d = doc()
+    const orig = window.getComputedStyle
+    const spy = (el: Element) =>
+      ({ getPropertyValue: (k: string) => (k === '--ez-page' ? ' #101010 ' : k === 'color-scheme' ? 'dark' : '') }) as unknown as CSSStyleDeclaration
+    window.getComputedStyle = spy as typeof window.getComputedStyle
+    try {
+      syncThemeMeta(d)
+    } finally {
+      window.getComputedStyle = orig
+    }
+    expect(d.querySelector('meta[name="theme-color"]')!.getAttribute('content')).toBe('#101010')
+    expect(d.querySelector('meta[name="color-scheme"]')!.getAttribute('content')).toBe('dark')
+  })
+})

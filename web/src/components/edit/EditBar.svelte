@@ -30,7 +30,7 @@
     align-items: center;
     gap: 6px;
     margin: 0 0 var(--ez-gap);
-    padding: calc(var(--ez-pad-x) * 0.5);
+    padding: var(--ez-space-2);
     background: var(--ez-tile);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
@@ -46,7 +46,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.833);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   button:disabled {

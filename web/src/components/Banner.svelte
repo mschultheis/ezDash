@@ -44,7 +44,7 @@
     gap: 4px 8px;
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: calc(var(--ez-pad-y) * 0.7) var(--ez-pad-x);
+    padding: var(--ez-space-2) var(--ez-space-3);
     margin: 0 0 var(--ez-gap);
     font-size: 12px;
     color: var(--ez-muted);
@@ -81,7 +81,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 28px;
-    padding: 0 calc(var(--ez-pad-x) * 0.833);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   code {

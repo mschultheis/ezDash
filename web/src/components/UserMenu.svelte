@@ -49,7 +49,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 28px;
-    padding: 0 calc(var(--ez-pad-x) * 0.833);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   .plain {

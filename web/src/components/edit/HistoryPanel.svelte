@@ -187,7 +187,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.667);
+    padding: 0 var(--ez-space-2);
   }
   ul {
     list-style: none;
@@ -223,7 +223,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.833);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   button:disabled {

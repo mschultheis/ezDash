@@ -255,7 +255,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.667);
+    padding: 0 var(--ez-space-2);
     width: 100%;
     min-width: 0;
   }
@@ -274,7 +274,7 @@
     color: var(--ez-text);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: calc(var(--ez-pad-y) * 0.6) calc(var(--ez-pad-x) * 0.833);
+    padding: var(--ez-space-2) var(--ez-space-2);
     overflow-wrap: anywhere;
   }
   code {
@@ -317,7 +317,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.833);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   button:disabled {

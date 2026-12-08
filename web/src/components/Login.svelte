@@ -62,7 +62,7 @@
   .login {
     display: flex;
     justify-content: center;
-    padding: calc(var(--ez-pad-y) * 2.4) 0;
+    padding: var(--ez-space-5) 0;
   }
   form,
   .box {
@@ -74,7 +74,7 @@
     background: var(--ez-tile);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: calc(var(--ez-pad-x) * 1.333);
+    padding: var(--ez-space-4);
   }
   h2 {
     margin: 0;
@@ -97,7 +97,7 @@
     background: var(--ez-page);
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
-    padding: calc(var(--ez-pad-y) * 0.8) calc(var(--ez-pad-x) * 0.833);
+    padding: var(--ez-space-2) var(--ez-space-2);
     min-height: 40px;
   }
   button {
@@ -107,7 +107,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 40px;
-    padding: 0 calc(var(--ez-pad-x) * 1.167);
+    padding: 0 var(--ez-space-4);
     cursor: pointer;
   }
   button:disabled {

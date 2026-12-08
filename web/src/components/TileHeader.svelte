@@ -63,6 +63,17 @@
     text-decoration-color: var(--ez-muted);
     text-underline-offset: 2px;
   }
+  @media (pointer: coarse) {
+    a.id {
+      position: relative;
+    }
+    a.id::after {
+      content: '';
+      position: absolute;
+      inset: -13px -6px;
+      min-width: 44px;
+    }
+  }
   @media (hover: hover) {
     a.id:hover .nm {
       text-decoration: underline;

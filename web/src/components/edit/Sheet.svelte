@@ -47,7 +47,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: calc(var(--ez-pad-y) * 1.2) calc(var(--ez-pad-x) * 1.167);
+    padding: var(--ez-space-3) var(--ez-space-4);
     border-bottom: 1px solid var(--ez-line);
   }
   h2 {
@@ -63,14 +63,14 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: calc(var(--ez-pad-y) * 1.2) calc(var(--ez-pad-x) * 1.167);
+    padding: var(--ez-space-3) var(--ez-space-4);
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
   footer {
     border-top: 1px solid var(--ez-line);
-    padding: var(--ez-pad-y) calc(var(--ez-pad-x) * 1.167);
+    padding: var(--ez-space-3) var(--ez-space-4);
     display: flex;
     flex-direction: column;
     gap: 8px;

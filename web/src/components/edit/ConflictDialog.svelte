@@ -65,7 +65,7 @@
     z-index: 50;
     display: grid;
     place-items: center;
-    padding: calc(var(--ez-pad-x) * 1.333);
+    padding: var(--ez-space-4);
     background: color-mix(in srgb, var(--ez-page) 70%, transparent);
   }
   .dialog {
@@ -75,7 +75,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: calc(var(--ez-pad-x) * 1.167);
+    padding: var(--ez-space-4);
     background: var(--ez-tile);
     color: var(--ez-text);
     border: 1px solid var(--ez-bad);
@@ -107,7 +107,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.833);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   .primary {

@@ -115,7 +115,7 @@
     border-radius: var(--ez-radius);
     min-height: 28px;
     min-width: 28px;
-    padding: 0 calc(var(--ez-pad-x) * 0.667);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
     display: inline-flex;
     align-items: center;

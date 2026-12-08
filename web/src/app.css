@@ -1,5 +1,15 @@
 /* Global styles. Colours, radius and spacing come only from /api/theme.css (--ez-*). */
 
+/* Fixed spacing scale for controls, dialogs, sheets, banners and menus.
+   Only tiles and grid use the theme tokens --ez-pad-*; custom.css may override these. */
+:root {
+  --ez-space-1: 4px;
+  --ez-space-2: 8px;
+  --ez-space-3: 12px;
+  --ez-space-4: 16px;
+  --ez-space-5: 24px;
+}
+
 *,
 *::before,
 *::after {

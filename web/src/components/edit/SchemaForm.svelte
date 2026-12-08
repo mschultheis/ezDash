@@ -97,7 +97,7 @@
         </label>
       {:else if f.kind === 'readonly'}
         <span class="ro">{f.label}</span>
-        <p class="hint">{S5.themeObjectHint}</p>
+        <p class="hint">{f.key === 'theme' ? S5.themeObjectHint : S5.readonlyHint}</p>
       {:else if f.kind === 'object'}
         <fieldset>
           <legend>{f.label}</legend>
@@ -261,7 +261,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.667);
+    padding: 0 var(--ez-space-2);
     width: 100%;
     min-width: 0;
   }
@@ -272,7 +272,7 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     margin: 0;
-    padding: calc(var(--ez-pad-y) * 0.8) calc(var(--ez-pad-x) * 0.833) var(--ez-pad-y);
+    padding: var(--ez-space-2) var(--ez-space-2) var(--ez-space-3);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -285,7 +285,7 @@
   }
   .item {
     border-top: 1px solid var(--ez-line);
-    padding-top: calc(var(--ez-pad-y) * 0.8);
+    padding-top: var(--ez-space-2);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -315,7 +315,7 @@
     border-radius: var(--ez-radius);
     min-height: 28px;
     min-width: 28px;
-    padding: 0 calc(var(--ez-pad-x) * 0.667);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
     align-self: flex-start;
   }

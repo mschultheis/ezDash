@@ -437,17 +437,13 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 28px;
-    padding: 0 10px;
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   .muted {
     color: var(--ez-muted);
   }
   @media (pointer: coarse) {
-    .expired button {
-      min-height: 44px;
-      min-width: 44px;
-    }
     .expired button {
       min-height: 44px;
       min-width: 44px;

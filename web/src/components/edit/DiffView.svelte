@@ -34,7 +34,7 @@
   }
   pre {
     margin: 0;
-    padding: calc(var(--ez-pad-y) * 0.6) 0;
+    padding: var(--ez-space-2) 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11.5px;
     line-height: 1.45;
@@ -46,7 +46,7 @@
   }
   .l {
     display: block;
-    padding: 0 calc(var(--ez-pad-x) * 0.667);
+    padding: 0 var(--ez-space-2);
     white-space: pre;
     min-width: max-content;
   }

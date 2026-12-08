@@ -9,7 +9,7 @@ export function themeParam(search: string): string | null {
 }
 
 export function themeHref(name: string | null, bust: number): string {
-  return name ? `/api/theme.css?name=${name}&v=${bust}` : `/api/theme.css?v=${bust}`
+  return name ? `/api/theme.css?name=${encodeURIComponent(name)}&v=${bust}` : `/api/theme.css?v=${bust}`
 }
 
 /** Reload theme.css and custom.css (cache-busted), then refresh the meta tags. */
@@ -22,9 +22,14 @@ export function reloadTheme(doc: Document = document): void {
   const sync = () => syncThemeMeta(doc)
   if (theme) {
     theme.addEventListener('load', sync, { once: true })
+    theme.addEventListener('error', sync, { once: true })
     theme.setAttribute('href', themeHref(name, v))
   }
-  if (custom) custom.setAttribute('href', `/api/custom.css?v=${v}`)
+  if (custom) {
+    custom.addEventListener('load', sync, { once: true })
+    custom.addEventListener('error', sync, { once: true })
+    custom.setAttribute('href', `/api/custom.css?v=${v}`)
+  }
   sync()
 }
 

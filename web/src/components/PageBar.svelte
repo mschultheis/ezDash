@@ -41,7 +41,7 @@
     scroll-snap-align: start;
     font: inherit;
     font-size: 12px;
-    padding: 4px var(--ez-pad-x);
+    padding: 4px var(--ez-space-3);
     border-radius: 999px;
     background: var(--ez-tile);
     border: 1px solid var(--ez-line);

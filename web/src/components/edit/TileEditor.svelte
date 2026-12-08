@@ -193,7 +193,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: calc(var(--ez-pad-y) * 1.2) calc(var(--ez-pad-x) * 1.167);
+    padding: var(--ez-space-3) var(--ez-space-4);
     border-bottom: 1px solid var(--ez-line);
   }
   h2 {
@@ -208,7 +208,7 @@
     flex: 1 1 auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: calc(var(--ez-pad-y) * 1.2) calc(var(--ez-pad-x) * 1.167);
+    padding: var(--ez-space-3) var(--ez-space-4);
   }
   .grp {
     display: flex;
@@ -225,11 +225,11 @@
     border: 1px solid var(--ez-line);
     border-radius: var(--ez-radius);
     min-height: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.667);
+    padding: 0 var(--ez-space-2);
   }
   footer {
     border-top: 1px solid var(--ez-line);
-    padding: var(--ez-pad-y) calc(var(--ez-pad-x) * 1.167);
+    padding: var(--ez-space-3) var(--ez-space-4);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -253,7 +253,7 @@
     border-radius: var(--ez-radius);
     min-height: 32px;
     min-width: 32px;
-    padding: 0 calc(var(--ez-pad-x) * 0.833);
+    padding: 0 var(--ez-space-2);
     cursor: pointer;
   }
   button:disabled {

@@ -181,7 +181,7 @@
     background: var(--ez-tile);
     border: 1px solid var(--ez-accent);
     border-radius: var(--ez-radius);
-    padding: 4px calc(var(--ez-pad-x) * 0.667);
+    padding: 4px var(--ez-space-2);
     max-width: 200px;
     white-space: nowrap;
     overflow: hidden;
@@ -193,9 +193,14 @@
       grid-auto-rows: var(--ez-row-c);
       gap: var(--ez-gap-c);
     }
-    .grid + .grid,
-    .grid + .gh {
+    .grid.empty {
+      min-height: var(--ez-row-c);
+    }
+    .grid + .grid {
       margin-top: var(--ez-gap-c);
+    }
+    .grid + .gh {
+      margin-top: calc(var(--ez-gap-c) * 2);
     }
   }
 </style>
