@@ -56,4 +56,5 @@ export const S5 = {
   tokenProfileMissing: '(Profil fehlt)',
   kioskConfirm: 'Dieses Gerät als Kiosk anmelden?',
   kioskConfirmButton: 'Als Kiosk anmelden',
+  kioskConnecting: 'Verbinde…',
 }

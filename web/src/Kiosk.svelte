@@ -19,6 +19,7 @@
     kioskSession,
     kioskTiles,
     longPressReady,
+    meRetryDelay,
     paginate,
     pressKind,
     profileFromPath,
@@ -47,6 +48,8 @@
   let tokenError = $state<string | null>(null)
   /** a token from the address that waits for the user's confirmation (never persisted) */
   let pendingToken = $state<string | null>(null)
+  /** the pending token waits for /api/auth/me (shown as "Verbinde…", not the confirm button) */
+  let tokenWait = $state(false)
   let height = $state(typeof window === 'undefined' ? 800 : window.innerHeight)
 
   let active = $state(0)
@@ -221,7 +224,7 @@
       onStatus(s) {
         conn = s
         if (s !== 'live') return
-        if (!me) void loadMe().then(() => {
+        if (!me || pendingToken) void refreshMe().then(() => {
           if (me && me.role !== 'none' && needsLoad(!!dashboard)) loadOnLive()
         })
         else if (me.role !== 'none' && needsLoad(!!dashboard)) loadOnLive()
@@ -236,43 +239,86 @@
   }
 
   /**
-   * Handles a `#token=` in the address; true if it was exchanged. Without a
-   * current identity it is exchanged at once; a signed-in browser has to
-   * confirm first (a crafted link must not switch it to a kiosk session).
+   * Takes a `#token=` from the address into component state and strips it
+   * from the address bar and the history; true if there was one.
    */
-  async function consumeToken(): Promise<boolean> {
+  function takeToken(): boolean {
     const token = tokenFromHash(location.hash)
     if (!token) return false
-    // The token must not stay in the address bar or the history.
     history.replaceState(null, '', addressWithoutHash(location))
-    await loadMe()
-    if (tokenAction(me?.role) === 'confirm') {
-      pendingToken = token
+    pendingToken = token
+    tokenWait = true
+    return true
+  }
+
+  // /api/auth/me retries while a pending token waits for a known identity.
+  let meRetry: ReturnType<typeof setTimeout> | null = null
+  let meRetries = 0
+  function clearMeRetry() {
+    if (meRetry) clearTimeout(meRetry)
+    meRetry = null
+    meRetries = 0
+  }
+  function scheduleMeRetry() {
+    if (meRetry || disposed) return
+    meRetry = setTimeout(() => {
+      meRetry = null
+      meRetries++
+      void refreshMe()
+    }, meRetryDelay(meRetries))
+  }
+
+  /**
+   * Decides on the pending token with the current identity (tokenAction):
+   * exchange it, show the confirm button, or wait for /api/auth/me.
+   * True if it was exchanged.
+   */
+  async function resolvePending(): Promise<boolean> {
+    const token = pendingToken
+    if (!token) return false
+    const a = tokenAction(me?.role, me?.method)
+    if (a === 'wait') {
+      tokenWait = true
+      scheduleMeRetry()
+      return false
+    }
+    clearMeRetry()
+    if (a === 'confirm') {
+      tokenWait = false
       return false
     }
     pendingToken = null
+    tokenWait = false
     await exchange(token)
     return true
+  }
+
+  /** Reloads me and re-runs the token decision; restarts after an exchange. */
+  async function refreshMe() {
+    await loadMe()
+    if (pendingToken && (await resolvePending())) await start()
   }
 
   async function confirmToken() {
     const token = pendingToken
     if (!token) return
     pendingToken = null
+    clearMeRetry()
     await exchange(token)
     await start()
   }
 
   /** (Re)start after a sign-in change: stream and data under the current cookie. */
   async function start() {
-    startStream()
     await loadMe()
+    // The stream starts after a token exchange, so it carries the kiosk cookie.
+    if (await resolvePending()) await loadMe()
+    startStream()
     if (me && me.role !== 'none') void load()
   }
 
   async function init() {
-    // The stream starts after the token exchange, so it carries the kiosk cookie.
-    await consumeToken()
+    takeToken()
     await start()
   }
 
@@ -310,13 +356,13 @@
     void init()
     void keepAwake()
     // A token pasted into the address of an open kiosk arrives without a reload.
-    const onHash = () => void consumeToken().then((had) => (had ? start() : undefined))
+    const onHash = () => (takeToken() ? void refreshMe() : undefined)
     window.addEventListener('hashchange', onHash)
     const onVisible = () => {
       if (document.visibilityState === 'visible') void keepAwake()
     }
     document.addEventListener('visibilitychange', onVisible)
-    const onAuthRequired = () => void loadMe()
+    const onAuthRequired = () => void refreshMe()
     window.addEventListener(AUTH_REQUIRED_EVENT, onAuthRequired)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
@@ -326,6 +372,7 @@
       stopStreamFn = null
       endPress()
       disposed = true
+      clearMeRetry()
       void wakeLock?.release().catch(() => {})
     }
   })
@@ -360,7 +407,9 @@
     {paused}
     configError={dashboard?.configError ?? null}
   />
-  {#if pendingToken}
+  {#if pendingToken && tokenWait}
+    <p class="msg" role="status">{S5.kioskConnecting}</p>
+  {:else if pendingToken}
     <div class="msg confirm" role="presentation" onpointerdown={(e) => e.stopPropagation()} onpointerup={(e) => e.stopPropagation()}>
       <p role="alert">{S5.kioskConfirm}</p>
       <button type="button" onclick={confirmToken}>{S5.kioskConfirmButton}</button>

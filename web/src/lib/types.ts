@@ -108,7 +108,7 @@ export type Role = 'none' | 'viewer' | 'editor'
 export interface Me {
   user: string
   role: Role
-  method: 'proxy' | 'login' | ''
+  method: 'proxy' | 'login' | 'kiosk' | ''
   csrf: string
   authConfigured: boolean
   loginEnabled: boolean

@@ -6,6 +6,7 @@ import {
   kioskSession,
   kioskTiles,
   longPressReady,
+  meRetryDelay,
   newErrors,
   paginate,
   pressKind,
@@ -197,11 +198,17 @@ test('longPressReady: the long-press timer only checks movement, never elapsed t
   expect(longPressReady(10)).toBe(false)
 })
 
-test('tokenAction: auto-exchange only without a current identity', () => {
-  expect(tokenAction('none')).toBe('exchange')
-  expect(tokenAction('viewer')).toBe('confirm')
-  expect(tokenAction('editor')).toBe('confirm')
-  expect(tokenAction(undefined)).toBe('confirm') // identity unknown: ask
+test('tokenAction: exchange without identity or as a kiosk, confirm for real sign-ins, wait if unknown', () => {
+  expect(tokenAction('none', '')).toBe('exchange')
+  expect(tokenAction('viewer', 'kiosk')).toBe('exchange') // display with an old kiosk cookie
+  expect(tokenAction('editor', 'kiosk')).toBe('exchange')
+  expect(tokenAction('viewer', 'proxy')).toBe('confirm')
+  expect(tokenAction('editor', 'login')).toBe('confirm')
+  expect(tokenAction(undefined, undefined)).toBe('wait') // /api/auth/me not answered yet
+})
+
+test('meRetryDelay: 1, 2, 4, 8 s, then every 15 s', () => {
+  expect([0, 1, 2, 3, 4, 5, 20].map(meRetryDelay)).toEqual([1000, 2000, 4000, 8000, 15000, 15000, 15000])
 })
 
 test('singleFlight: overlapping calls share one run', async () => {

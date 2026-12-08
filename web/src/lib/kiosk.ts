@@ -116,13 +116,22 @@ export function longPressReady(moved: number): boolean {
 }
 
 /**
- * What to do with a `#token=` in the address, given the current role (from
- * /api/auth/me). Only a browser without any identity exchanges it on its
- * own; anyone signed in (or an unknown state) must confirm, so a crafted
- * link cannot silently switch a browser to a kiosk session (login CSRF).
+ * What to do with a `#token=` in the address, given the current identity
+ * from /api/auth/me. A browser without identity, or one that is already a
+ * kiosk (a display restarted with its token address), exchanges it on its
+ * own. A real password or proxy sign-in must confirm first, so a crafted
+ * link cannot silently switch it to a kiosk session (login CSRF). Unknown
+ * (me not loaded yet): wait and ask again.
  */
-export function tokenAction(role: string | null | undefined): 'exchange' | 'confirm' {
-  return role === 'none' ? 'exchange' : 'confirm'
+export function tokenAction(role: string | null | undefined, method: string | null | undefined): 'exchange' | 'confirm' | 'wait' {
+  if (!role) return 'wait'
+  if (role === 'none' || method === 'kiosk') return 'exchange'
+  return 'confirm'
+}
+
+/** Delay before the n-th (0-based) retry of /api/auth/me while a token waits. */
+export function meRetryDelay(n: number): number {
+  return n < 4 ? 1000 * 2 ** n : 15000
 }
 
 /** Wraps fn so overlapping calls share the pending run instead of starting another. */
