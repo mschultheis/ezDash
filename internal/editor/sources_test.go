@@ -182,3 +182,40 @@ func noFallback(t *testing.T) {
 	onFallback = func() { t.Error("whole-document fallback used") }
 	t.Cleanup(func() { onFallback = nil })
 }
+
+func TestPutSourceKeepsLoginAndBasicAuth(t *testing.T) {
+	noFallback(t)
+	const doc = `sources:
+  ph:
+    type: http
+    url: http://pihole
+    basic_auth: {user: key, password: "${EZDASH_SECRET_B}"}
+    login:
+      path: /api/auth
+      body: '{"password":"${EZDASH_SECRET_PW}"}'
+      headers: {Content-Type: application/json}
+      session: $.session.sid
+      send_as: {header: X-FTL-SID}
+      ttl: 20m
+      logout: {path: /api/auth, method: DELETE}
+`
+	s, err := GetSource([]byte(doc), "ph")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := PutSource([]byte(doc), "ph", s)
+	if err != nil || string(out) != doc {
+		t.Fatalf("no-op put changed the file: %v\n%s", err, out)
+	}
+	// The editor sends the whole source back with one field changed; the
+	// block is re-encoded (canonical flow style), nothing is dropped.
+	s["url"] = "http://pihole2"
+	out, err = PutSource([]byte(doc), "ph", s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(doc, "url: http://pihole", "url: http://pihole2", 1)
+	if string(out) != want {
+		t.Fatalf("got\n%s\nwant\n%s", out, want)
+	}
+}

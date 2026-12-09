@@ -51,6 +51,7 @@ type session struct {
 	failUntil time.Time // no login before this time (backoff)
 	fails     int       // consecutive failed logins
 	lastErr   error     // returned while backing off
+	proven    bool      // a query was accepted with id
 	closed    bool
 }
 
@@ -152,27 +153,45 @@ func (c *Client) setSession(req *http.Request, sid string) {
 }
 
 // fetchWithLogin runs fetchOnce with a session. A query answered with 401 or
-// 403 drops that session and is retried once after one re-login.
+// 403 with a session that has worked before (it expired) drops it and is
+// retried once after one re-login. A session rejected before any query was
+// accepted with it is not retried: the account, not the session, is the
+// problem, and logging in on every poll would only use up session seats.
 func (c *Client) fetchWithLogin(ctx context.Context, key string) (any, error) {
 	sid, err := c.ensureSession(ctx)
 	if err != nil {
 		return nil, err
 	}
 	doc, err := c.fetchOnce(ctx, key, sid)
-	var se *source.Error
-	if !errors.As(err, &se) || (se.Class != source.ClassAuth && se.Class != source.ClassForbidden) {
+	if !rejected(err) {
+		c.acceptSession(sid, err)
 		return doc, err
 	}
-	c.dropSession(sid)
+	if c.rejectSession(sid, err) {
+		return nil, err
+	}
 	if sid, err = c.ensureSession(ctx); err != nil {
 		return nil, err
 	}
-	return c.fetchOnce(ctx, key, sid)
+	doc, err = c.fetchOnce(ctx, key, sid)
+	if rejected(err) {
+		c.rejectSession(sid, err)
+	} else {
+		c.acceptSession(sid, err)
+	}
+	return doc, err
+}
+
+// rejected reports whether err is a 401 or 403 answer.
+func rejected(err error) bool {
+	var se *source.Error
+	return errors.As(err, &se) && (se.Class == source.ClassAuth || se.Class == source.ClassForbidden)
 }
 
 // ensureSession returns a valid session id, logging in if there is none or
 // it is older than the ttl. Concurrent callers share one login; after a
-// failed login, callers get the last login error until the backoff ends.
+// failed login (or a fresh session that was rejected), callers get that
+// error until the backoff ends.
 func (c *Client) ensureSession(ctx context.Context) (string, error) {
 	s := &c.sess
 	s.mu.Lock()
@@ -184,7 +203,10 @@ func (c *Client) ensureSession(ctx context.Context) (string, error) {
 	if s.id != "" && (c.login.ttl <= 0 || now.Sub(s.at) < c.login.ttl) {
 		return s.id, nil
 	}
-	s.id = ""
+	if s.id != "" { // expired by ttl
+		c.logoutAsync(s.id)
+		s.id = ""
+	}
 	if now.Before(s.failUntil) {
 		return "", s.lastErr
 	}
@@ -194,14 +216,19 @@ func (c *Client) ensureSession(ctx context.Context) (string, error) {
 		// see the password, and backing off would delay recovery.
 		var se *source.Error
 		if errors.As(err, &se) && se.Class == source.ClassLogin {
-			s.fails++
-			s.failUntil, s.lastErr = now.Add(loginBackoff(s.fails)), err
+			s.backoffLocked(now, err)
 		}
 		return "", err
 	}
 	c.keepSessionID(id)
-	s.id, s.at, s.fails, s.failUntil, s.lastErr = id, now, 0, time.Time{}, nil
+	// fails is reset only once a query is accepted (acceptSession).
+	s.id, s.at, s.proven, s.failUntil, s.lastErr = id, now, false, time.Time{}, nil
 	return id, nil
+}
+
+func (s *session) backoffLocked(now time.Time, err error) {
+	s.fails++
+	s.failUntil, s.lastErr = now.Add(loginBackoff(s.fails)), err
 }
 
 // loginBackoff is the wait after the n-th consecutive failed login.
@@ -213,14 +240,39 @@ func loginBackoff(n int) time.Duration {
 	return min(d, loginBackoffMax)
 }
 
-// dropSession forgets the session id if it is still the current one, so
-// concurrent queries rejected with the same id cause one re-login only.
-func (c *Client) dropSession(id string) {
+// acceptSession records that a query with session id worked (err == nil):
+// the session is proven and the login backoff starts over.
+func (c *Client) acceptSession(id string, err error) {
+	if err != nil {
+		return
+	}
 	c.sess.mu.Lock()
 	if c.sess.id == id {
-		c.sess.id = ""
+		c.sess.proven, c.sess.fails = true, 0
 	}
 	c.sess.mu.Unlock()
+}
+
+// rejectSession handles a 401/403 (err) answered to session id. If id is
+// still current it is dropped and logged out. It returns true if id had
+// never been accepted: then no re-login follows, and err is returned to
+// callers until the login backoff ends. Only the first of several
+// concurrent callers rejected with the same id drops it; the others go on
+// to ensureSession and share its outcome.
+func (c *Client) rejectSession(id string, err error) (final bool) {
+	s := &c.sess
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.id != id {
+		return false
+	}
+	s.id = ""
+	c.logoutAsync(id)
+	if s.proven {
+		return false
+	}
+	s.backoffLocked(c.now(), err)
+	return true
 }
 
 // keepSessionID adds id to the redaction list, keeping the last few ids.
@@ -291,28 +343,47 @@ func (c *Client) doLogin(ctx context.Context) (string, error) {
 }
 
 // Close ends the session with the logout request, if one is configured
-// (best effort, short timeout). The client does not log in again afterwards.
+// (best effort, short timeout), and waits for pending logouts. The client
+// does not log in again afterwards.
 func (c *Client) Close() error {
 	if c.login == nil {
 		return nil
 	}
 	c.sess.mu.Lock()
-	id := c.sess.id
+	if c.sess.id != "" {
+		c.logoutAsync(c.sess.id)
+	}
 	c.sess.id, c.sess.closed = "", true
 	c.sess.mu.Unlock()
-	if id == "" || c.login.logout == nil {
-		return nil
+	c.logouts.Wait()
+	return nil
+}
+
+// logoutAsync ends session id in the background if a logout is configured.
+func (c *Client) logoutAsync(id string) {
+	if c.login.logout == nil {
+		return
 	}
+	c.logouts.Add(1)
+	go func() {
+		defer c.logouts.Done()
+		c.logout(id)
+	}()
+}
+
+// logout sends the logout request for session id (best effort, short
+// timeout; failures are logged redacted at debug level).
+func (c *Client) logout(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), logoutTimeout)
 	defer cancel()
 	u, _, err := c.resolve(c.login.logout.Path)
 	if err != nil {
-		return nil
+		return
 	}
 	c.withSession(u, id)
 	req, err := http.NewRequestWithContext(ctx, c.login.logout.Method, u.String(), nil)
 	if err != nil {
-		return nil
+		return
 	}
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
@@ -322,9 +393,8 @@ func (c *Client) Close() error {
 	resp, err := c.http.Do(req)
 	if err != nil {
 		slog.Debug("source logout failed", "source", c.name, "err", c.redact(err.Error()))
-		return nil
+		return
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxBody))
 	_ = resp.Body.Close()
-	return nil
 }

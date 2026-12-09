@@ -165,7 +165,68 @@ func httpSource() obj {
 		"method":       obj{"type": "string", "enum": []any{"GET", "POST"}, "x-ezdash-label": "Method"},
 		"body":         str("Body"),
 		"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification"},
+		"basic_auth":   basicAuth(true),
+		"login":        login(duration("Session lifetime")),
 	}, "url")
+}
+
+// basicAuth is the basic_auth block of an http source. In sources.yaml the
+// editor takes only a secret reference as password (secret); in templates
+// it is a {{param}}.
+func basicAuth(secret bool) obj {
+	pw := str("Password")
+	if secret {
+		pw = obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": "Password (secret reference)"}
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"x-ezdash-label":       "Basic authentication",
+		"properties": obj{
+			"user":     str("User"),
+			"password": pw,
+		},
+	}
+}
+
+// login is the session login block of an http source; ttl is its schema
+// (a duration in sources.yaml, any string in templates).
+func login(ttl obj) obj {
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required":             []any{"path", "session", "send_as"},
+		"x-ezdash-label":       "Session login",
+		"properties": obj{
+			"path":    str("Login path"),
+			"method":  obj{"type": "string", "enum": []any{"GET", "POST"}, "x-ezdash-label": "Login method"},
+			"body":    str("Login body"),
+			"headers": headers(),
+			"session": str("Session id (JSON path)"),
+			"send_as": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Send session as",
+				"properties": obj{
+					"header": str("Header"),
+					"query":  str("Query parameter"),
+				},
+				// exactly one of header or query
+				"oneOf": []any{obj{"required": []any{"header"}}, obj{"required": []any{"query"}}},
+			},
+			"ttl": ttl,
+			"logout": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"required":             []any{"path"},
+				"x-ezdash-label":       "Logout",
+				"properties": obj{
+					"path":   str("Logout path"),
+					"method": obj{"type": "string", "enum": []any{"GET", "POST", "DELETE"}, "x-ezdash-label": "Logout method"},
+				},
+			},
+		},
+	}
 }
 
 // scriptSource is read-only in the editor: scripts run on the server, so
@@ -423,6 +484,8 @@ func templateFile() obj {
 			"method":       str("Method"),
 			"body":         str("Body"),
 			"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification"},
+			"basic_auth":   basicAuth(false),
+			"login":        login(str("Session lifetime")),
 		},
 	}
 	param := obj{

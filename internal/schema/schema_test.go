@@ -314,3 +314,32 @@ func TestSchemaM5(t *testing.T) {
 		testutil.Require(t, strings.Contains(errs, c.want), c.yaml, " -> ", errs)
 	}
 }
+
+func TestLoginAndBasicAuthSchema(t *testing.T) {
+	const login = `login: {path: /api/auth, method: POST, body: "{\"password\":\"x\"}", headers: {Content-Type: application/json}, ` +
+		`session: "$.session.sid", send_as: {header: X-FTL-SID}, ttl: 20m, logout: {path: /api/auth, method: DELETE}}`
+	src, _ := File("sources")
+	errs := Validate(src, doc(t, "sources:\n  ph:\n    type: http\n    url: http://ph\n    "+login+"\n"+
+		"  opn:\n    type: http\n    url: http://opn\n    basic_auth: {user: \"\", password: \"${EZDASH_SECRET_P}\"}\n"))
+	testutil.Require(t, len(errs) == 0, errs)
+	tpl, _ := File("template")
+	errs = Validate(tpl, doc(t, "ezdash_template: 1\nsources:\n  s: {type: http, url: \"{{url}}\", "+login+
+		", basic_auth: {user: \"{{u}}\", password: \"{{pw}}\"}}\ntile: {widget: stat}\n"))
+	testutil.Require(t, len(errs) == 0, errs)
+
+	for _, c := range []struct{ file, yaml, want string }{
+		{"sources", "sources:\n  s: {type: http, url: u, login: {path: /a, session: $.x, send_as: {header: X}, cookie: c}}\n", `sources.s.login: unknown property "cookie"`},
+		{"sources", "sources:\n  s: {type: http, url: u, login: {path: /a, session: $.x, send_as: {header: X, query: q}}}\n", `sources.s.login.send_as: matches more than one`},
+		{"sources", "sources:\n  s: {type: http, url: u, login: {path: /a, session: $.x, send_as: {}}}\n", `sources.s.login.send_as:`},
+		{"sources", "sources:\n  s: {type: http, url: u, login: {path: /a, session: $.x, send_as: {header: X}, logout: {path: /a, method: PUT}}}\n", `sources.s.login.logout.method:`},
+		{"sources", "sources:\n  s: {type: http, url: u, basic_auth: {user: u, pass: p}}\n", `sources.s.basic_auth: unknown property "pass"`},
+		{"template", "ezdash_template: 1\nsources:\n  s: {type: http, url: u, login: {path: /a, session: $.x, send_as: {header: X}, sid: x}}\ntile: {widget: stat}\n", `sources.s.login: unknown property "sid"`},
+		{"template", "ezdash_template: 1\nsources:\n  s: {type: http, url: u, basic_auth: {usr: x}}\ntile: {widget: stat}\n", `sources.s.basic_auth: unknown property "usr"`},
+	} {
+		s, _ := File(c.file)
+		errs := Validate(s, doc(t, c.yaml))
+		if !strings.Contains(strings.Join(errs, "\n"), c.want) {
+			t.Errorf("%s %q: want error containing %q, got %v", c.file, c.yaml, c.want, errs)
+		}
+	}
+}

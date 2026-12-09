@@ -186,18 +186,29 @@ func TestLoginSingleFlightOnExpiry(t *testing.T) {
 }
 
 func TestLoginRetryOnceThenError(t *testing.T) {
-	f := &fakeAuth{queryAnswer: func(w http.ResponseWriter) bool { w.WriteHeader(http.StatusUnauthorized); return true }}
+	f := &fakeAuth{}
 	c, _ := loginClient(t, f, piholeLogin())
-	_, err := c.Query(context.Background(), "/api/x $.n")
+	_, err := c.Query(context.Background(), "/api/ok $.n")
+	testutil.Require(t, err == nil, err)
+	// From now on every query is rejected: the proven session is dropped,
+	// one re-login, one retry, then the 401 is the error.
+	f.mu.Lock()
+	f.queryAnswer = func(w http.ResponseWriter) bool { w.WriteHeader(http.StatusUnauthorized); return true }
+	f.mu.Unlock()
+	_, err = c.Query(context.Background(), "/api/x $.n")
 	testutil.Eq(t, classOf(t, err).Class, source.ClassAuth)
 	logins, queries := f.counts()
-	testutil.Eq(t, queries, 2)
+	testutil.Eq(t, queries, 3) // ok + 2 attempts
 	testutil.Eq(t, logins, 2)
 }
 
 func TestLoginForbiddenRetries(t *testing.T) {
-	first := true
 	f := &fakeAuth{}
+	c, _ := loginClient(t, f, piholeLogin())
+	_, err := c.Query(context.Background(), "/api/ok $.n")
+	testutil.Require(t, err == nil, err)
+	first := true
+	f.mu.Lock()
 	f.queryAnswer = func(w http.ResponseWriter) bool {
 		if first {
 			first = false
@@ -206,12 +217,64 @@ func TestLoginForbiddenRetries(t *testing.T) {
 		}
 		return false
 	}
-	c, _ := loginClient(t, f, piholeLogin())
-	_, err := c.Query(context.Background(), "/api/x $.n")
+	f.mu.Unlock()
+	_, err = c.Query(context.Background(), "/api/x $.n")
 	testutil.Require(t, err == nil, err)
 	logins, queries := f.counts()
 	testutil.Eq(t, logins, 2)
-	testutil.Eq(t, queries, 2)
+	testutil.Eq(t, queries, 3)
+}
+
+// A session that is rejected before any query worked is not replaced on
+// every poll (Pi-hole session seats): no re-login, backoff, and every
+// session obtained is logged out.
+func TestLoginRejectedFreshSession(t *testing.T) {
+	f := &fakeAuth{queryAnswer: func(w http.ResponseWriter) bool { w.WriteHeader(http.StatusForbidden); return true }}
+	lo := piholeLogin()
+	lo.Logout = &config.LoginLogout{Path: "/api/auth", Method: "DELETE"}
+	c, clk := loginClient(t, f, lo)
+	for i := 0; i < 3; i++ {
+		_, err := c.Query(context.Background(), fmt.Sprintf("/api/p%d $.n", i))
+		testutil.Eq(t, classOf(t, err).Class, source.ClassForbidden)
+		clk.Add(30 * time.Second)
+	}
+	c.logouts.Wait()
+	logins, queries := f.counts()
+	testutil.Require(t, logins <= 2, "logins: ", logins)
+	testutil.Eq(t, queries, logins) // one attempt per session, no retry
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	testutil.Eq(t, len(f.logouts), logins)
+	testutil.Eq(t, f.sid, "")
+}
+
+// A dropped (expired) and a ttl-expired session are logged out.
+func TestLogoutOfReplacedSessions(t *testing.T) {
+	f := &fakeAuth{}
+	lo := piholeLogin()
+	lo.TTL = 20 * time.Minute
+	lo.Logout = &config.LoginLogout{Path: "/api/auth", Method: "DELETE"}
+	c, clk := loginClient(t, f, lo)
+	_, err := c.Query(context.Background(), "/api/a $.n")
+	testutil.Require(t, err == nil, err)
+	clk.Add(20 * time.Minute) // SID-1 expires by ttl
+	_, err = c.Query(context.Background(), "/api/b $.n")
+	testutil.Require(t, err == nil, err)
+	c.logouts.Wait()
+	f.mu.Lock()
+	testutil.Eq(t, f.logouts, []string{"SID-1-xyz"})
+	f.sid = "" // the service forgets SID-2
+	f.mu.Unlock()
+	_, err = c.Query(context.Background(), "/api/c $.n")
+	testutil.Require(t, err == nil, err)
+	c.logouts.Wait()
+	f.mu.Lock()
+	testutil.Eq(t, f.logouts, []string{"SID-1-xyz", "SID-2-xyz"})
+	f.mu.Unlock()
+	testutil.Require(t, c.Close() == nil, "close")
+	f.mu.Lock()
+	testutil.Eq(t, f.logouts, []string{"SID-1-xyz", "SID-2-xyz", "SID-3-xyz"})
+	f.mu.Unlock()
 }
 
 func TestLoginHTMLAnswer(t *testing.T) {

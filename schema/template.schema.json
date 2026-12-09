@@ -137,6 +137,21 @@
       "additionalProperties": {
         "additionalProperties": false,
         "properties": {
+          "basic_auth": {
+            "additionalProperties": false,
+            "properties": {
+              "password": {
+                "type": "string",
+                "x-ezdash-label": "Password"
+              },
+              "user": {
+                "type": "string",
+                "x-ezdash-label": "User"
+              }
+            },
+            "type": "object",
+            "x-ezdash-label": "Basic authentication"
+          },
           "body": {
             "type": "string",
             "x-ezdash-label": "Body"
@@ -152,6 +167,100 @@
           "insecure_tls": {
             "type": "boolean",
             "x-ezdash-label": "Skip TLS verification"
+          },
+          "login": {
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "type": "string",
+                "x-ezdash-label": "Login body"
+              },
+              "headers": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object",
+                "x-ezdash-label": "Headers",
+                "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
+              },
+              "logout": {
+                "additionalProperties": false,
+                "properties": {
+                  "method": {
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "DELETE"
+                    ],
+                    "type": "string",
+                    "x-ezdash-label": "Logout method"
+                  },
+                  "path": {
+                    "type": "string",
+                    "x-ezdash-label": "Logout path"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object",
+                "x-ezdash-label": "Logout"
+              },
+              "method": {
+                "enum": [
+                  "GET",
+                  "POST"
+                ],
+                "type": "string",
+                "x-ezdash-label": "Login method"
+              },
+              "path": {
+                "type": "string",
+                "x-ezdash-label": "Login path"
+              },
+              "send_as": {
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "required": [
+                      "header"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "query"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "header": {
+                    "type": "string",
+                    "x-ezdash-label": "Header"
+                  },
+                  "query": {
+                    "type": "string",
+                    "x-ezdash-label": "Query parameter"
+                  }
+                },
+                "type": "object",
+                "x-ezdash-label": "Send session as"
+              },
+              "session": {
+                "type": "string",
+                "x-ezdash-label": "Session id (JSON path)"
+              },
+              "ttl": {
+                "type": "string",
+                "x-ezdash-label": "Session lifetime"
+              }
+            },
+            "required": [
+              "path",
+              "session",
+              "send_as"
+            ],
+            "type": "object",
+            "x-ezdash-label": "Session login"
           },
           "method": {
             "type": "string",

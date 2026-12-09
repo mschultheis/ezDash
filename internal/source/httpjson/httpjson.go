@@ -49,6 +49,8 @@ type Client struct {
 	sess  session
 	sidMu sync.Mutex
 	sids  []string // recent session ids (and encodings), redacted like secrets
+	// logouts tracks background logouts of dropped or expired sessions.
+	logouts sync.WaitGroup
 
 	logMu   sync.Mutex
 	lastLog string // short text of the last logged transport error
