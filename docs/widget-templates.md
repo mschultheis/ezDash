@@ -70,7 +70,8 @@ Unknown keys are an error.
   type `http` also `method`, `body`, `insecure_tls` and `basic_auth` (`user`,
   `password`), with the same meaning as in `sources.yaml` (these fields on
   another type are an error; `basic_auth` cannot be combined with an
-  `Authorization` header). Script sources are not allowed in templates. A source that uses a
+  `Authorization` header). Script sources are not allowed in templates. A
+  source that uses a
   secret param must follow [Where secrets may go](#where-secrets-may-go); no
   template source may set a `Host` header.
 - `tile`: `title`, `icon`, `href`, `widget`, `size`, `check`, `values`,
@@ -150,7 +151,8 @@ unknown formats.
   param. This is checked again after substitution, so a reference assembled
   from parts (e.g. a param `$` followed by `{EZDASH_SECRET_X}`) is rejected too.
 - A secret param may only be used in a source's `token`, `headers` values,
-  `url`, `body` or `basic_auth` - not in tile fields (title, href, queries, labels, `when`,
+  `url`, `body` or `basic_auth` - not in tile fields (title, href, queries,
+  labels, `when`,
   ...) or in other params' defaults. The source must also send it only to the
   user's own URL, see [Where secrets may go](#where-secrets-may-go).
 - Unknown params (not declared by the template) are an error.
@@ -162,7 +164,8 @@ need quotes inside flow style (`{ ... }`), e.g. `"{{host}}:system.cpu.util"`.
 ## Where secrets may go
 
 A template source that uses a secret param anywhere (`url`, `token`, a header
-value, `body` or a `basic_auth` field) must send it only to the URL the dashboard user gave:
+value, `body` or a `basic_auth` field) must send it only to the URL the
+dashboard user gave:
 
 1. Its `url` must **start with** `{{p}}` (whitespace inside the braces is fine),
    where `p` is a param with `required: true` (so it has no default) that is not
@@ -222,7 +225,8 @@ unknown field. A secret param cannot be used in `when`.
 
 `{{name}}` is replaced by the param value in string fields of the template:
 param defaults, source `type`/`url`/`timeout`/`token`/header values/`method`/
-`body`/`basic_auth.user`/`basic_auth.password`, and the tile's `title`, `icon`, `href`, `size`, `range`, `interval`,
+`body`/`basic_auth.user`/`basic_auth.password`, and the tile's `title`,
+`icon`, `href`, `size`, `range`, `interval`,
 `check.http`, `check.tcp` and each binding's `label`, `source`, `query`, `unit`
 and `when`. Whitespace
 inside the braces is ignored. Inserted values are not scanned again. Using a name
@@ -243,7 +247,8 @@ be set next to `template:`.
 Sources declared in a template are added automatically; they are not listed in
 `sources.yaml`. Each one is named `tpl:<template>:<local>:<hash>`, where the
 hash covers type, url, token, timeout, headers and, if set, method, body,
-insecure_tls and basic_auth (as written, never secret values). Tiles that produce the same source share it, so ten `zabbix-host`
+insecure_tls and basic_auth (as written, never secret values). Tiles that
+produce the same source share it, so ten `zabbix-host`
 tiles for one Zabbix server use a single source. A template tile may also
 use a global source from `sources.yaml` by name.
 

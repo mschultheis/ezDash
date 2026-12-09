@@ -29,7 +29,7 @@ sources:
       password: ${EZDASH_SECRET_OPN_SECRET}
 ```
 
-`basic_auth` sends an `Authorization: Basic ...` header. `user` and `password` may be literals or secret references; both values are redacted from errors and logs. It is allowed only on `type: http` and cannot be combined with an `Authorization` header (any case). In a [widget template](../widget-templates.md) the same block works with params, and secret params in it follow [Where secrets may go](../widget-templates.md#where-secrets-may-go).
+`basic_auth` sends an `Authorization: Basic ...` header. `user` and `password` may be literals or secret references. `user` may be empty (for example Uptime Kuma takes the API key as the password); at least one of the two must be set. both values are redacted from errors and logs. It is allowed only on `type: http` and cannot be combined with an `Authorization` header (any case). In a [widget template](../widget-templates.md) the same block works with params, and secret params in it follow [Where secrets may go](../widget-templates.md#where-secrets-may-go).
 
 ## Queries
 

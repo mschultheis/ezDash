@@ -3,6 +3,7 @@ package httpjson
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -57,4 +58,18 @@ func TestBasicAuthRedacted(t *testing.T) {
 	}
 	// The redaction list covers both values.
 	testutil.Eq(t, c.redact("a uuser b pw&secret"), "a *** b ***")
+}
+
+func TestBasicAuthEmptyUser(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"n":1}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := newClient(t, config.SourceConfig{Name: "h", URL: srv.URL,
+		BasicAuth: &config.BasicAuth{Password: "${EZDASH_SECRET_P}"}}, map[string]string{"EZDASH_SECRET_P": "pw"})
+	_, err := c.Query(context.Background(), "$.n")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, got, "Basic "+base64.StdEncoding.EncodeToString([]byte(":pw")))
 }

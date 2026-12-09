@@ -88,3 +88,12 @@ func TestBasicAuthChangesImplicitSourceName(t *testing.T) {
 	testutil.Require(t, name("a") != name("b"), "basic_auth must be part of the source name hash")
 	testutil.Eq(t, name("a"), name("a"))
 }
+
+func TestBasicAuthEmptyUser(t *testing.T) {
+	c, err := baLoad(t, "sources:\n  s:\n    type: http\n    url: http://x\n    basic_auth: { user: \"\", password: \"${EZDASH_SECRET_P}\" }\n")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, c.Sources["s"].BasicAuth.User, "")
+
+	_, err = baLoad(t, "sources:\n  s:\n    type: http\n    url: http://x\n    basic_auth: { user: \"\", password: \"\" }\n")
+	m5WantErr(t, "both empty", err, "basic_auth: user or password required")
+}

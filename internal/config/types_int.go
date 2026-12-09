@@ -72,8 +72,8 @@ func checkBasicAuth(typ string, ba *BasicAuth, headers map[string]string, r secr
 			return errors.New("basic_auth: cannot be combined with an Authorization header")
 		}
 	}
-	if ba.User == "" {
-		return errors.New("basic_auth.user: required")
+	if ba.User == "" && ba.Password == "" {
+		return errors.New("basic_auth: user or password required")
 	}
 	if err := r.Check(ba.User); err != nil {
 		return fmt.Errorf("basic_auth.user: %w", err)
