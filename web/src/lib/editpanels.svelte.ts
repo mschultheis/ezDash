@@ -1,9 +1,9 @@
-// State of the edit-mode side panels (sources, raw files, history) and of
+// State of the edit-mode side panels (sources, raw files, history, ...) and of
 // the conflict dialog, kept out of App.svelte. At most one panel is open.
 import type { ConflictError, EditFile } from './editor'
 import { S5 } from './strings_m5'
 
-export type Panel = 'sources' | 'files' | 'history' | 'kiosk' | 'catalog'
+export type Panel = 'sources' | 'files' | 'history' | 'kiosk' | 'catalog' | 'discovery'
 
 export const panels = $state<{
   open: Panel | null

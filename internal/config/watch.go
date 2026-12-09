@@ -35,6 +35,8 @@ type Store struct {
 	// onChange; delivering is set while one goroutine runs onChange.
 	gen, delivered uint64
 	delivering     bool
+	watching       chan struct{} // closed once Watch has registered onChange
+	watchOnce      sync.Once
 }
 
 // NewStore loads dir once; it fails if there is no valid initial config.
@@ -45,7 +47,7 @@ func NewStore(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{dir: dir, last: sig, file: c, cfg: c}, nil
+	return &Store{dir: dir, last: sig, file: c, cfg: c, watching: make(chan struct{})}, nil
 }
 
 // Current returns the last valid config (with discovered tiles) and the
@@ -81,6 +83,21 @@ func (s *Store) SetDiscovered(items []DiscoveredTile) {
 	}
 	s.pub.Unlock()
 	s.deliver()
+}
+
+// Watching is closed once Watch has registered its onChange callback.
+// SetDiscovered calls before that are merged into Current but never reach
+// onChange, so a caller that applies Current at startup and then publishes
+// discovered tiles must wait for it.
+func (s *Store) Watching() <-chan struct{} { return s.watching }
+
+// Discovered returns the discovered tiles last passed to SetDiscovered and
+// their merge results (DiscoveryStatus). Both are in the same order; the
+// status list is empty while there is no valid file config.
+func (s *Store) Discovered() ([]DiscoveredTile, []DiscoveredStatus) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.Clone(s.items), slices.Clone(s.status)
 }
 
 // DiscoveryStatus returns the merge result of every discovered tile of the
@@ -207,6 +224,7 @@ func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*C
 	s.mu.Lock()
 	s.onChange, s.delivered = onChange, s.gen
 	s.mu.Unlock()
+	s.watchOnce.Do(func() { close(s.watching) })
 	last := s.last
 	t := time.NewTicker(every)
 	defer t.Stop()

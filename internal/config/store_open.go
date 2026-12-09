@@ -6,5 +6,5 @@ package config
 func OpenStore(dir string) *Store {
 	sig := snapshot(dir)
 	c, err := Load(dir)
-	return &Store{dir: dir, last: sig, file: c, cfg: c, err: err}
+	return &Store{dir: dir, last: sig, file: c, cfg: c, err: err, watching: make(chan struct{})}
 }

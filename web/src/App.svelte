@@ -15,6 +15,7 @@
   import HistoryPanel from './components/edit/HistoryPanel.svelte'
   import Catalog from './components/edit/Catalog.svelte'
   import KioskTokens from './components/edit/KioskTokens.svelte'
+  import DiscoveryPanel from './components/edit/DiscoveryPanel.svelte'
   import ConflictDialog from './components/edit/ConflictDialog.svelte'
   import { closeConflict, closePanel, confirmDone, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
   import { getDashboard, getState } from './lib/api'
@@ -26,10 +27,13 @@
   import { DEFAULT_SEARCH_URL, isSlashShortcut, searchAction, searchTiles, webQuery, webSearchURL } from './lib/search'
   import { connect } from './lib/stream'
   import { reloadTheme } from './lib/theme'
+  import { SD, getDiscovery, pinPayload, pinTarget, type DiscoveredTileDef } from './lib/discovery'
   import {
     ConflictError,
+    appendTile,
     canOpenTile,
     fileOfError,
+    getFile,
     getSchema,
     getTile,
     moveTile,
@@ -312,6 +316,37 @@
   /** config invalid and nothing to show: editors may fix the files directly */
   const degradedEditor = $derived(me?.role === 'editor' && !!dashboard?.configError && dashboard.pages.length === 0)
 
+  /** a Pin write is running */
+  let pinning = $state(false)
+
+  /**
+   * Pin: copies a discovered tile into dashboard.yaml at the end of the group
+   * it is shown in (page and group are created there if needed); the same id
+   * then makes dashboard.yaml win. tile: known by the Discovery panel,
+   * else read from the editor API.
+   */
+  async function pinTile(id: string, tile?: DiscoveredTileDef) {
+    if (pinning || !dashboard) return
+    editError = null
+    pinning = true
+    try {
+      const def = tile ?? (await getDiscovery()).objects.find((o) => o.id === id && o.tile)?.tile
+      const at = pinTarget(dashboard.pages, id)
+      if (!def || !at) {
+        editError = SD.pinGone
+        return
+      }
+      const { version } = await getFile('dashboard.yaml')
+      await appendTile(at, pinPayload(def), version)
+      await load()
+    } catch (e) {
+      if (e instanceof ConflictError) onConflict(e)
+      else editError = e instanceof Error && e.message ? e.message : SD.pinFailed
+    } finally {
+      pinning = false
+    }
+  }
+
   function showPanel(p: Panel) {
     editError = null
     openPanel(p)
@@ -417,6 +452,7 @@
       onhistory={() => showPanel('history')}
       onkiosk={me?.role === 'editor' ? () => showPanel('kiosk') : undefined}
       oncatalog={me?.role === 'editor' ? () => showPanel('catalog') : undefined}
+      ondiscovery={me?.role === 'editor' ? () => showPanel('discovery') : undefined}
       ondone={() => {
         if (confirmDone()) editRequested = false
       }}
@@ -461,6 +497,8 @@
         }}
         onmove={moveTo}
         onresize={resizeTo}
+        onpin={me?.role === 'editor' ? (id) => void pinTile(id) : undefined}
+        {pinning}
         ondetail={(id) => (detailId = id)}
       />{/if}
     {/key}
@@ -503,6 +541,8 @@
       <KioskTokens kiosks={dashboard?.kiosks ?? {}} onclose={closePanel} />
     {:else if panels.open === 'catalog' && editing && me?.role === 'editor' && dashboard}
       <Catalog pages={dashboard.pages} {pageIdx} onwritten={load} onclose={closePanel} onconflict={onConflict} />
+    {:else if panels.open === 'discovery' && editing && me?.role === 'editor'}
+      <DiscoveryPanel {pinning} onpin={pinTile} onclose={closePanel} />
     {/if}
   {/key}
   {#if panels.conflict}

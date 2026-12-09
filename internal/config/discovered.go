@@ -491,6 +491,24 @@ func checkSourceRefs(s SourceConfig, allow map[string]SecretAllow) error {
 	return nil
 }
 
+// PinCheck is the check a copy of d in dashboard.yaml keeps: the explicit
+// check label, else the platform health (docker/kubernetes), else nil (no
+// check, or check=none).
+func (d DiscoveredTile) PinCheck() *Check {
+	switch {
+	case d.Check != nil:
+		c := *d.Check
+		return &c
+	case d.NoCheck || d.HealthRef == "":
+		return nil
+	}
+	c, err := platformCheck(d.HealthRef)
+	if err != nil {
+		return nil
+	}
+	return c
+}
+
 // platformCheck turns a provider's HealthRef into the tile's check.
 func platformCheck(ref string) (*Check, error) {
 	if name, ok := strings.CutPrefix(ref, "docker:"); ok {

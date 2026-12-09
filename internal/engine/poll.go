@@ -74,7 +74,7 @@ func (e *Engine) tick(parent context.Context, iv time.Duration) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				res := e.runCheck(ctx, *t.Check, min(maxCheckTimeout, iv))
+				res := e.check(ctx, *t.Check, min(maxCheckTimeout, iv))
 				checks[i] = &res
 			}()
 		}

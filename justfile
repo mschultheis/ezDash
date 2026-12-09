@@ -13,6 +13,7 @@ dev:
     go build -o "$tmp/fakezabbix" ./internal/devtools/fakezabbix
     go build -o "$tmp/fakenetdata" ./internal/devtools/fakenetdata
     go build -o "$tmp/fakeinflux" ./internal/devtools/fakeinflux
+    go build -o "$tmp/fakedocker" ./internal/devtools/fakedocker
     go build -o "$tmp/ezdash" ./cmd/ezdash
     [ -d web/node_modules ] || (cd web && npm ci)
     "$tmp/fakeprom" -addr :9099 &
@@ -20,6 +21,7 @@ dev:
     "$tmp/fakezabbix" -addr :9096 -token dev-token &
     "$tmp/fakenetdata" -addr :9097 &
     "$tmp/fakeinflux" -addr :9095 &
+    "$tmp/fakedocker" -addr 127.0.0.1:9094 &
     EZDASH_SECRET_ZABBIX_TOKEN=dev-token EZDASH_DATA_DIR="$tmp/data" EZDASH_CONFIG_DIR="$PWD/examples/dev" EZDASH_SEED_DIR="$tmp/no-seed" EZDASH_LISTEN=:8080 "$tmp/ezdash" &
     (cd web && exec ./node_modules/.bin/vite) &
     wait

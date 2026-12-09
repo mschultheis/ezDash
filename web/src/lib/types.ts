@@ -32,6 +32,10 @@ export interface TileDef {
   icon_color?: 'mono' | 'brand'
   /** one-line description (discovered tiles only) */
   description?: string
+  /** source object of a discovered tile, e.g. "ingress media/jellyfin" (edit-mode marker) */
+  discovered?: string
+  /** discovered tile whose provider has been failing for discovery.stale_after */
+  stale?: boolean
 }
 
 export interface Group {

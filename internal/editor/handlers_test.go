@@ -51,6 +51,7 @@ sources:
 type apiEnv struct {
 	t   *testing.T
 	dir string
+	st  *Store
 	h   http.Handler
 	log bytes.Buffer
 }
@@ -68,7 +69,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		return "", false
 	}, Dir: t.TempDir()}
 	st := NewStore(dir, r, fakeClock(time.Second))
-	e := &apiEnv{t: t, dir: dir}
+	e := &apiEnv{t: t, dir: dir, st: st}
 	e.h = NewHandler(st, slog.New(slog.NewTextHandler(&e.log, nil)), func(h http.Handler) http.Handler { return h })
 	return e
 }

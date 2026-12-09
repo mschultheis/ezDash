@@ -82,7 +82,10 @@ func run(log *slog.Logger) error {
 
 	resolver := secrets.FromEnv()
 	eng := engine.New(time.Now)
-	eng.SetHealth(startHealth(ctx, log, cfg))
+	// Discovery providers and their platform health; the first discovered
+	// tiles are published once Watch below has registered.
+	disc := newDiscoveryRunner(ctx, log, store, eng.SetHealth)
+	disc.Sync()
 	var live liveSources
 	srcs := buildSources(log, cfg, resolver)
 	live.swap(srcs)
@@ -107,8 +110,13 @@ func run(log *slog.Logger) error {
 	if authSvc.NoAuthAcknowledged() {
 		log.Info("authentication disabled on purpose (auth.mode: none); dashboard is viewable by anyone who can reach it, editing is disabled")
 	}
+	edStore := editor.NewStore(configDir, resolver, time.Now)
+	edStore.SetDiscovery(func() editor.Discovery {
+		items, status := store.Discovered()
+		return editor.Discovery{Providers: disc.Status(), Items: items, Status: status}
+	})
 	srv := server.New(eng, store, configDir, static, server.WithLogger(log), server.WithAuth(authSvc),
-		server.WithEditor(editor.NewStore(configDir, resolver, time.Now)))
+		server.WithEditor(edStore))
 
 	var lastReloadErr string // only touched from the Watch goroutine
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {
@@ -121,6 +129,7 @@ func run(log *slog.Logger) error {
 		reloadHistory(log, hist, c)
 		warnAuthInactive(log, c)
 		warnTrustAll(log, c)
+		disc.Sync() // restarts the providers only if discovery settings changed
 		srv.NotifyConfig()
 	}, func(err error) {
 		metrics.ConfigReloads.Inc("error") // every failed attempt counts

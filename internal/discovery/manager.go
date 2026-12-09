@@ -29,11 +29,22 @@ type Hinter interface {
 	Hint() string
 }
 
+// ErrorHint returns the hint of err if it (or an error it wraps) is a
+// Hinter, else "".
+func ErrorHint(err error) string {
+	var h Hinter
+	if errors.As(err, &h) {
+		return h.Hint()
+	}
+	return ""
+}
+
 // ProviderStatus is what the Discovery panel shows for one provider.
 type ProviderStatus struct {
 	Name   string
 	LastOK time.Time // zero until the first successful List
 	Error  string    // last List error, empty after a success
+	Hint   string    // how to fix Error, if the provider knows (Hinter)
 	// Objects counts the objects that carried ezdash labels (tiles plus
 	// skipped objects), Skipped those that could not become a tile.
 	Objects, Tiles, Skipped int
@@ -57,6 +68,7 @@ type Manager struct {
 type providerState struct {
 	lastOK time.Time
 	err    string
+	hint   string
 	tiles  []config.DiscoveredTile // last good snapshot, sorted, owned by the manager
 	issues []config.DiscoveryIssue
 	logged map[config.DiscoveryIssue]bool
@@ -99,7 +111,7 @@ func (m *Manager) Status() []ProviderStatus {
 	for _, p := range m.providers {
 		s := m.states[p.Name()]
 		skipped := len(skippedRefs(s.issues))
-		out = append(out, ProviderStatus{Name: p.Name(), LastOK: s.lastOK, Error: s.err,
+		out = append(out, ProviderStatus{Name: p.Name(), LastOK: s.lastOK, Error: s.err, Hint: s.hint,
 			Objects: len(s.tiles) + skipped, Tiles: len(s.tiles), Skipped: skipped,
 			Issues: slices.Clone(s.issues)})
 	}
@@ -130,21 +142,21 @@ func (m *Manager) record(name string, tiles []config.DiscoveredTile, issues []co
 	defer m.mu.Unlock()
 	s := m.states[name]
 	if err != nil {
+		hint := ErrorHint(err)
 		if msg := err.Error(); msg != s.err {
 			args := []any{"provider", name, "error", msg}
-			var h Hinter
-			if errors.As(err, &h) && h.Hint() != "" {
-				args = append(args, "hint", h.Hint())
+			if hint != "" {
+				args = append(args, "hint", hint)
 			}
 			slog.Warn("discovery provider failed", args...)
 		}
-		s.err = err.Error()
+		s.err, s.hint = err.Error(), hint
 		return
 	}
 	if s.err != "" {
 		slog.Info("discovery provider recovered", "provider", name)
 	}
-	s.err = ""
+	s.err, s.hint = "", ""
 	s.lastOK = m.now()
 
 	tiles = cloneTiles(tiles)

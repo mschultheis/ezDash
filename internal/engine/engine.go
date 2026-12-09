@@ -6,6 +6,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/check"
@@ -20,8 +21,10 @@ const subBuffer = 64
 // Engine holds the tile configuration, the sources and the live tile states.
 // All fields below mu are protected by it.
 type Engine struct {
-	now      func() time.Time
+	now func() time.Time
+	// runCheck runs checks until SetHealth is called (tests replace it).
 	runCheck func(context.Context, config.Check, time.Duration) check.Result
+	health   atomic.Pointer[check.Health] // set by SetHealth
 
 	mu       sync.Mutex
 	sources  map[string]source.Instant
@@ -56,8 +59,17 @@ func New(now func() time.Time) *Engine {
 }
 
 // SetHealth makes docker/kubernetes checks read h (the health caches of the
-// enabled discovery providers). Call it before Run.
-func (e *Engine) SetHealth(h check.Health) { e.runCheck = h.Run }
+// enabled discovery providers). It may be called at any time; checks
+// started afterwards use h.
+func (e *Engine) SetHealth(h check.Health) { e.health.Store(&h) }
+
+// check runs c with the health set by SetHealth, or runCheck before that.
+func (e *Engine) check(ctx context.Context, c config.Check, timeout time.Duration) check.Result {
+	if h := e.health.Load(); h != nil {
+		return h.Run(ctx, c, timeout)
+	}
+	return e.runCheck(ctx, c, timeout)
+}
 
 // errSeen is the (class, message) of a tile's last logged error.
 type errSeen struct{ class, msg string }

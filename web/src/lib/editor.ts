@@ -95,6 +95,9 @@ export const getTile = (id: string) => call<TileDoc>('GET', `${E}/tiles/${enc(id
 /** tile is the full tile object: missing keys are removed from the YAML. */
 export const putTile = (id: string, tile: TileObj, version: string) => call<Written>('PUT', `${E}/tiles/${enc(id)}`, { tile, version }, [D, version])
 export const createTile = (pos: Pos, tile: TileObj, version: string) => call<Written>('POST', `${E}/tiles`, { pos, tile, version }, [D, version])
+/** Appends to the end of the named group, adding group and page if missing (Pin). */
+export const appendTile = (at: { page: string; group: string }, tile: TileObj, version: string) =>
+  call<Written>('POST', `${E}/tiles`, { at, tile, version }, [D, version])
 /** pos.index is relative to the list after removing the tile. */
 export const moveTile = (id: string, pos: Pos, version: string) => call<Written>('POST', `${E}/tiles/${enc(id)}/move`, { pos, version }, [D, version])
 export const deleteTile = (id: string, version: string) => call<Written>('DELETE', `${E}/tiles/${enc(id)}?version=${enc(version)}`, undefined, [D, version])

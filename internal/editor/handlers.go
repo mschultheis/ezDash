@@ -65,6 +65,8 @@ func NewHandler(st *Store, log *slog.Logger, wrap func(http.Handler) http.Handle
 	route("PUT /api/editor/sources/{name}", a.putSource)
 	route("DELETE /api/editor/sources/{name}", a.deleteSource)
 
+	route("GET /api/editor/discovery", a.getDiscovery)
+
 	route("GET /api/editor/integrations", a.listIntegrations)
 	route("POST /api/editor/test", a.testTile)
 
@@ -290,6 +292,10 @@ func (a *api) putTile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if a.st.discoveredID(id) {
+		writeError(w, http.StatusConflict, errDiscoveredTile)
+		return
+	}
 	a.edit(w, r, dashboardFile, body.Version, http.StatusOK, func(doc []byte) ([]byte, error) {
 		return PutTile(doc, id, body.Tile)
 	})
@@ -297,20 +303,28 @@ func (a *api) putTile(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) createTile(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Pos     *posJSON       `json:"pos"`
+		Pos *posJSON `json:"pos"`
+		// At appends to the end of a group by name, creating the group
+		// and page if needed (pinning a discovered tile).
+		At *struct {
+			Page  string `json:"page"`
+			Group string `json:"group"`
+		} `json:"at"`
 		Tile    map[string]any `json:"tile"`
 		Version string         `json:"version"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	if body.Tile == nil || body.Pos == nil {
-		writeError(w, http.StatusBadRequest, "tile or pos missing")
+	if body.Tile == nil || (body.Pos == nil) == (body.At == nil) {
+		writeError(w, http.StatusBadRequest, "tile missing, or not exactly one of pos and at")
 		return
 	}
-	at := Pos{body.Pos.Page, body.Pos.Group, body.Pos.Index}
 	a.edit(w, r, dashboardFile, body.Version, http.StatusCreated, func(doc []byte) ([]byte, error) {
-		return InsertTile(doc, at, body.Tile)
+		if body.At != nil {
+			return AppendTileNamed(doc, body.At.Page, body.At.Group, body.Tile)
+		}
+		return InsertTile(doc, Pos{body.Pos.Page, body.Pos.Group, body.Pos.Index}, body.Tile)
 	})
 }
 
@@ -320,6 +334,10 @@ func (a *api) deleteTile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if a.st.discoveredID(id) {
+		writeError(w, http.StatusConflict, errDiscoveredTile)
+		return
+	}
 	a.edit(w, r, dashboardFile, version, http.StatusOK, func(doc []byte) ([]byte, error) {
 		return DeleteTile(doc, id)
 	})

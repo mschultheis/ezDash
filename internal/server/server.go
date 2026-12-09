@@ -201,6 +201,11 @@ type dTile struct {
 	Check     bool     `json:"check"`                // has an HTTP/TCP check (status dot); the target stays server-side
 	// Description is the one-line description of a discovered tile.
 	Description string `json:"description,omitempty"`
+	// Discovered is the source object of a discovered tile
+	// ("ingress media/jellyfin"), shown as a marker in edit mode; Stale
+	// marks one whose provider has been failing for discovery.stale_after.
+	Discovered string `json:"discovered,omitempty"`
+	Stale      bool   `json:"stale,omitempty"`
 }
 
 type dBind struct {
@@ -243,6 +248,7 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 					Series: binds(t.Series), Values: binds(t.Values),
 					Mobile: mobileJSON(t.Mobile), Keywords: keywordsJSON(t.Keywords),
 					Check: t.Check != nil, IconColor: t.IconColor, Description: t.Description,
+					Discovered: discoveredRef(t.Discovered), Stale: t.Stale,
 				})
 			}
 			dp.Groups = append(dp.Groups, dg)
@@ -250,6 +256,13 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 		d.Pages = append(d.Pages, dp)
 	}
 	return d
+}
+
+func discoveredRef(r *config.ObjectRef) string {
+	if r == nil {
+		return ""
+	}
+	return r.String()
 }
 
 // iconSettings reads the icon settings of the current config (reloads apply).

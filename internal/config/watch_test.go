@@ -308,3 +308,47 @@ func TestSetDiscoveredCopiesItems(t *testing.T) {
 	testutil.Eq(t, s.items[0].Check.HTTP, "https://one.home.example")
 	testutil.Eq(t, s.items[0].Title, "One")
 }
+
+func TestWatchingAndDiscovered(t *testing.T) {
+	dir := newDir(t)
+	s, err := NewStore(dir)
+	testutil.Require(t, err == nil, err)
+	select {
+	case <-s.Watching():
+		t.Fatal("watching before Watch")
+	default:
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	changed := make(chan *Config, 4)
+	go s.Watch(ctx, time.Hour, func(c *Config) { changed <- c }, nil)
+	select {
+	case <-s.Watching():
+	case <-time.After(2 * time.Second):
+		t.Fatal("Watching never closed")
+	}
+	// After Watching, a published snapshot reaches onChange.
+	s.SetDiscovered([]DiscoveredTile{discoveredItem("one", "One")})
+	select {
+	case c := <-changed:
+		testutil.Eq(t, titles(c.Pages[0].Groups[0]), []string{"One"})
+	case <-time.After(2 * time.Second):
+		t.Fatal("no change notification")
+	}
+	items, st := s.Discovered()
+	testutil.Eq(t, len(items), 1)
+	testutil.Eq(t, items[0].ID, "one")
+	testutil.Eq(t, len(st), 1)
+	testutil.Eq(t, st[0].State, DiscoveredStateTile)
+}
+
+func TestPinCheck(t *testing.T) {
+	d := DiscoveredTile{HealthRef: "docker:z2m"}
+	testutil.Eq(t, *d.PinCheck(), Check{Docker: "z2m"})
+	d.HealthRef = "k8s:media/jellyfin"
+	testutil.Eq(t, *d.PinCheck(), Check{Kubernetes: "media/jellyfin"})
+	d.Check = &Check{HTTP: "https://x.home.example"}
+	testutil.Eq(t, *d.PinCheck(), Check{HTTP: "https://x.home.example"})
+	d.Check, d.NoCheck = nil, true
+	testutil.Eq(t, d.PinCheck(), (*Check)(nil))
+}
