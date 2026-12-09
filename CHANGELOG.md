@@ -147,6 +147,7 @@ All notable changes to ezDash are listed here. The format follows
 - Contributing guide, code of conduct, security policy and templates
 - Publish the docs to GitHub Pages with Zensical
 - **readme:** Badges, AI setup prompt, release image tags and contributing
+- Changelog generated from Conventional Commits
 
 ### Build
 
@@ -155,3 +156,4 @@ All notable changes to ezDash are listed here. The format follows
 ### CI
 
 - GitHub Actions for tests, lint, images, releases, CodeQL and secret scans
+- **release:** Build Unix binaries only
