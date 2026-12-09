@@ -3,7 +3,8 @@
 # Title shown in the header and browser tab. Default: Home
 title: Home
 
-# Theme. Only "graphite" exists for now. Default: graphite
+# Theme: graphite (dark) or daylight (light), or {dark: ..., light: ...}.
+# See docs/theming.md. Default: graphite
 theme: graphite
 
 # How often tiles refresh when they do not set their own `interval`.

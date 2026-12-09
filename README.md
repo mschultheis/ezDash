@@ -1,68 +1,78 @@
 # ezDash
 
 ezDash is a small, self-hosted dashboard for homelabs. It shows live tiles
-(numbers, sparklines, graphs, up/down checks and links) in a Bento-style grid,
-fed from Prometheus-compatible sources and simple HTTP/TCP checks. It ships as a
-single Go binary with the Svelte frontend embedded, runs happily in a few tens
-of megabytes of RAM and works as a PWA on desktop and iPhone.
+(numbers, sparklines, graphs, up/down checks, lists and links) in a Bento-style
+grid and reads its data from Prometheus/VictoriaMetrics, Zabbix, Netdata, any
+JSON HTTP API or your own scripts.
 
-The goal is a dashboard you configure with a few readable YAML files and that
-still looks good without fiddling: one container, no database, no JavaScript
-build on your side.
+It ships as a single Go binary with the Svelte frontend embedded. It needs no
+database and runs in a few tens of megabytes of RAM. You configure it with
+three readable YAML files, either by hand or in the built-in editor.
 
-## Status
+## Features
 
-| Milestone | Scope | State |
-|-----------|-------|-------|
-| M1 | Prometheus / VictoriaMetrics source, HTTP/TCP checks, Bento UI (Graphite theme), live updates via SSE, PWA manifest | done |
-| M2 | History storage, `http` and `script` sources, `list` widget | planned |
-| M3 | Zabbix, Netdata, widget templates, service integrations | planned |
-| M4 | Login (proxy header + built-in), editor, version history, JSON schema | planned |
-| M5 | Full theming engine, PWA service worker, detail view, search, metrics, Homepage acceptance test | planned |
-
-> **M1: read-only, no login.** Anyone who can reach the port can see the
-> dashboard. Do not expose it to the internet; keep it on your LAN or behind a
-> VPN or an authenticating reverse proxy.
+- **Tiles:** `stat` (1–3 values with warn/crit thresholds and a sparkline),
+  `timeseries` graphs, `status` (HTTP/TCP up/down), `list` and `link`, all on
+  a responsive grid.
+- **Sources:** `prometheus` (also VictoriaMetrics), `zabbix`, `netdata`, `http`
+  (JSON with a JSONPath subset) and `script` (your own executable).
+- **Live updates** over Server-Sent Events, plus a built-in **history store**
+  so graphs survive restarts and sources without their own history still
+  get graphs.
+- **Widget templates:** reusable tiles with parameters. Ready-made ones exist
+  for Argo CD, Home Assistant, Longhorn, UniFi, MikroTik, FRITZ!Box, Grafana
+  alerts, Technitium, Tailscale, Netdata hosts, Zabbix hosts and more.
+- **Authentication:** trusted reverse-proxy headers (oauth2-proxy, Authelia,
+  Authentik), a built-in login, or deliberately none (`auth: { mode: none }`).
+  Viewers and editors are separate roles.
+- **Editor in the browser:** edit tiles, sources and files with validation,
+  secret checks and a version history with rollback. JSON schemas are
+  provided for editor completion.
+- **Views:**
+  - a compact phone view (tuned for iPhone Safari, installable as a PWA with
+    offline support);
+  - a kiosk mode for 7.8″/10.1″ rack and wall displays, with rotation, touch
+    and kiosk tokens;
+  - search, and light/dark themes with your own theme files and
+    `custom.css`.
+- **Operations:**
+  - `/metrics` for Prometheus;
+  - `/healthz` and `/readyz` probes;
+  - text or JSON logs with secret redaction;
+  - `ezdash check` to validate a config before you deploy it;
+  - a small Alpine-based container for amd64 and arm64 that runs as non-root
+    and includes `sh`, `curl` and `jq` for script sources.
 
 ## Quickstart
 
 ```sh
-docker run -p 8080:8080 -v ezdash:/config ghcr.io/mschultheis/ezdash
+docker run -p 8080:8080 -v ezdash:/config ghcr.io/mschultheis/ezdash:<tag>
 ```
 
-Open <http://localhost:8080>. On first start with an empty `/config` volume,
-ezDash writes an example configuration there (or copies it from `/seed` if you
-mount one). Edit the YAML files in the volume; changes are picked up live.
+Images are published with `main-<commit>` tags. Pick the newest one from the
+[package page](https://github.com/mschultheis/ezDash/pkgs/container/ezdash),
+or build your own with `just image-local`.
 
-The container runs as uid 65532. Named volumes (as above) work as-is; a host
-bind mount for `/config` must be owned by that uid
-(`sudo chown -R 65532:65532 ./config`).
+Open <http://localhost:8080>. On the first start with an empty `/config`
+volume, ezDash writes an example configuration there, or copies it from
+`/seed` if you mount one. Edit the YAML files and the dashboard picks the
+changes up live.
 
-A `compose.yaml` is in [`deploy/`](deploy/compose.yaml).
+There are also deployment examples:
+- Docker Compose: [`deploy/compose.yaml`](deploy/compose.yaml)
+- Kubernetes (kustomize): [`deploy/kubernetes`](deploy/kubernetes)
 
-## Configuration
+See [Getting started](docs/getting-started.md) for both.
 
-Three YAML files live in the config directory (`/config`, override with
-`EZDASH_CONFIG_DIR`).
-
-`ezdash.yaml` (optional):
-
-```yaml
-title: Home
-theme: graphite
-default_interval: 30s
-```
+## A first dashboard
 
 `sources.yaml`:
 
 ```yaml
 sources:
   vm:
-    type: prometheus          # also works with VictoriaMetrics
+    type: prometheus
     url: http://victoria-metrics:8428
-    # headers:
-    #   Authorization: Bearer ${EZDASH_SECRET_VM_TOKEN}
-    timeout: 10s
 ```
 
 `dashboard.yaml`:
@@ -71,164 +81,73 @@ sources:
 pages:
   - name: Home
     groups:
-      - name: Demo
+      - name: Cluster
         show_title: true
         tiles:
-          - title: ezDash
-            widget: link
-            size: s
-            href: https://github.com/mschultheis/ezdash
-
-          - title: ezDash health
-            widget: status
-            size: s
-            interval: 30s
-            check:
-              http: http://localhost:8080/healthz   # or: tcp: host:port
-
           - title: CPU
             widget: stat
-            size: m
             sparkline: true
             values:
               - label: CPU
                 source: vm
                 query: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100
                 unit: "%"
-                decimals: 0
                 warn: 80
                 crit: 95
                 max: 100
+
+          - title: Router
+            widget: status
+            size: s
+            check:
+              tcp: 192.168.1.1:443
 ```
 
-Sizes are `s` (2x1), `m` (2x2, default), `l` (4x2), `xl` (8x2). A `stat` tile
-shows 1 to 3 `values:`. A value turns amber above `warn` and red above `crit`
-(with `below: true`: below them). A `timeseries` tile takes `series:` (each
-with `label`, `source`, `query`) and `range:` (default `6h`). A tile `icon:` is
-1–2 characters or an emoji (named icon sets come later); without one the
-first letter of the title is shown. See the commented examples in
-[`examples/config`](examples/config) for every field.
-
-A complete real-world config (a homelab rebuild, checked with `ezdash check`)
-is in [`examples/homelab`](examples/homelab).
-
-Other environment variables: `EZDASH_SEED_DIR` (`/seed`), `EZDASH_SECRETS_DIR`
-(`/secrets`), `EZDASH_LISTEN` (`:8080`). Health endpoints: `/healthz` (liveness)
-and `/readyz` (readiness).
-
-## Secrets
-
-Never write secrets into the YAML files. Reference them instead:
-
-- `${EZDASH_SECRET_<NAME>}` reads the environment variable of that name.
-- `${file:<path>}` reads a file below the secrets directory (`/secrets`). The
-  path must be absolute and inside that directory, e.g. a file mounted at
-  `/secrets/vm_token` is referenced as `${file:/secrets/vm_token}`.
-
-Those are the only two forms. Secret values never appear in API responses, logs
-or error messages.
-
-## Authentication & editor
-
-Sign in via a trusted reverse proxy (oauth2-proxy, Authelia, Authentik) or a
-built-in login; editors change tiles, sources and files in the browser, with
-validation, secret-reference checks and a rollback history. Without
-authentication the dashboard is view-only. See
-[Authentication and editor](docs/auth-and-editor.md); `ezdash hash-password`
-creates the login hash, `ezdash schema -out DIR` (`just schema`) writes JSON
-schemas for editor completion.
-
-## Zabbix
-
-Source type `zabbix` reads item history (up to 48 h) and trends from the
-Zabbix JSON-RPC API. Create an API token in Zabbix and reference it as a secret:
-
-```yaml
-sources:
-  zbx:
-    type: zabbix
-    url: https://zabbix.example.com
-    token: ${EZDASH_SECRET_ZABBIX_TOKEN}
-```
-
-A query is `<host>:<item key>`, e.g. `nas01:system.cpu.util`; a `*` in the key
-searches for several items. See [docs/widget-templates.md](docs/widget-templates.md).
-
-## Netdata
-
-Source type `netdata` queries the Netdata v1 data API (`/api/v1/data`); the
-bearer `token` is optional:
-
-```yaml
-sources:
-  nd:
-    type: netdata
-    url: http://nas:19999
-```
-
-Queries are `chart` or `chart{dim1,dim2}`, optionally wrapped in `sum(...)`,
-`abs(...)` or `pct(...)`, e.g. `pct(system.ram{used})`. Values keep Netdata's
-chart units (`net.*` is kilobits/s). See
-[docs/widget-templates.md](docs/widget-templates.md).
-
-## Widget templates
-
-Instead of repeating sources and queries, a tile can use a template with
-parameters. Built-in templates are `netdata-host` and `zabbix-host`:
-
-```yaml
-- template: zabbix-host
-  params:
-    url: https://zabbix.example.com
-    token: ${EZDASH_SECRET_ZABBIX_TOKEN}
-    host: nas01
-```
-
-Your own templates go into `widgets/<name>.yaml` in the config directory. The
-file format, parameter rules and error messages are described in
-[docs/widget-templates.md](docs/widget-templates.md).
-
-## Kubernetes
-
-A ready-to-adapt example (Deployment, Service, PVC, hardened security context,
-probes) is in [`deploy/kubernetes`](deploy/kubernetes):
+Secrets never go into the YAML files. Reference them as
+`${EZDASH_SECRET_<NAME>}` (an environment variable) or as
+`${file:/secrets/<name>}` (a mounted file). Check a config before deploying
+it:
 
 ```sh
-kubectl kustomize deploy/kubernetes     # inspect
+ezdash check -config ./config
 ```
 
-Create your own Secret with `EZDASH_SECRET_*` keys (the Deployment references a
-placeholder named `ezdash-secrets`) and optionally a ConfigMap mounted at
-`/seed`. Because the config PVC is ReadWriteOnce, the Deployment uses the
-`Recreate` strategy with a single replica.
+## Security note
+
+Without a sign-in method, anyone who can reach the port can see the dashboard,
+and editing stays locked. In that case ezDash shows a banner. If you run it on
+a trusted home network on purpose, set `auth: { mode: none }` to hide the
+banner. Never expose an instance without authentication to the internet. See
+[Authentication and editor](docs/auth-and-editor.md).
+
+## Documentation
+
+All documentation lives in [`docs/`](docs/README.md):
+
+| Topic | Page |
+| --- | --- |
+| Installation (Docker, Compose, Kubernetes) | [Getting started](docs/getting-started.md) |
+| Config files, tiles, widgets, secrets | [Configuration](docs/configuration.md) |
+| Data sources | [Prometheus](docs/sources/prometheus.md), [Zabbix](docs/sources/zabbix.md), [Netdata](docs/sources/netdata.md), [HTTP](docs/sources/http.md), [Script](docs/sources/script.md), [JSONPath](docs/sources/jsonpath.md) |
+| Reusable tiles | [Widget templates](docs/widget-templates.md), [Integrations](docs/integrations.md) |
+| Sign-in, roles, editor, rollback | [Authentication and editor](docs/auth-and-editor.md) |
+| Phone, kiosk, look | [Mobile](docs/mobile.md), [Kiosk](docs/kiosk.md), [Theming](docs/theming.md) |
+| History store | [History](docs/history.md) |
+| Running it | [Operations](docs/operations.md) |
+| Hacking on ezDash | [Development](docs/development.md) |
 
 ## Development
 
 Requires Go 1.27, Node 26 and [just](https://github.com/casey/just).
 
 ```sh
-just dev     # fake Prometheus + Go server (examples/dev) + Vite dev server on :5173
+just dev     # fake data sources + Go server + Vite dev server on :5173
 just test    # go test -race, frontend tests, svelte-check
 just build   # frontend build + ./ezdash binary
-just schema  # write the JSON schemas to schema/
-just image   # multi-arch (amd64 + arm64) container build
 ```
 
-## Documentation
+Details: [Development](docs/development.md).
 
-- [Operations](docs/operations.md): environment variables, metrics, logs, proxies, volumes
-- [Integrations](docs/integrations.md): ready-made widget templates for common services
-- [Authentication and editor](docs/auth-and-editor.md): roles, proxy and login, editing, rollback
-- [Theming](docs/theming.md): theme files, `theme: {dark, light}`, `?theme=`, `custom.css`
-- [Kiosk](docs/kiosk.md): wall-display profiles, tokens, touch operation
-- [Mobile, search and offline](docs/mobile.md): compact view, `mobile:`, `keywords:`, PWA
+## License
 
-## History, http, script, list
-
-- [History](docs/history.md): on-disk time-series history behind graphs
-- [`list` widget](docs/widgets/list.md)
-- [`http` source](docs/sources/http.md)
-- [`script` source](docs/sources/script.md)
-- [JSONPath subset](docs/sources/jsonpath.md)
-
-License: not yet decided.
+Not decided yet. Until a license is added, all rights are reserved.

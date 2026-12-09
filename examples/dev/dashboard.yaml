@@ -246,7 +246,7 @@ pages:
             icon: 📘
             widget: link
             size: s
-            href: https://github.com/mschultheis/ezdash
+            href: https://github.com/mschultheis/ezDash
             mobile: { hide: true }
 
   - name: Netz

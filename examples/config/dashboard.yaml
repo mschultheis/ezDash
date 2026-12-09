@@ -12,7 +12,7 @@ pages:
           - title: ezDash         # text shown on the tile
             widget: link          # one of: stat, timeseries, status, link
             size: s               # s=2x1, m=2x2 (default), l=4x2, xl=8x2, or "WxH"
-            href: https://github.com/mschultheis/ezdash  # target of the click
+            href: https://github.com/mschultheis/ezDash  # target of the click
             icon: GH              # optional: 1-2 characters or an emoji (named icon sets come later)
 
           # status tile: shows up/down for a check.

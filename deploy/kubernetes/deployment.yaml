@@ -21,7 +21,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ezdash
-          image: ghcr.io/mschultheis/ezdash:latest
+          image: ghcr.io/mschultheis/ezdash:main-20f46c95  # pick the newest main-<commit> tag
           ports:
             - name: http
               containerPort: 8080

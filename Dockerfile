@@ -26,7 +26,7 @@ RUN mkdir -p /out/config
 FROM alpine:3.25.0
 LABEL org.opencontainers.image.title="ezDash" \
       org.opencontainers.image.description="Homelab dashboard with live tiles from Prometheus/VictoriaMetrics, HTTP/JSON APIs and scripts, and health checks" \
-      org.opencontainers.image.source="https://github.com/mschultheis/ezdash"
+      org.opencontainers.image.source="https://github.com/mschultheis/ezDash"
 RUN apk add --no-cache tini curl jq \
  && addgroup -g 65532 -S nonroot \
  && adduser -u 65532 -S -G nonroot -H nonroot

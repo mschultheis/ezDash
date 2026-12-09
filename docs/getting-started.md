@@ -1,0 +1,83 @@
+# Getting started
+
+ezDash is one binary with the web UI built in. The easiest way to run it is
+the container image `ghcr.io/mschultheis/ezdash`. Images are tagged
+`main-<commit>`. Pick the newest tag from the
+[package page](https://github.com/mschultheis/ezDash/pkgs/container/ezdash).
+
+## Docker
+
+```sh
+docker run -d --name ezdash -p 8080:8080 \
+  -v ezdash:/config \
+  ghcr.io/mschultheis/ezdash:<tag>
+```
+
+Open <http://localhost:8080>.
+
+- **First start.** If `/config` is empty, ezDash copies the config from
+  `/seed` when you mount one. Otherwise it writes the commented example from
+  [`examples/config`](../examples/config).
+- **Live reload.** Edits to the YAML files apply without a restart. If a file
+  is invalid, the previous config stays active and the error is logged.
+- **Volume ownership.** The container runs as uid 65532. Named volumes work
+  as they are. A host bind mount for `/config` must be owned by that uid:
+  `sudo chown -R 65532:65532 ./config`.
+
+## Docker Compose
+
+[`deploy/compose.yaml`](../deploy/compose.yaml) is a commented starting
+point. It covers the config volume, secrets as environment variables or
+files, and the optional metrics listener.
+
+```sh
+docker compose -f deploy/compose.yaml up -d
+```
+
+## Kubernetes
+
+[`deploy/kubernetes`](../deploy/kubernetes) is a kustomize base with these
+parts:
+- Deployment, Service and PVC;
+- a hardened security context and probes;
+- an example NetworkPolicy and ServiceMonitor (both optional).
+
+```sh
+kubectl kustomize deploy/kubernetes     # inspect
+kubectl apply -k deploy/kubernetes
+```
+
+The Deployment references a Secret named `ezdash-secrets` for the
+`EZDASH_SECRET_*` variables. Create it yourself, for example with a secret
+operator. The config PVC is ReadWriteOnce, so the Deployment runs one replica
+with the `Recreate` strategy. To ship a config with the deployment, mount a
+ConfigMap at `/seed`. It is copied only into an empty config volume.
+
+## From source
+
+```sh
+just build                 # builds web/dist and ./ezdash
+EZDASH_CONFIG_DIR=./config ./ezdash
+```
+
+Requires Go 1.27, Node 26 and [just](https://github.com/casey/just). See
+[Development](development.md).
+
+## Next steps
+
+1. Add your data sources in `sources.yaml`. See
+   [Configuration](configuration.md#sourcesyaml) and the
+   [source pages](README.md#data).
+2. Build pages and tiles in `dashboard.yaml`, or use a
+   [widget template](widget-templates.md) for a common service.
+3. Validate before you deploy:
+
+   ```sh
+   ezdash check -config ./config
+   ```
+
+   Add `-allow-missing-secrets` on a machine where the `EZDASH_SECRET_*`
+   variables are not set.
+4. Decide on sign-in. See [Authentication and editor](auth-and-editor.md).
+   Without it, the dashboard is view-only and open to everyone who can reach
+   it.
