@@ -30,6 +30,8 @@ export interface TileDef {
   check?: boolean
   /** overrides the dashboard icon_style for this tile */
   icon_color?: 'mono' | 'brand'
+  /** one-line description (discovered tiles only) */
+  description?: string
 }
 
 export interface Group {

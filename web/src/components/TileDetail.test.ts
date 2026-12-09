@@ -72,6 +72,12 @@ test('renders a modal dialog with open link, values and check latency', () => {
   unmount(app)
 })
 
+test('shows the description of a discovered tile', () => {
+  const { app, dialog } = open({ tile: { ...tile, description: 'Movies and shows' } })
+  expect(dialog.querySelector('.desc')?.textContent).toBe('Movies and shows')
+  unmount(app)
+})
+
 test('Esc closes', () => {
   const { app, onclose } = open()
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))

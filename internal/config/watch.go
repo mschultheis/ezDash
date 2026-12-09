@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,9 +19,10 @@ type Store struct {
 	dir  string
 	last map[string]fileSig // snapshot at last load attempt; only Watch uses it after NewStore
 
-	// pub serializes merging and publishing, so onChange sees configs in
-	// the order they were stored.
-	pub sync.Mutex
+	// pub serializes merging and storing; logged (guarded by pub) holds
+	// the logged state per discovered item, so each change logs once.
+	pub    sync.Mutex
+	logged map[string]string
 
 	mu       sync.RWMutex
 	file     *Config // last valid config from the files alone
@@ -29,6 +31,10 @@ type Store struct {
 	items    []DiscoveredTile
 	status   []DiscoveredStatus
 	onChange func(*Config) // set by Watch
+	// gen counts stored configs, delivered the last one passed to
+	// onChange; delivering is set while one goroutine runs onChange.
+	gen, delivered uint64
+	delivering     bool
 }
 
 // NewStore loads dir once; it fails if there is no valid initial config.
@@ -52,17 +58,29 @@ func (s *Store) Current() (*Config, error) {
 
 // SetDiscovered replaces the discovered tiles, merges them with the last
 // valid file config and publishes the result through Watch's onChange.
-// Without a valid file config the items are kept for the first one.
+// Without a valid file config the items are kept for the first one. It may
+// be called from onChange: the new config is then delivered after that
+// callback returns.
 func (s *Store) SetDiscovered(items []DiscoveredTile) {
+	cp := make([]DiscoveredTile, len(items))
+	for i, d := range items {
+		d.Params = maps.Clone(d.Params)
+		if d.Check != nil {
+			ch := *d.Check
+			d.Check = &ch
+		}
+		cp[i] = d
+	}
 	s.pub.Lock()
-	defer s.pub.Unlock()
 	s.mu.Lock()
-	s.items = slices.Clone(items)
+	s.items = cp
 	file := s.file
 	s.mu.Unlock()
 	if file != nil {
-		s.publish(file, false)
+		s.store(file, false)
 	}
+	s.pub.Unlock()
+	s.deliver()
 }
 
 // DiscoveryStatus returns the merge result of every discovered tile of the
@@ -73,31 +91,72 @@ func (s *Store) DiscoveryStatus() []DiscoveredStatus {
 	return slices.Clone(s.status)
 }
 
-// publish merges file with the current items, stores the result and calls
-// onChange. reloaded clears the load error. The caller holds s.pub.
-func (s *Store) publish(file *Config, reloaded bool) {
+// store merges file with the current items and stores the result as the
+// current config; reloaded clears the load error. The caller holds s.pub
+// and calls deliver after releasing it.
+func (s *Store) store(file *Config, reloaded bool) {
 	s.mu.RLock()
 	items := s.items
 	s.mu.RUnlock()
 	c, st := file, []DiscoveredStatus(nil)
 	if len(items) > 0 {
 		c, st = MergeDiscovered(file, s.dir, secrets.FromEnv(), items)
-		for _, x := range st {
-			if x.State == DiscoveredStateSkipped {
-				log.Printf("discovery: %s: skipped: %s", x.Ref, x.Error)
-			}
-		}
 	}
+	s.logChanges(st)
 	s.mu.Lock()
 	s.file, s.cfg, s.status = file, c, st
 	if reloaded {
 		s.err = nil
 	}
-	cb := s.onChange
+	s.gen++
 	s.mu.Unlock()
-	if cb != nil {
-		cb(c)
+}
+
+// logChanges logs skipped and overridden items whose state changed since
+// the last merge. The caller holds s.pub.
+func (s *Store) logChanges(st []DiscoveredStatus) {
+	next := make(map[string]string, len(st))
+	for _, x := range st {
+		if x.State == DiscoveredStateTile {
+			continue
+		}
+		key, val := x.Ref.String()+"\x00"+x.ID, x.State+"\x00"+x.Error
+		next[key] = val
+		if s.logged[key] == val {
+			continue
+		}
+		if x.State == DiscoveredStateSkipped {
+			log.Printf("discovery: %s: skipped: %s", x.Ref, x.Error)
+		} else {
+			log.Printf("discovery: %s: id %q is defined in dashboard.yaml, discovered tile ignored", x.Ref, x.ID)
+		}
 	}
+	s.logged = next
+}
+
+// deliver passes the newest stored config to onChange unless it already
+// got it. Only one goroutine runs onChange at a time, so configs arrive in
+// store order; intermediate configs stored meanwhile are skipped. onChange
+// runs without any Store lock held.
+func (s *Store) deliver() {
+	s.mu.Lock()
+	if s.delivering {
+		s.mu.Unlock()
+		return
+	}
+	s.delivering = true
+	for s.gen > s.delivered {
+		c, cb := s.cfg, s.onChange
+		s.delivered = s.gen
+		if cb == nil {
+			continue
+		}
+		s.mu.Unlock()
+		cb(c)
+		s.mu.Lock()
+	}
+	s.delivering = false
+	s.mu.Unlock()
 }
 
 type fileSig struct {
@@ -133,8 +192,11 @@ func sameSnapshot(a, b map[string]fileSig) bool {
 
 // Watch polls the *.yaml files in the config dir every `every` and reloads
 // when a file changed, was added or removed. A failed reload keeps the old
-// config and records the error. onChange (may be nil) is called only after a
-// successful reload; onError (may be nil) is called after every failed
+// config and records the error. onChange (may be nil) is called after a
+// successful reload and after SetDiscovered changed the config, with the
+// merged config, never with a Store lock held and never concurrently with
+// itself (configs stored while it runs are coalesced into the newest);
+// onError (may be nil) is called after every failed
 // reload, including repeats of the same error, so callers can count failures
 // and de-duplicate notifications themselves. Reloads only happen when files
 // change, so there is no call per poll. Watch returns when ctx is done.
@@ -143,7 +205,7 @@ func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*C
 		every = 2 * time.Second
 	}
 	s.mu.Lock()
-	s.onChange = onChange
+	s.onChange, s.delivered = onChange, s.gen
 	s.mu.Unlock()
 	last := s.last
 	t := time.NewTicker(every)
@@ -172,7 +234,8 @@ func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*C
 		}
 		log.Printf("config reloaded")
 		s.pub.Lock()
-		s.publish(c, true)
+		s.store(c, true)
 		s.pub.Unlock()
+		s.deliver()
 	}
 }

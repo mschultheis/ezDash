@@ -38,6 +38,20 @@ tile:
     - { label: Up, source: api, query: "/status $.up" }
 `
 
+// globTemplate reads whatever source its param names.
+const globTemplate = `ezdash_template: 1
+params:
+  src: { required: true }
+tile:
+  title: Glob
+  widget: stat
+  values: [ { label: up, source: "{{src}}", query: up } ]
+`
+
+const discoverySources = `sources:
+  secure: { type: prometheus, url: "http://prom.home.example", headers: { Authorization: "${EZDASH_SECRET_PROM}" } }
+`
+
 const discoveryEzdash = `discovery:
   secrets:
     allow:
@@ -66,11 +80,12 @@ func discoveryBase(t *testing.T) (string, *Config) {
 	t.Helper()
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "ezdash.yaml"), discoveryEzdash)
-	writeFile(t, filepath.Join(dir, "sources.yaml"), "sources: {}\n")
+	writeFile(t, filepath.Join(dir, "sources.yaml"), discoverySources)
 	writeFile(t, filepath.Join(dir, "dashboard.yaml"), discoveryDashboard)
 	testutil.Require(t, os.Mkdir(filepath.Join(dir, "widgets"), 0o755) == nil)
 	writeFile(t, filepath.Join(dir, "widgets", "svc.yaml"), svcTemplate)
 	writeFile(t, filepath.Join(dir, "widgets", "other.yaml"), otherTemplate)
+	writeFile(t, filepath.Join(dir, "widgets", "glob.yaml"), globTemplate)
 	c, err := LoadWith(dir, testResolver(t))
 	testutil.Require(t, err == nil, err)
 	return dir, c
@@ -127,7 +142,7 @@ func TestDashboardWins(t *testing.T) {
 
 func TestAppendToExistingGroup(t *testing.T) {
 	d := link(refMedia, "svc", "Svc")
-	d.Page, d.Group, d.Stale = "Media", "Streaming", true
+	d.Page, d.Group, d.Stale, d.Description = "Media", "Streaming", true, "Movies and shows"
 	base, c, st := merge(t, d)
 	testutil.Eq(t, st[0].State, "tile")
 	testutil.Eq(t, st[0].Stale, true)
@@ -136,6 +151,7 @@ func TestAppendToExistingGroup(t *testing.T) {
 	testutil.Eq(t, got.Widget, "link")
 	testutil.Eq(t, *got.Discovered, refMedia)
 	testutil.Eq(t, got.Stale, true)
+	testutil.Eq(t, got.Description, "Movies and shows")
 	// The base config is untouched.
 	testutil.Eq(t, titles(base.Pages[1].Groups[0]), []string{"B"})
 }
@@ -233,7 +249,7 @@ func TestDiscoveredSecretAllowed(t *testing.T) {
 		if tc.key != "" {
 			testutil.Eq(t, len(sourcesWith(c, tc.key)), 1)
 		}
-		testutil.Eq(t, len(base.Sources), 0)
+		testutil.Eq(t, len(base.Sources), 1)
 	}
 }
 
@@ -248,7 +264,7 @@ func TestDiscoveredSecretHostNotAllowed(t *testing.T) {
 		_, c, st := merge(t, svcTile(refMedia, tc.url, tc.key))
 		testutil.Require(t, st[0].State == "skipped", tc.url, " ", tc.key, " not skipped")
 		testutil.Require(t, findTile(c, "svc") == nil)
-		testutil.Eq(t, len(sourcesWith(c, "${EZDASH_SECRET_")), 0)
+		testutil.Eq(t, len(sourcesWith(c, "${EZDASH_SECRET_KEY}")), 0)
 	}
 	// The host check follows the source URL, whatever the template calls
 	// its URL param.
@@ -257,17 +273,65 @@ func TestDiscoveredSecretHostNotAllowed(t *testing.T) {
 	_, c, st := merge(t, d)
 	testutil.Require(t, st[0].State == "skipped", "evil base accepted")
 	testutil.Require(t, strings.Contains(st[0].Error, "evil.example"), st[0].Error)
-	testutil.Eq(t, len(sourcesWith(c, "${EZDASH_SECRET_")), 0)
+	testutil.Eq(t, len(sourcesWith(c, "${EZDASH_SECRET_KEY}")), 0)
 	d.Params["base"] = "http://svc.home.example"
 	_, _, st = merge(t, d)
 	testutil.Require(t, st[0].State == "tile", st[0].Error)
+}
+
+func TestDiscoveredGlobalSourceRejected(t *testing.T) {
+	d := DiscoveredTile{Ref: refMedia, ID: "g", Title: "G", Template: "glob", Params: map[string]string{"src": "secure"}}
+	_, c, st := merge(t, d)
+	testutil.Eq(t, st[0].State, "skipped")
+	testutil.Require(t, strings.Contains(st[0].Error, "own sources") && strings.Contains(st[0].Error, `"secure"`), st[0].Error)
+	testutil.Require(t, findTile(c, "g") == nil)
+
+	// Nor the implicit source of another tile.
+	a := svcTile(refMedia, "http://svc.home.example", "${EZDASH_SECRET_KEY}")
+	dir, base := discoveryBase(t)
+	c, st = MergeDiscovered(base, dir, testResolver(t), []DiscoveredTile{a})
+	testutil.Eq(t, st[0].State, "tile")
+	implicit := sourcesWith(c, "${EZDASH_SECRET_KEY}")[0]
+	d.Params["src"] = implicit
+	_, st = MergeDiscovered(c, dir, testResolver(t), []DiscoveredTile{d})
+	testutil.Eq(t, st[0].State, "skipped")
+}
+
+func TestDiscoveredSourceCollision(t *testing.T) {
+	dir, base := discoveryBase(t)
+	d := svcTile(refCtr, "http://svc.home.example", "${EZDASH_SECRET_ANY}")
+	c, st := MergeDiscovered(base, dir, testResolver(t), []DiscoveredTile{d})
+	testutil.Eq(t, st[0].State, "tile")
+	name := sourcesWith(c, "${EZDASH_SECRET_ANY}")[0]
+
+	// An existing source under the same name but with other content (a
+	// crafted hash collision) must not be replaced.
+	seeded := SourceConfig{Name: name, Type: "http", URL: "http://dash.home.example", Token: "${EZDASH_SECRET_DASH}"}
+	base.Sources[name] = seeded
+	c, st = MergeDiscovered(base, dir, testResolver(t), []DiscoveredTile{d})
+	testutil.Eq(t, st[0].State, "skipped")
+	testutil.Require(t, strings.Contains(st[0].Error, "collides"), st[0].Error)
+	testutil.Eq(t, c.Sources[name], seeded)
+
+	// An identical source (same template and params) is shared.
+	base.Sources[name] = c2Source(t, dir, d)
+	_, st = MergeDiscovered(base, dir, testResolver(t), []DiscoveredTile{d})
+	testutil.Eq(t, st[0].State, "tile")
+}
+
+// c2Source returns the implicit source d produces on its own.
+func c2Source(t *testing.T, dir string, d DiscoveredTile) SourceConfig {
+	t.Helper()
+	_, base := discoveryBase(t)
+	c, _ := MergeDiscovered(base, dir, testResolver(t), []DiscoveredTile{d})
+	return c.Sources[sourcesWith(c, "${EZDASH_SECRET_ANY}")[0]]
 }
 
 func TestDiscoveredSecretNamespaceNotAllowed(t *testing.T) {
 	for _, ref := range []ObjectRef{refOther, refCtr} {
 		_, c, st := merge(t, svcTile(ref, "http://svc.home.example", "${EZDASH_SECRET_KEY}"))
 		testutil.Require(t, st[0].State == "skipped", ref.String(), " not skipped")
-		testutil.Eq(t, len(sourcesWith(c, "${EZDASH_SECRET_")), 0)
+		testutil.Eq(t, len(sourcesWith(c, "${EZDASH_SECRET_KEY}")), 0)
 	}
 }
 
@@ -297,6 +361,17 @@ func TestDiscoveredNamespaceLimit(t *testing.T) {
 	_, st := MergeDiscovered(base, dir, testResolver(t), []DiscoveredTile{link(refOther, "o", "O"), link(refMedia, "m", "M")})
 	testutil.Eq(t, st[0].State, "skipped")
 	testutil.Eq(t, st[1].State, "tile")
+}
+
+func TestAllowHostValidation(t *testing.T) {
+	for _, h := range []string{"svc.home.example", "svc", "SVC.Home.Example:8443", "192.0.2.1", "192.0.2.1:80",
+		"2001:db8::1", "[2001:db8::1]", "[2001:db8::1]:8443", "jellyfin.media.svc"} {
+		testutil.Require(t, checkAllowHost(h) == nil, h, ": ", checkAllowHost(h))
+	}
+	for _, h := range []string{"", "*.home.example", "*", "bücher.home.example", "svc.home.example.", "svc:", "svc:0",
+		"svc:99999", "svc:+80", "a:b:c", "[192.0.2.1]", "[svc]", "http://svc", "svc/x", "user@svc", "-svc", "svc_1"} {
+		testutil.Require(t, checkAllowHost(h) != nil, h, " accepted")
+	}
 }
 
 func TestDiscoverySettings(t *testing.T) {
@@ -334,6 +409,10 @@ func TestDiscoverySettings(t *testing.T) {
 		"discovery: { secrets: { allow: [ { secret: EZDASH_SECRET_KEY } ] } }",
 		"discovery: { secrets: { allow: [ { secret: EZDASH_SECRET_KEY, hosts: [\"http://a\"] } ] } }",
 		"discovery: { unknown: 1 }",
+		"discovery: { kubernetes: { namespaces: [Media] } }",
+		"discovery: { kubernetes: { namespaces: [a.b] } }",
+		"discovery: { secrets: { allow: [ { secret: EZDASH_SECRET_KEY, hosts: [a], namespaces: [\"x y\"] } ] } }",
+		"discovery: { secrets: { allow: [ { secret: EZDASH_SECRET_KEY, hosts: [a], namespaces: [\"*\"] } ] } }",
 	} {
 		writeFile(t, filepath.Join(dir, "ezdash.yaml"), bad+"\n")
 		_, err := LoadSettings(dir, testResolver(t))

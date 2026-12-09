@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net"
 	"net/url"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -35,6 +36,10 @@ var KubeKinds = []string{"ingress", "ingressroute", "service"}
 var (
 	secretEnvName = regexp.MustCompile(`^EZDASH_SECRET_[A-Za-z0-9_]+$`)
 	anyRefRe      = regexp.MustCompile(`\$\{[^}]*\}`)
+	digitsRe      = regexp.MustCompile(`^[0-9]+$`)
+	hostNameRe    = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$`)
+	// namespaceRe is a Kubernetes namespace name (DNS label).
+	namespaceRe = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 )
 
 type rawDiscovery struct {
@@ -83,10 +88,8 @@ func buildDiscovery(r rawDiscovery) (Discovery, error) {
 			return d, fmt.Errorf("%s%s: %w", pre, f.key, err)
 		}
 	}
-	for _, ns := range d.Kubernetes.Namespaces {
-		if ns == "" || strings.ContainsAny(ns, "./ \t") {
-			return d, fmt.Errorf("%skubernetes.namespaces: invalid namespace %q", pre, ns)
-		}
+	if err := checkNamespaces(d.Kubernetes.Namespaces); err != nil {
+		return d, fmt.Errorf("%skubernetes.namespaces: %w", pre, err)
 	}
 	d.Kubernetes.Kinds = r.Kubernetes.Kinds
 	if len(d.Kubernetes.Kinds) == 0 {
@@ -122,22 +125,44 @@ func buildDiscovery(r rawDiscovery) (Discovery, error) {
 				return d, fmt.Errorf("%shosts: %q: %w", p, h, err)
 			}
 		}
+		if err := checkNamespaces(a.Namespaces); err != nil {
+			return d, fmt.Errorf("%snamespaces: %w", p, err)
+		}
 		d.Allow = append(d.Allow, SecretAllow{Secret: a.Secret, Hosts: a.Hosts, Namespaces: a.Namespaces})
 	}
 	return d, nil
 }
 
-// checkAllowHost accepts a bare host name or IP, or host:port.
-func checkAllowHost(h string) error {
-	if h == "" || strings.ContainsAny(h, "/@?# \t") {
-		return errors.New("must be a host or host:port, without scheme or path")
-	}
-	if _, port, err := net.SplitHostPort(h); err == nil {
-		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-			return errors.New("invalid port")
+// checkNamespaces accepts Kubernetes namespace names only.
+func checkNamespaces(nss []string) error {
+	for _, ns := range nss {
+		if !namespaceRe.MatchString(ns) {
+			return fmt.Errorf("invalid namespace %q", ns)
 		}
 	}
 	return nil
+}
+
+// checkAllowHost accepts an ASCII host name, an IP address (IPv6 bare or in
+// brackets) or either with :port. Wildcards, non-ASCII names and anything
+// else that could never match a URL host are rejected.
+func checkAllowHost(h string) error {
+	host := h
+	if hp, port, err := net.SplitHostPort(h); err == nil {
+		if n, err := strconv.Atoi(port); err != nil || !digitsRe.MatchString(port) || n < 1 || n > 65535 {
+			return errors.New("invalid port")
+		}
+		host = hp
+	} else if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") {
+		host = h[1 : len(h)-1]
+		if ip := net.ParseIP(host); ip == nil || ip.To4() != nil {
+			return errors.New("brackets are only for IPv6 addresses")
+		}
+	}
+	if net.ParseIP(host) != nil || hostNameRe.MatchString(host) {
+		return nil
+	}
+	return errors.New("must be a host name (ASCII letters, digits, '-' and '.'), an IP address, or either with :port; no scheme, path or wildcard")
 }
 
 // hostAllowed reports whether u's host matches one of hosts: host names
@@ -364,9 +389,22 @@ func buildDiscovered(c *Config, dir string, r secrets.Resolver, d DiscoveredTile
 			return Tile{}, err
 		}
 	}
-	view := &Config{Settings: c.Settings, Sources: maps.Clone(c.Sources)}
-	maps.Copy(view.Sources, own.Sources)
-	t, err := buildTile(view, rt, d.ID)
+	// Bindings may only read the tile's own implicit sources: a label
+	// author must not reach a (credentialed) source of sources.yaml or of
+	// another tile, e.g. through a template param used as source name.
+	for _, b := range slices.Concat(rt.Values, rt.Series) {
+		if _, ok := own.Sources[b.Source]; !ok {
+			return Tile{}, fmt.Errorf("discovered tiles may only use their template's own sources, not %q", b.Source)
+		}
+	}
+	// Implicit source names carry a short hash; a crafted tile could
+	// collide with an existing source and replace it.
+	for _, name := range sortedKeys(own.Sources) {
+		if old, ok := c.Sources[name]; ok && !reflect.DeepEqual(old, own.Sources[name]) {
+			return Tile{}, fmt.Errorf("source %q collides with an existing source", name)
+		}
+	}
+	t, err := buildTile(own, rt, d.ID)
 	if err != nil && d.Template != "" {
 		err = fmt.Errorf("template %q: %w", d.Template, err)
 	}
@@ -375,7 +413,7 @@ func buildDiscovered(c *Config, dir string, r secrets.Resolver, d DiscoveredTile
 	}
 	maps.Copy(c.Sources, own.Sources)
 	ref := d.Ref
-	t.Discovered, t.Stale = &ref, d.Stale
+	t.Discovered, t.Stale, t.Description = &ref, d.Stale, d.Description
 	return t, nil
 }
 

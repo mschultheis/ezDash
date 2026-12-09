@@ -219,6 +219,9 @@
     </header>
 
     <div class="body">
+      {#if tile.description}
+        <p class="muted desc">{tile.description}</p>
+      {/if}
       {#if tile.widget !== 'link'}
         <p class="status">
           <span class="dot {status}" aria-hidden="true"></span>
@@ -358,6 +361,10 @@
   }
   .muted {
     color: var(--ez-muted);
+  }
+  .desc {
+    margin: 0 0 var(--ez-space-2);
+    overflow-wrap: anywhere;
   }
   .err {
     color: var(--ez-bad);

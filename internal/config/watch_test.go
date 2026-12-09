@@ -1,7 +1,9 @@
 package config
 
 import (
+	"bytes"
 	"context"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -229,4 +231,80 @@ func TestSetDiscoveredKeepsLoadError(t *testing.T) {
 	c, err := s.Current()
 	testutil.Require(t, c == nil && err != nil, "degraded store changed")
 	testutil.Eq(t, len(s.DiscoveryStatus()), 0)
+}
+
+func startWatch(t *testing.T, s *Store, onChange func(*Config)) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go s.Watch(ctx, time.Hour, onChange, nil)
+	deadline := time.Now().Add(2 * time.Second)
+	for !s.hasOnChange() {
+		testutil.Require(t, time.Now().Before(deadline), "Watch never registered onChange")
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestSetDiscoveredFromOnChange(t *testing.T) {
+	s, err := NewStore(newDir(t))
+	testutil.Require(t, err == nil, err)
+	got := make(chan []string, 4)
+	var calls int
+	startWatch(t, s, func(c *Config) {
+		calls++
+		var ts []string
+		if len(c.Pages[0].Groups) > 0 {
+			ts = titles(c.Pages[0].Groups[0])
+		}
+		got <- ts
+		if calls == 1 {
+			s.SetDiscovered([]DiscoveredTile{discoveredItem("two", "Two")}) // must not deadlock
+		}
+	})
+	done := make(chan struct{})
+	go func() { s.SetDiscovered([]DiscoveredTile{discoveredItem("one", "One")}); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("SetDiscovered from onChange deadlocked")
+	}
+	testutil.Eq(t, <-got, []string{"One"})
+	testutil.Eq(t, <-got, []string{"Two"})
+	c, _ := s.Current()
+	testutil.Eq(t, titles(c.Pages[0].Groups[0]), []string{"Two"})
+}
+
+func TestDiscoveryLogsOncePerChange(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	s, err := NewStore(newDir(t))
+	testutil.Require(t, err == nil, err)
+	bad := DiscoveredTile{Ref: ObjectRef{Provider: ProviderDocker, Kind: "container", Name: "bad"}, ID: "bad", Title: "Bad", Template: "no-such"}
+	items := []DiscoveredTile{bad, discoveredItem("one", "One")}
+	s.SetDiscovered(items)
+	s.SetDiscovered(items)
+	s.SetDiscovered(append(items, discoveredItem("two", "Two")))
+	testutil.Eq(t, strings.Count(buf.String(), "container bad: skipped"), 1)
+	s.SetDiscovered(items[1:])
+	s.SetDiscovered(items)
+	testutil.Eq(t, strings.Count(buf.String(), "container bad: skipped"), 2)
+}
+
+func TestSetDiscoveredCopiesItems(t *testing.T) {
+	s, err := NewStore(newDir(t))
+	testutil.Require(t, err == nil, err)
+	d := discoveredItem("one", "One")
+	d.Params = map[string]string{"a": "1"}
+	d.Check = &Check{HTTP: "https://one.home.example"}
+	items := []DiscoveredTile{d}
+	s.SetDiscovered(items)
+	items[0].Params["a"] = "2"
+	items[0].Check.HTTP = "https://evil.example"
+	items[0].Title = "Changed"
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	testutil.Eq(t, s.items[0].Params["a"], "1")
+	testutil.Eq(t, s.items[0].Check.HTTP, "https://one.home.example")
+	testutil.Eq(t, s.items[0].Title, "One")
 }

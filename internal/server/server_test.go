@@ -468,6 +468,15 @@ func TestDashboardIconFields(t *testing.T) {
 	testutil.Require(t, strings.Contains(body, `"icon_color":"mono"`), body)
 }
 
+func TestDashboardDescription(t *testing.T) {
+	cfg := testConfig()
+	cfg.Pages[0].Groups[0].Tiles[1].Description = "Movies and shows"
+	ts := newTestServer(t, newFakeEngine(), fakeStore{cfg: cfg}, testStatic)
+	_, body := get(t, ts.URL+"/api/dashboard")
+	testutil.Require(t, strings.Contains(body, `"description":"Movies and shows"`), body)
+	testutil.Eq(t, strings.Count(body, `"description"`), 1)
+}
+
 func TestIconRoute(t *testing.T) {
 	ts := newTestServer(t, newFakeEngine(), fakeStore{cfg: testConfig()}, testStatic)
 	resp, _ := get(t, ts.URL+"/api/icons/grafana")

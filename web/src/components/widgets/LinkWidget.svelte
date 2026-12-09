@@ -12,6 +12,9 @@
   const host = $derived(link ? new URL(link).host : '')
 </script>
 
+{#if tile.description}
+  <p class="desc">{tile.description}</p>
+{/if}
 {#if link}
   <a class="link-w" href={link} target="_blank" rel="noopener" aria-label={S.openLink(tile.title)}>
     <span class="host">{host}</span><span class="arrow" aria-hidden="true">↗</span>
@@ -40,6 +43,13 @@
     .link-w:hover {
       color: var(--ez-text);
     }
+  }
+  .desc {
+    margin: 0 0 2px;
+    color: var(--ez-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .host {
     overflow: hidden;

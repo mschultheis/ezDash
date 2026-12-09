@@ -69,6 +69,9 @@ type Tile struct {
 	// longer than discovery.stale_after.
 	Discovered *ObjectRef
 	Stale      bool
+	// Description is a one-line description; only discovered tiles have
+	// one (dashboard.yaml has no description key).
+	Description string
 }
 
 type Size struct{ W, H int }

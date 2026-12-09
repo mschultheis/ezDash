@@ -199,6 +199,8 @@ type dTile struct {
 	Keywords  []string `json:"keywords"`
 	IconColor string   `json:"icon_color,omitempty"` // mono | brand; "" = dashboard icon_style
 	Check     bool     `json:"check"`                // has an HTTP/TCP check (status dot); the target stays server-side
+	// Description is the one-line description of a discovered tile.
+	Description string `json:"description,omitempty"`
 }
 
 type dBind struct {
@@ -240,7 +242,7 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 					Range:  int64(t.Range / time.Second),
 					Series: binds(t.Series), Values: binds(t.Values),
 					Mobile: mobileJSON(t.Mobile), Keywords: keywordsJSON(t.Keywords),
-					Check: t.Check != nil, IconColor: t.IconColor,
+					Check: t.Check != nil, IconColor: t.IconColor, Description: t.Description,
 				})
 			}
 			dp.Groups = append(dp.Groups, dg)
