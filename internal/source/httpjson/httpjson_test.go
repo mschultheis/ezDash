@@ -335,3 +335,19 @@ func TestErrorClassesNoSecrets(t *testing.T) {
 		})
 	}
 }
+
+func TestEmptyMultiValuedIsNotAnError(t *testing.T) {
+	srv := serve(t, `{"items":[]}`)
+	c := newClient(t, config.SourceConfig{Name: "h", URL: srv.URL}, nil)
+	for _, q := range []string{"$.items[*]", "$.items[?(@.x == 1)]"} {
+		res, err := c.Query(context.Background(), q)
+		testutil.Require(t, err == nil, q, err)
+		testutil.Eq(t, len(res.Samples), 0)
+	}
+	res, err := c.Query(context.Background(), "$.items[*] | count")
+	testutil.Require(t, err == nil && len(res.Samples) == 1 && res.Samples[0].Value != nil, err)
+	testutil.Eq(t, *res.Samples[0].Value, 0.0)
+	_, err = c.Query(context.Background(), "$.missing")
+	var se *source.Error
+	testutil.Require(t, errors.As(err, &se) && se.Class == source.ClassNoValue, err)
+}

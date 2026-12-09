@@ -274,7 +274,7 @@ func (c *Client) Query(ctx context.Context, query string) (source.Result, error)
 	if err != nil {
 		return source.Result{}, err
 	}
-	if len(matches) == 0 {
+	if len(matches) == 0 && expr.Single() {
 		return source.Result{}, source.NoValue(c.redact(exprText), path)
 	}
 	res := source.Result{Samples: make([]source.Sample, 0, len(matches))}
