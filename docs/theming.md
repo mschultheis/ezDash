@@ -24,6 +24,10 @@ theme:                     # follow the operating system
 
 Built-in themes: `graphite` (dark, the default) and `daylight` (light).
 
+| `graphite` | `daylight` |
+| --- | --- |
+| ![graphite](images/dashboard-dark.png) | ![daylight](images/dashboard-light.png) |
+
 ## Theme files
 
 A theme is a YAML file at `<config-dir>/themes/<name>.yaml`. A file with the name of a built-in theme replaces it. If a plain theme name or `dark` cannot be loaded, the built-in `graphite` is shown instead. If `light` cannot be loaded, it is dropped: no light media block is emitted and the dark theme stays in effect. In both cases editors (everybody, if no sign-in is configured) see the load error in the dashboard. The `name:` field is informational only; the file name is the theme name. Changes to theme files and `custom.css` are picked up without a restart. `ezdash check` loads the configured themes (`theme`, `dark`, `light`) and fails on an unknown name or a broken theme file.

@@ -2,6 +2,10 @@
 
 A kiosk is a full-screen, hands-off view for wall and rack displays at `/kiosk/<profile>`. It rotates through screens of tiles, never scrolls, and jumps to a tile that turns to error.
 
+![Kiosk rotating through screens on a 1280x400 display](images/kiosk.gif)
+
+<img src="images/kiosk-rack10.png" alt="Kiosk on a 1280x800 display" width="640">
+
 ## Profiles
 
 Profiles live in `dashboard.yaml` under `kiosks:`. The profile name matches `^[a-z0-9-]{1,32}$`.

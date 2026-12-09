@@ -1,5 +1,7 @@
 # Mobile, search and offline use
 
+<img src="images/mobile.png" alt="Compact view on an iPhone" width="330">
+
 ## Compact view
 
 Below 700 px viewport width (`COMPACT_MAX`, in CSS: `max-width: 699.98px`) ezDash switches to a compact phone layout:

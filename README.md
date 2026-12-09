@@ -1,13 +1,58 @@
-# ezDash
+<p align="center">
+  <img src="docs/images/logo.svg" alt="ezDash logo" width="96" height="96">
+</p>
 
-ezDash is a small, self-hosted dashboard for homelabs. It shows live tiles
-(numbers, sparklines, graphs, up/down checks, lists and links) in a Bento-style
-grid and reads its data from Prometheus/VictoriaMetrics, Zabbix, Netdata, any
-JSON HTTP API or your own scripts.
+<h1 align="center">ezDash</h1>
+
+<p align="center">
+  <b>A small, self-hosted dashboard for homelabs.</b><br>
+  Live tiles from Prometheus, Zabbix, Netdata, JSON APIs and your own scripts.<br>
+  One Go binary, three YAML files, no database.
+</p>
+
+<p align="center">
+  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/configuration.md">Configuration</a> ·
+  <a href="docs/integrations.md">Integrations</a> ·
+  <a href="docs/README.md">All docs</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/dashboard-dark.png" alt="ezDash dashboard in the dark Graphite theme" width="100%">
+</p>
+
+ezDash shows live tiles (numbers, sparklines, graphs, up/down checks, lists
+and links) in a Bento-style grid. The data comes from
+Prometheus/VictoriaMetrics, Zabbix, Netdata, any JSON HTTP API or your own
+scripts.
 
 It ships as a single Go binary with the Svelte frontend embedded. It needs no
 database and runs in a few tens of megabytes of RAM. You configure it with
 three readable YAML files, either by hand or in the built-in editor.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="68%" valign="top">
+      <img src="docs/images/dashboard-light.png" alt="Light Daylight theme"><br>
+      <sub><b>Daylight theme.</b> Light and dark follow the system, or set them per dashboard.</sub>
+    </td>
+    <td width="32%" valign="top" rowspan="2">
+      <img src="docs/images/mobile.png" alt="Compact view on an iPhone"><br>
+      <sub><b>Phone view.</b> A compact layout for iPhone Safari, installable as a PWA.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/images/kiosk.gif" alt="Kiosk rotating through screens on a 1280x400 rack display"><br>
+      <sub><b>Kiosk on a 7.8″ rack display (1280×400).</b> Rotates through screens, never scrolls, and jumps to a tile that turns red.</sub>
+    </td>
+  </tr>
+</table>
+
+The UI is in German for now. The screenshots show the demo config from
+[`examples/dev`](examples/dev), fed by the fake sources that `just dev` starts.
 
 ## Features
 
