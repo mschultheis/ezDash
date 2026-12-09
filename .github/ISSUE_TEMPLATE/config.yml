@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://mschultheis.github.io/ezDash/
+    about: Setup, configuration, sources, widgets and integrations
+  - name: Questions and ideas
+    url: https://github.com/mschultheis/ezDash/discussions
+    about: Ask and share dashboards in Discussions
+  - name: Security vulnerability
+    url: https://github.com/mschultheis/ezDash/security/advisories/new
+    about: Report security problems privately
