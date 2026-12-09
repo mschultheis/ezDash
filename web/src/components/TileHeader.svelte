@@ -1,12 +1,13 @@
 <script lang="ts">
   import { safeHref } from '../lib/href'
-  import { iconText } from '../lib/icon'
+  import TileIcon from './TileIcon.svelte'
   import { S } from '../lib/strings'
   import type { Status } from '../lib/types'
 
   interface Props {
     title: string
     icon: string
+    iconColor?: 'mono' | 'brand'
     href: string
     status: Status
     /** shown for stale tiles, e.g. "vor 4 min" */
@@ -17,9 +18,8 @@
     message?: string
     showDot?: boolean
   }
-  let { title, icon, href, status, age, error, message, showDot = true }: Props = $props()
+  let { title, icon, iconColor, href, status, age, error, message, showDot = true }: Props = $props()
 
-  const ic = $derived(iconText(icon, title))
   const link = $derived(safeHref(href))
   const dotLabel = $derived(
     [error ? `${S.status[status]}: ${error}` : S.status[status], message].filter(Boolean).join(' – '),
@@ -29,10 +29,10 @@
 <header class="hd ez-tile-header">
   {#if link}
     <a class="id" href={link} target="_blank" rel="noopener">
-      <span class="ic" aria-hidden="true">{ic}</span><span class="nm">{title}</span>
+      <TileIcon {icon} {title} color={iconColor} /><span class="nm">{title}</span>
     </a>
   {:else}
-    <span class="id"><span class="ic" aria-hidden="true">{ic}</span><span class="nm">{title}</span></span>
+    <span class="id"><TileIcon {icon} {title} color={iconColor} /><span class="nm">{title}</span></span>
   {/if}
   {#if age}<span class="age">{age}</span>{/if}
   {#if showDot}
@@ -86,19 +86,6 @@
       text-decoration-color: var(--ez-muted);
       text-underline-offset: 2px;
     }
-  }
-  .ic {
-    width: 18px;
-    height: 18px;
-    border-radius: calc(var(--ez-radius) - 3px);
-    background: var(--ez-line);
-    display: grid;
-    place-items: center;
-    font-size: 10px;
-    line-height: 1;
-    color: var(--ez-muted);
-    flex: none;
-    overflow: hidden;
   }
   .nm {
     font-weight: 600;

@@ -22,6 +22,7 @@ function swStrategy(url, method) {
       /^\/api\/tiles\/[^/]+\/range$/.test(p)
     )
       return 'network-first'
+    if (p.startsWith('/api/icons/')) return 'cache-first'
     return 'bypass' // auth, editor, stream, kiosk and anything unknown
   }
   if (p.startsWith('/assets/') || p.startsWith('/icons/') || p === '/icon.svg' || p === '/manifest.webmanifest')

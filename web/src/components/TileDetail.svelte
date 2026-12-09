@@ -15,7 +15,7 @@
   import { RANGES, apiRange, defaultRange, hasGraph, type DetailRange } from '../lib/detail'
   import { formatValue } from '../lib/format'
   import { safeHref } from '../lib/href'
-  import { iconText } from '../lib/icon'
+  import TileIcon from './TileIcon.svelte'
   import { useNow, useRange } from '../lib/reactive.svelte'
   import { chartModel } from '../lib/series'
   import { S, ago } from '../lib/strings'
@@ -59,7 +59,6 @@
 
   const status: Status = $derived(st?.status ?? 'unknown')
   const link = $derived(safeHref(tile.href))
-  const ic = $derived(iconText(tile.icon, tile.title))
   const values = $derived(st?.values ?? [])
   const clock = useNow(15000)
   const age = $derived(st && st.updated > 0 ? ago(clock.now - st.updated) : null)
@@ -177,7 +176,7 @@
     onwheel={restart}
   >
     <header>
-      <span class="ic" aria-hidden="true">{ic}</span>
+      <TileIcon icon={tile.icon} title={tile.title} color={tile.icon_color} size={24} />
       <h2>{tile.title}</h2>
       {#if link}
         <a class="btn open" href={link} target="_blank" rel="noopener">{S5.open}</a>
@@ -266,18 +265,6 @@
     gap: var(--ez-space-2);
     padding: var(--ez-space-3) var(--ez-space-4);
     border-bottom: 1px solid var(--ez-line);
-  }
-  .ic {
-    width: 24px;
-    height: 24px;
-    border-radius: calc(var(--ez-radius) - 3px);
-    background: var(--ez-line);
-    display: grid;
-    place-items: center;
-    font-size: 12px;
-    color: var(--ez-muted);
-    flex: none;
-    overflow: hidden;
   }
   h2 {
     margin: 0;

@@ -28,6 +28,8 @@ export interface TileDef {
   keywords: string[]
   /** the tile has an HTTP/TCP check: link tiles then show a status dot too */
   check?: boolean
+  /** overrides the dashboard icon_style for this tile */
+  icon_color?: 'mono' | 'brand'
 }
 
 export interface Group {
@@ -63,6 +65,8 @@ export interface Dashboard {
   pages: Page[]
   kiosks: Record<string, Kiosk>
   search: { url: string }
+  /** dashboard default for named icons: monochrome (theme colour) or brand colours */
+  icon_style?: 'mono' | 'brand'
 }
 
 export interface ValueState {

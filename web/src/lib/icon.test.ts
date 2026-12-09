@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { iconText } from './icon'
+import { iconKind, iconText } from './icon'
 
 test('short text icons are shown', () => {
   expect(iconText('⇅', 'WAN')).toBe('⇅')
@@ -15,3 +15,13 @@ test('named icons fall back to the title initial', () => {
   expect(iconText('', 'nas')).toBe('N')
 })
 test('empty title gets a placeholder', () => expect(iconText('', '')).toBe('·'))
+
+test('iconKind tells characters from icon names', () => {
+  expect(iconKind('🙂')).toBe('text')
+  expect(iconKind('jellyfin')).toBe('named')
+  expect(iconKind('ab')).toBe('text')
+  expect(iconKind('')).toBe('text')
+  expect(iconKind('Jellyfin')).toBe('text')
+  expect(iconKind('../x')).toBe('text')
+  expect(iconKind('argo-cd')).toBe('named')
+})

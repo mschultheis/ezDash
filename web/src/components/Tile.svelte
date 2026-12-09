@@ -72,6 +72,7 @@
   <TileHeader
     title={tile.title}
     icon={tile.icon}
+    iconColor={tile.icon_color}
     href={tile.href}
     status={state?.status ?? 'unknown'}
     {age}

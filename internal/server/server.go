@@ -19,6 +19,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/engine"
+	"github.com/mschultheis/ezdash/internal/icons"
 	"github.com/mschultheis/ezdash/internal/secrets"
 )
 
@@ -118,6 +119,7 @@ func New(eng Engine, cfg ConfigSource, configDir string, static fs.FS, opts ...O
 	m.HandleFunc("GET /api/stream", s.handleStream)
 	m.HandleFunc("GET /api/tiles/{id}/range", s.handleRange)
 	m.HandleFunc("GET /api/theme.css", s.handleTheme)
+	m.Handle("GET /api/icons/{name}", icons.Handler(configDir, s.iconSettings, nil))
 	m.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
@@ -167,6 +169,7 @@ type dashboard struct {
 	Pages       []dPage           `json:"pages"`
 	Kiosks      map[string]dKiosk `json:"kiosks"`
 	Search      dSearch           `json:"search"`
+	IconStyle   string            `json:"icon_style"` // mono | brand
 }
 
 type dPage struct {
@@ -194,7 +197,8 @@ type dTile struct {
 	Values    []dBind  `json:"values"`
 	Mobile    *dMobile `json:"mobile"`
 	Keywords  []string `json:"keywords"`
-	Check     bool     `json:"check"` // has an HTTP/TCP check (status dot); the target stays server-side
+	IconColor string   `json:"icon_color,omitempty"` // mono | brand; "" = dashboard icon_style
+	Check     bool     `json:"check"`                // has an HTTP/TCP check (status dot); the target stays server-side
 }
 
 type dBind struct {
@@ -221,6 +225,7 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 	}
 	d.Title, d.Theme = c.Settings.Title, c.Settings.Theme
 	d.Search = dSearch{URL: c.Settings.Search.URL}
+	d.IconStyle = c.Settings.IconStyle
 	for n, k := range c.Kiosks {
 		d.Kiosks[n] = kioskJSON(k)
 	}
@@ -235,7 +240,7 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 					Range:  int64(t.Range / time.Second),
 					Series: binds(t.Series), Values: binds(t.Values),
 					Mobile: mobileJSON(t.Mobile), Keywords: keywordsJSON(t.Keywords),
-					Check: t.Check != nil,
+					Check: t.Check != nil, IconColor: t.IconColor,
 				})
 			}
 			dp.Groups = append(dp.Groups, dg)
@@ -243,6 +248,14 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 		d.Pages = append(d.Pages, dp)
 	}
 	return d
+}
+
+// iconSettings reads the icon settings of the current config (reloads apply).
+func (s *Server) iconSettings() config.IconSettings {
+	if c, _ := s.cfg.Current(); c != nil {
+		return c.Settings.Icons
+	}
+	return config.IconSettings{}
 }
 
 func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {

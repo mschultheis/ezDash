@@ -457,3 +457,22 @@ func TestThemeFallbackIgnoresBrokenOverride(t *testing.T) {
 	testutil.Eq(t, resp.StatusCode, 200)
 	testutil.Require(t, strings.Contains(body, "--ez-page:#16171a"), body)
 }
+
+func TestDashboardIconFields(t *testing.T) {
+	cfg := testConfig()
+	cfg.Settings.IconStyle = "brand"
+	cfg.Pages[0].Groups[0].Tiles[1].IconColor = "mono"
+	ts := newTestServer(t, newFakeEngine(), fakeStore{cfg: cfg}, testStatic)
+	_, body := get(t, ts.URL+"/api/dashboard")
+	testutil.Require(t, strings.Contains(body, `"icon_style":"brand"`), body)
+	testutil.Require(t, strings.Contains(body, `"icon_color":"mono"`), body)
+}
+
+func TestIconRoute(t *testing.T) {
+	ts := newTestServer(t, newFakeEngine(), fakeStore{cfg: testConfig()}, testStatic)
+	resp, _ := get(t, ts.URL+"/api/icons/grafana")
+	testutil.Eq(t, resp.StatusCode, 200)
+	testutil.Eq(t, resp.Header.Get("Content-Security-Policy"), "default-src 'none'; style-src 'unsafe-inline'")
+	resp, _ = get(t, ts.URL+"/api/icons/does-not-exist-xyz")
+	testutil.Eq(t, resp.StatusCode, 404)
+}
