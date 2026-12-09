@@ -413,7 +413,7 @@ func TestScriptSourcesLocked(t *testing.T) {
 	code, out := e.do("POST", "/api/editor/sources", map[string]any{"name": "s2", "version": v,
 		"source": map[string]any{"type": "script", "command": "x.sh"}})
 	locked(code, out, "create")
-	code, out = e.do("PUT", "/api/editor/sources/vm", map[string]any{"version": v,
+	code, _ = e.do("PUT", "/api/editor/sources/vm", map[string]any{"version": v,
 		"source": map[string]any{"type": "script", "command": "x.sh"}})
 	locked(code, out, "prometheus->script")
 	code, out = e.do("PUT", "/api/editor/sources/demo", map[string]any{"version": v,
@@ -462,10 +462,9 @@ func TestScriptSourcesLocked(t *testing.T) {
 
 	// Other sources through the API stay editable next to a script source.
 	v = out["version"].(string)
-	code, out = e.do("PUT", "/api/editor/sources/vm", map[string]any{"version": v,
+	code, _ = e.do("PUT", "/api/editor/sources/vm", map[string]any{"version": v,
 		"source": map[string]any{"type": "prometheus", "url": "http://vm3:8428"}})
 	testutil.Eq(t, code, 200)
-	v = out["version"].(string)
 	code, _ = e.do("GET", "/api/editor/sources/demo", nil)
 	testutil.Eq(t, code, 200)
 

@@ -35,7 +35,7 @@ func WithEditor(st *editor.Store) Option {
 func (s *Server) registerM4(m *http.ServeMux) {
 	m.HandleFunc("GET /api/schema/{name}", handleSchema)
 	if s.editor != nil {
-		var api http.Handler = http.NotFoundHandler() // never reached without auth
+		api := http.NotFoundHandler() // never reached without auth
 		if s.auth != nil {
 			api = editor.NewHandler(s.editor, s.log, func(h http.Handler) http.Handler {
 				return s.auth.Require(auth.RoleEditor, h)

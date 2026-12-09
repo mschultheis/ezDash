@@ -235,7 +235,7 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 					Range:  int64(t.Range / time.Second),
 					Series: binds(t.Series), Values: binds(t.Values),
 					Mobile: mobileJSON(t.Mobile), Keywords: keywordsJSON(t.Keywords),
-					Check:  t.Check != nil,
+					Check: t.Check != nil,
 				})
 			}
 			dp.Groups = append(dp.Groups, dg)
