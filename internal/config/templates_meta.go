@@ -94,16 +94,27 @@ func metaFields(m tplMeta) []tplField {
 
 // TemplateInfo describes one template for the integrations listing.
 type TemplateInfo struct {
-	Name, Description, Category, Icon, Docs, ServiceVersion, Verified, Family, Backend string
+	Name           string `json:"name"`
+	Description    string `json:"description,omitempty"`
+	Category       string `json:"category,omitempty"`
+	Icon           string `json:"icon,omitempty"`
+	Docs           string `json:"docs,omitempty"`
+	ServiceVersion string `json:"service_version,omitempty"`
+	Verified       string `json:"verified,omitempty"`
+	Family         string `json:"family,omitempty"`
+	Backend        string `json:"backend,omitempty"`
 	// Origin is builtin, user or user-shadows-builtin.
-	Origin string
-	Params []ParamInfo
+	Origin string      `json:"origin"`
+	Params []ParamInfo `json:"params"`
 }
 
 // ParamInfo describes one template param.
 type ParamInfo struct {
-	Name, Description, Default string
-	Required, Secret           bool
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Default     string `json:"default,omitempty"`
+	Required    bool   `json:"required"`
+	Secret      bool   `json:"secret"`
 }
 
 // ListTemplates returns every built-in and user template (<dir>/widgets),

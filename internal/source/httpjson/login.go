@@ -318,10 +318,24 @@ func (c *Client) doLogin(ctx context.Context) (string, error) {
 		req.Header.Set(k, v)
 	}
 	c.basic.apply(req)
-	status, data, err := c.do(req)
-	if err != nil {
-		return "", err
+	tr := source.TraceFrom(ctx)
+	step := c.newStep(tr, source.StepLogin, req)
+	status, data, err := c.do(req, step)
+	var id string
+	if err == nil {
+		id, err = c.loginAnswer(status, data, rel)
 	}
+	if step != nil {
+		if err == nil {
+			step.Result = "session found"
+		}
+		c.record(tr, step, err, nil) // never the answer: it holds the session id
+	}
+	return id, err
+}
+
+// loginAnswer checks a login answer and extracts the session id.
+func (c *Client) loginAnswer(status int, data []byte, rel string) (string, error) {
 	fail := func(msg string) (string, error) {
 		return "", &source.Error{Class: source.ClassLogin, Msg: msg, Path: rel}
 	}

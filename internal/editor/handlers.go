@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/auth"
+	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/schema"
 	"github.com/mschultheis/ezdash/internal/secrets"
+	"github.com/mschultheis/ezdash/internal/source"
 )
 
 // sourceNameRe is the pattern for names of newly created sources. Existing
@@ -24,8 +26,10 @@ const Prefix = "/api/editor/"
 
 // api serves the editor endpoints over one Store.
 type api struct {
-	st  *Store
-	log *slog.Logger
+	st      *Store
+	log     *slog.Logger
+	build   func(config.SourceConfig) (source.Instant, error) // sources for Test connection
+	limiter *rateLimiter                                      // Test connection, per session
 }
 
 // NewHandler returns the editor API under Prefix. Unclassified internal
@@ -40,7 +44,7 @@ func NewHandler(st *Store, log *slog.Logger, wrap func(http.Handler) http.Handle
 	if log == nil {
 		log = slog.Default()
 	}
-	a := &api{st: st, log: log}
+	a := &api{st: st, log: log, build: defaultBuild(st.r), limiter: newRateLimiter(testRateLimit, testRateWindow)}
 	m := http.NewServeMux()
 	route := func(pattern string, f http.HandlerFunc) { m.Handle(pattern, wrap(noStore(f))) }
 
@@ -60,6 +64,9 @@ func NewHandler(st *Store, log *slog.Logger, wrap func(http.Handler) http.Handle
 	route("GET /api/editor/sources/{name}", a.getSource)
 	route("PUT /api/editor/sources/{name}", a.putSource)
 	route("DELETE /api/editor/sources/{name}", a.deleteSource)
+
+	route("GET /api/editor/integrations", a.listIntegrations)
+	route("POST /api/editor/test", a.testTile)
 
 	route("GET /api/editor/history/{name}", a.listHistory)
 	route("GET /api/editor/history/{name}/{id}", a.getHistory)

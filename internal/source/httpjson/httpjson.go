@@ -216,10 +216,25 @@ func (c *Client) fetchOnce(ctx context.Context, key, sid string) (any, error) {
 	if c.login != nil {
 		c.setSession(req, sid)
 	}
-	status, data, err := c.do(req)
-	if err != nil {
-		return nil, err
+	tr := source.TraceFrom(ctx)
+	step := c.newStep(tr, source.StepRequest, req)
+	status, data, err := c.do(req, step)
+	var doc any
+	if err == nil {
+		doc, err = c.decodeAnswer(status, data, rel)
 	}
+	if step != nil {
+		i := c.record(tr, step, err, data)
+		if err == nil {
+			tr.KeepBody(c.bodyKey(key), i, c.excerpt(data))
+		}
+	}
+	return doc, err
+}
+
+// decodeAnswer checks the status of a query answer and decodes its body.
+// rel is the query-free path for errors.
+func (c *Client) decodeAnswer(status int, data []byte, rel string) (any, error) {
 	if status < 200 || status > 299 {
 		return nil, source.ClassifyStatus(status, rel)
 	}
@@ -242,13 +257,21 @@ func (c *Client) fetchOnce(ctx context.Context, key, sid string) (any, error) {
 }
 
 // do sends req and reads at most maxBody+1 bytes of the answer. Transport
-// errors are classified and logged (redacted).
-func (c *Client) do(req *http.Request) (int, []byte, error) {
+// errors are classified and logged (redacted). A non-nil step gets the
+// duration, status and content type.
+func (c *Client) do(req *http.Request, step *source.TraceStep) (int, []byte, error) {
+	if step != nil {
+		start := time.Now()
+		defer func() { step.DurationMs = time.Since(start).Milliseconds() }()
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return 0, nil, c.transportErr(err)
 	}
 	defer resp.Body.Close()
+	if step != nil {
+		step.Status, step.ContentType = resp.StatusCode, c.redact(resp.Header.Get("Content-Type"))
+	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
 		return 0, nil, c.transportErr(err)
@@ -256,6 +279,43 @@ func (c *Client) do(req *http.Request) (int, []byte, error) {
 	c.transportOK()
 	return resp.StatusCode, data, nil
 }
+
+// newStep returns the trace step of kind for req, or nil without a trace.
+// The path is the request path without host or query string, redacted.
+func (c *Client) newStep(tr *source.Trace, kind string, req *http.Request) *source.TraceStep {
+	if tr == nil {
+		return nil
+	}
+	return &source.TraceStep{Kind: kind, Method: req.Method, Path: c.redact(req.URL.EscapedPath())}
+}
+
+// record adds step to tr with the class and redacted message of err and
+// returns its index. For a format error the start of body (the answer) is
+// attached, redacted.
+func (c *Client) record(tr *source.Trace, step *source.TraceStep, err error, body []byte) int {
+	if err != nil {
+		var se *source.Error
+		if errors.As(err, &se) {
+			step.ErrorClass = se.Class
+		}
+		step.Error = c.redact(err.Error())
+		if step.ErrorClass == source.ClassFormat && body != nil {
+			step.Body = c.excerpt(body)
+		}
+	}
+	return tr.Add(*step)
+}
+
+// excerpt is the redacted start of an answer for a trace step. Secrets are
+// also matched in their escaped forms (JSON, quoted, percent-encoded).
+func (c *Client) excerpt(body []byte) string {
+	return source.Excerpt(body, func(s string) string {
+		return c.redact(secrets.RedactAll(s, slices.Concat(c.secrets, c.sessionIDs())))
+	})
+}
+
+// bodyKey is the trace key of the answer to the query request for key.
+func (c *Client) bodyKey(key string) string { return c.name + "\x00" + key }
 
 // decodeJSON decodes exactly one JSON document.
 func decodeJSON(data []byte) (any, bool) {
@@ -334,6 +394,7 @@ func (c *Client) Query(ctx context.Context, query string) (source.Result, error)
 		return source.Result{}, err
 	}
 	if len(matches) == 0 && expr.Single() {
+		source.TraceFrom(ctx).UseBody(c.bodyKey(path))
 		return source.Result{}, source.NoValue(c.redact(exprText), path)
 	}
 	res := source.Result{Samples: make([]source.Sample, 0, len(matches))}

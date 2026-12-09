@@ -24,8 +24,10 @@ const usage = `usage:
   ezdash version         print the version
   ezdash hash-password   read a password (one line) from stdin, print its bcrypt hash
   ezdash schema -out DIR write the JSON schema files of the config into DIR
-  ezdash check [-config DIR] [-allow-missing-secrets]
-                         load and validate the config, print a summary
+  ezdash check [-config DIR] [-allow-missing-secrets | -probe]
+                         load and validate the config, print a summary;
+                         -probe also runs every tile's queries once and
+                         prints each login, request and value step
 `
 
 // runSubcommand runs the command named by args[0] and returns the exit code.

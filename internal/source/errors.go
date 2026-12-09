@@ -96,3 +96,19 @@ func NoValue(expr, path string) *Error {
 	}
 	return &Error{Class: ClassNoValue, Msg: msg, Path: path}
 }
+
+// DefaultHints are the English default hints per class, for command-line
+// output (ezdash check -probe). The UI has its own translated copy
+// (web/messages/<locale>.json, error_hint_<class>); keep them in sync.
+var DefaultHints = map[string]string{
+	ClassUnreachable: "Check the url param and that ezDash's network can reach it.",
+	ClassTLS:         "Use the service's proper certificate, or a sources.yaml source with insecure_tls.",
+	ClassRedirect:    "The URL is probably incomplete or uses http instead of https (redirects are never followed).",
+	ClassAuth:        "Check the secret; see the integration's token setup.",
+	ClassForbidden:   "The token lacks a permission; see the integration's required permissions.",
+	ClassLogin:       "Check user and password; the login path may differ in this service version.",
+	ClassNotFound:    "The service version may not have this endpoint.",
+	ClassFormat:      "The URL points to a web UI or a login page, not the API.",
+	ClassNoValue:     "The service may have changed its API, or the object does not exist.",
+	ClassServer:      "The service itself reports an error; see its logs.",
+}

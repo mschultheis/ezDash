@@ -81,6 +81,44 @@ configured, anonymous callers and kiosk displays get only the fixed message
 text with secret values redacted. Without any sign-in method everyone sees the
 redacted text.
 
+## Testing integrations
+
+When a tile shows an error, two tools show what happened step by step.
+Both run the tile's queries once with fresh sources (no cached answers, no
+shared login session; a login session is logged out afterwards), within 15
+seconds per tile.
+
+- **Test connection** (editor only): `POST /api/editor/test` with
+  `{"tile": {...}}`, the tile as in `dashboard.yaml` (`template` plus
+  `params`, or a plain tile). The tile is loaded against the current config
+  like the loader does, but nothing is written. The answer lists the steps:
+  `login` (status, `session found` or the error), each `request` (method,
+  path, status, duration, content type) and each `value` (result or error
+  class and message). For `format` and `no_value` errors the request step
+  carries the first 2 KB of the answer, redacted, with strings longer than 80
+  characters shortened. Paths never include the host or the query string.
+  Viewers and kiosks get 403; each session may run 10 tests per minute (then
+  429). `GET /api/editor/integrations` lists the built-in and user templates
+  with their params and catalog data, plus load errors of broken user
+  templates.
+- **`ezdash check -probe`**: after the normal check, probes every tile that
+  has values or series and prints one block per tile, for example:
+
+  ```
+  tile argo (argocd)
+    request GET /api/v1/applications 403 12ms forbidden: HTTP 403: token lacks permission
+    hint: The token lacks a permission; see the integration's required permissions.
+    value Apps forbidden: HTTP 403: token lacks permission
+  ```
+
+  The hint is the template's `meta.hints` entry for the class, else the
+  default hint. For `format` and `no_value` errors the redacted start of the
+  answer follows, each line prefixed with `>`. The exit code is 1 if any step
+  failed. `-probe` contacts the services with the real secrets, so it cannot
+  be combined with `-allow-missing-secrets`. In a container, run it with the
+  same environment as the server, e.g.
+  `docker exec <container> /ezdash check -config /config -probe`.
+
 ## Client IP and proxies
 
 - `auth.trusted_proxies`: peers whose `X-Forwarded-For` is believed for the

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -151,4 +152,67 @@ func TestCheckSubcommandThemes(t *testing.T) {
 	code, _, errOut = runCheck("-config", dir)
 	testutil.Eq(t, code, 0)
 	testutil.Eq(t, errOut, "")
+}
+
+const probeSecretVar = "EZDASH_SECRET_CHECKTEST_PW"
+
+// probeCfg is a config with tile f (fake template at svc), a link tile
+// (nothing to probe) and an unused plain source.
+func probeCfg(t *testing.T, svc *testutil.FakeService) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "widgets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, "widgets/fake.yaml", testutil.FakeTemplate)
+	writeFile(t, dir, "sources.yaml", "sources:\n  raw:\n    type: http\n    url: "+svc.URL+"\n")
+	writeFile(t, dir, "dashboard.yaml", "pages:\n  - name: P\n    groups:\n      - name: G\n        tiles:\n"+
+		"          - id: f\n            template: fake\n            params: { url: \""+svc.URL+"\", pw: \"${"+probeSecretVar+"}\" }\n"+
+		"          - id: l\n            title: L\n            widget: link\n            href: https://home.example\n")
+	return dir
+}
+
+var durationRe = regexp.MustCompile(`\b\d+ms\b`)
+
+func TestCheckProbeOutput(t *testing.T) {
+	svc := testutil.NewFakeService(t, "pr0be-pw")
+	dir := probeCfg(t, svc)
+
+	t.Setenv(probeSecretVar, "pr0be-pw")
+	code, out, errOut := runCheck("-probe", "-config", dir)
+	testutil.Eq(t, errOut, "")
+	testutil.Eq(t, durationRe.ReplaceAllString(out, "Nms"), "ok: 1 pages, 2 tiles, 2 sources\n"+
+		"tile f (fake)\n"+
+		"  login POST /api/auth 200 Nms\n"+
+		"  request GET /api/x 200 Nms\n"+
+		"  value V = 42\n")
+	testutil.Eq(t, code, 0)
+	testutil.Eq(t, svc.Logouts.Load(), int32(1))
+
+	// Forbidden: the request fails with a hint, exit code 1.
+	svc.Answer(403, "application/json", `{}`)
+	code, out, _ = runCheck("-probe", "-config", dir)
+	testutil.Eq(t, durationRe.ReplaceAllString(out, "Nms"), "ok: 1 pages, 2 tiles, 2 sources\n"+
+		"tile f (fake)\n"+
+		"  login POST /api/auth 200 Nms\n"+
+		"  request GET /api/x 403 Nms forbidden: HTTP 403: token lacks permission\n"+
+		"  hint: The token lacks a permission; see the integration's required permissions.\n"+
+		"  value V forbidden: HTTP 403: token lacks permission\n")
+	testutil.Eq(t, code, 1)
+
+	// Wrong password: login 401, exit code 1, the secret is never printed.
+	t.Setenv(probeSecretVar, "wrong-pw-value")
+	code, out, errOut = runCheck("-probe", "-config", dir)
+	testutil.Eq(t, durationRe.ReplaceAllString(out, "Nms"), "ok: 1 pages, 2 tiles, 2 sources\n"+
+		"tile f (fake)\n"+
+		"  login POST /api/auth 401 Nms login: login failed: HTTP 401\n"+
+		"  hint: Check user and password; the login path may differ in this service version.\n"+
+		"  value V login: login failed: HTTP 401\n")
+	testutil.Eq(t, code, 1)
+	testutil.Require(t, !strings.Contains(out+errOut, "wrong-pw-value"), "secret printed")
+
+	// A probe needs the real secrets.
+	code, _, errOut = runCheck("-probe", "-allow-missing-secrets", "-config", dir)
+	testutil.Eq(t, code, 2)
+	testutil.Require(t, strings.Contains(errOut, "-probe"), errOut)
 }
