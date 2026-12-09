@@ -5,6 +5,9 @@ config:
       title: Home
       auth:
         mode: none
+      discovery:
+        kubernetes:
+          enabled: true
     sources.yaml: |
       sources: {}
     dashboard.yaml: |
@@ -42,3 +45,6 @@ httpRoute:
   hostnames: [ezdash.example.com]
 networkPolicy:
   enabled: true
+discovery:
+  kubernetes:
+    enabled: true

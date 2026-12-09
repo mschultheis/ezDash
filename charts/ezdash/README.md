@@ -77,6 +77,35 @@ Validate a config before you ship it:
 kubectl -n ezdash exec deploy/ezdash -- /ezdash check
 ```
 
+## Kubernetes discovery
+
+The chart provides what discovery needs, ezDash's own config switches it on.
+Set both:
+
+```yaml
+discovery:
+  kubernetes:
+    enabled: true          # RBAC + ServiceAccount token for the pod
+    namespaces: [media]    # optional; empty: cluster-wide ClusterRole
+config:
+  files:
+    ezdash.yaml: |
+      discovery:
+        kubernetes:
+          enabled: true
+          namespaces: [media]   # same list as above
+```
+
+`discovery.kubernetes.enabled` creates read-only RBAC (`get`, `list` on
+Ingresses, Traefik IngressRoutes, Services and EndpointSlices; no secrets,
+no `watch`, same as `deploy/kubernetes/discovery-rbac.yaml`) and mounts the
+service account token, which stays off otherwise. With `namespaces`, a Role
+and RoleBinding is created in each listed namespace (they must exist)
+instead of a ClusterRole. Use `discovery.kubernetes.rbac.create: false` to
+bring your own RBAC. The chart's NetworkPolicy only restricts ingress, so
+the API server stays reachable; if you add your own egress policy, allow the
+API server (port 443 or 6443, the address depends on the cluster).
+
 ## Secrets
 
 Never put tokens or passwords into `config.files`. Reference them:
@@ -164,6 +193,10 @@ is lost when the pod is replaced.
 | `networkPolicy.enabled` | `false` | Create a NetworkPolicy. |
 | `networkPolicy.ingressFrom` | `[]` | Who may reach the web port (empty: everyone). |
 | `networkPolicy.metricsFrom` | `monitoring` namespace | Who may scrape the metrics port. |
+| `discovery.kubernetes.enabled` | `false` | Create discovery RBAC and mount the service account token. |
+| `discovery.kubernetes.namespaces` | `[]` | Namespaced Roles instead of a ClusterRole. |
+| `discovery.kubernetes.rbac.create` | `true` | Create the RBAC objects. |
+| `serviceAccount.automountServiceAccountToken` | `false` | Forced on by Kubernetes discovery. |
 | `resources` | 20m / 48Mi, limit 192Mi | Container resources. |
 | `podSecurityContext`, `securityContext` | hardened | See `values.yaml`. |
 | `nodeSelector`, `tolerations`, `affinity` | empty | Scheduling. |

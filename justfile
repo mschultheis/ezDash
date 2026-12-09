@@ -53,3 +53,5 @@ chart-lint:
     helm lint charts/ezdash --strict -f charts/ezdash/ci/full-values.yaml
     helm template t charts/ezdash | kubeconform -strict -summary
     helm template t charts/ezdash -f charts/ezdash/ci/full-values.yaml | kubeconform -strict -summary -ignore-missing-schemas
+    helm lint charts/ezdash --strict -f charts/ezdash/ci/discovery-namespaced-values.yaml
+    helm template t charts/ezdash -f charts/ezdash/ci/discovery-namespaced-values.yaml | kubeconform -strict -summary

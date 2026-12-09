@@ -48,6 +48,13 @@ ezDash uses its pod's service account. Apply
 Ingresses, IngressRoutes, Services and EndpointSlices, nothing else. With
 `namespaces` set, use the namespaced variant in the same file.
 
+With the Helm chart, set `discovery.kubernetes.enabled: true` (and
+`discovery.kubernetes.namespaces` for namespaced Roles). The chart then
+creates the same RBAC and mounts the service account token. Also enable
+`discovery.kubernetes` in `ezdash.yaml` (`config.files`): the chart value only
+provides access, the config file switches discovery on. See the
+[chart README](https://github.com/mschultheis/ezDash/blob/main/charts/ezdash/README.md).
+
 ## Health from Docker and Kubernetes
 
 With a provider enabled, a tile can take its status from the platform
