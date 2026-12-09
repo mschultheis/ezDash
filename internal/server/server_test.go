@@ -166,7 +166,7 @@ func TestDashboardShape(t *testing.T) {
 	cpu := tiles[0].(map[string]any)
 	testutil.Eq(t, cpu, map[string]any{
 		"id": "cpu", "title": "CPU", "icon": "cpu", "href": "", "widget": "stat",
-		"w": 2.0, "h": 2.0, "sparkline": true, "range": 3600.0, "mobile": nil, "keywords": []any{},
+		"w": 2.0, "h": 2.0, "sparkline": true, "range": 3600.0, "mobile": nil, "keywords": []any{}, "check": false,
 		"series": []any{},
 		"values": []any{map[string]any{"label": "CPU", "unit": "%"}},
 	})
@@ -175,6 +175,15 @@ func TestDashboardShape(t *testing.T) {
 	testutil.Eq(t, link["series"], []any{})
 	testutil.Eq(t, link["range"], 0.0)
 	testutil.Eq(t, link["icon"], "")
+}
+
+func TestDashboardCheckFlagHidesTarget(t *testing.T) {
+	cfg := testConfig()
+	cfg.Pages[0].Groups[0].Tiles[1].Check = &config.Check{HTTP: "http://secret-host.internal:3000/health"}
+	ts := newTestServer(t, newFakeEngine(), fakeStore{cfg: cfg}, testStatic)
+	_, body := get(t, ts.URL+"/api/dashboard")
+	testutil.Require(t, strings.Contains(body, `"check":true`), "link tile reports its check: ", body)
+	testutil.Require(t, !strings.Contains(body, "secret-host"), "check target leaks: ", body)
 }
 
 func TestDashboardConfigErrorNull(t *testing.T) {

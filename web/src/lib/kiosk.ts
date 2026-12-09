@@ -49,7 +49,7 @@ export function paginate(tiles: TileDef[], cols: number, rows: number): Placed[]
   }
   used = fresh()
   for (const t of tiles) {
-    if (t.widget === 'link') continue
+    if (t.widget === 'link' && !t.check) continue // a plain shortcut has nothing to watch
     const w = Math.max(1, Math.min(t.w, cols))
     const h = Math.max(1, Math.min(t.h, rows))
     let at = spot(w, h)
