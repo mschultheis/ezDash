@@ -1,0 +1,2 @@
+# False positive: a UI string assignment (authError = S4.logoutFailed), not a key.
+3d2eb699cd6f984e680502cafdb81adc46c3ce6e:web/src/App.svelte:generic-api-key:103
