@@ -78,6 +78,7 @@ jobs:
       - name: Validate rendered manifests
         run: |
           go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
+          export PATH="$(go env GOPATH)/bin:$PATH"
           helm template t charts/ezdash | kubeconform -strict -summary
           helm template t charts/ezdash -f charts/ezdash/ci/full-values.yaml \
             | kubeconform -strict -summary -ignore-missing-schemas
