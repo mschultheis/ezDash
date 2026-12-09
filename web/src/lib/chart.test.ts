@@ -16,11 +16,12 @@ import { axisValue, timeFormat, uiLocale } from './chart'
 const evening = new Date(2026, 11, 7, 18, 5)
 const morning = new Date(2026, 11, 7, 6, 0)
 
-test('ui locale comes from the document, default de', () => {
-  document.documentElement.lang = ''
-  expect(uiLocale()).toBe('de')
-  document.documentElement.lang = 'de'
-  expect(uiLocale()).toBe('de')
+test('ui locale follows the UI language', () => {
+  document.documentElement.dataset.language = 'de'
+  expect(uiLocale()).toMatch(/^de/)
+  document.documentElement.dataset.language = 'en'
+  expect(uiLocale()).toMatch(/^en/)
+  document.documentElement.dataset.language = 'de'
 })
 test('axis times are 24 h without AM/PM, even for an en locale', () => {
   expect(timeFormat(6 * 3600, false, 'de').format(morning)).toBe('06:00')

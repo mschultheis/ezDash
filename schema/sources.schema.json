@@ -14,12 +14,12 @@
                 "type": "string"
               },
               "type": "object",
-              "x-ezdash-label": "Header",
+              "x-ezdash-label": "Headers",
               "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
             },
             "insecure_tls": {
               "type": "boolean",
-              "x-ezdash-label": "TLS-Zertifikat nicht prüfen"
+              "x-ezdash-label": "Skip TLS verification"
             },
             "method": {
               "enum": [
@@ -27,7 +27,7 @@
                 "POST"
               ],
               "type": "string",
-              "x-ezdash-label": "Methode"
+              "x-ezdash-label": "Method"
             },
             "timeout": {
               "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
@@ -39,7 +39,7 @@
                 "http"
               ],
               "type": "string",
-              "x-ezdash-label": "Typ"
+              "x-ezdash-label": "Type"
             },
             "url": {
               "type": "string",
@@ -60,7 +60,7 @@
                 "type": "string"
               },
               "type": "object",
-              "x-ezdash-label": "Header",
+              "x-ezdash-label": "Headers",
               "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
             },
             "timeout": {
@@ -70,7 +70,7 @@
             },
             "token": {
               "type": "string",
-              "x-ezdash-label": "API-Token (Secret-Verweis)",
+              "x-ezdash-label": "API token (secret reference)",
               "x-ezdash-secret": true
             },
             "type": {
@@ -78,7 +78,7 @@
                 "netdata"
               ],
               "type": "string",
-              "x-ezdash-label": "Typ"
+              "x-ezdash-label": "Type"
             },
             "url": {
               "type": "string",
@@ -99,7 +99,7 @@
                 "type": "string"
               },
               "type": "object",
-              "x-ezdash-label": "Header",
+              "x-ezdash-label": "Headers",
               "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
             },
             "timeout": {
@@ -112,7 +112,7 @@
                 "prometheus"
               ],
               "type": "string",
-              "x-ezdash-label": "Typ"
+              "x-ezdash-label": "Type"
             },
             "url": {
               "type": "string",
@@ -133,11 +133,11 @@
                 "type": "string"
               },
               "type": "array",
-              "x-ezdash-label": "Argumente"
+              "x-ezdash-label": "Arguments"
             },
             "command": {
               "type": "string",
-              "x-ezdash-label": "Skript (in scripts/)"
+              "x-ezdash-label": "Script (in scripts/)"
             },
             "env": {
               "additionalProperties": {
@@ -147,7 +147,7 @@
                 "pattern": "^[A-Z_][A-Z0-9_]*$"
               },
               "type": "object",
-              "x-ezdash-label": "Umgebungsvariablen"
+              "x-ezdash-label": "Environment variables"
             },
             "timeout": {
               "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
@@ -159,7 +159,7 @@
                 "script"
               ],
               "type": "string",
-              "x-ezdash-label": "Typ"
+              "x-ezdash-label": "Type"
             }
           },
           "required": [
@@ -177,7 +177,7 @@
                 "type": "string"
               },
               "type": "object",
-              "x-ezdash-label": "Header",
+              "x-ezdash-label": "Headers",
               "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
             },
             "timeout": {
@@ -187,7 +187,7 @@
             },
             "token": {
               "type": "string",
-              "x-ezdash-label": "API-Token (Secret-Verweis)",
+              "x-ezdash-label": "API token (secret reference)",
               "x-ezdash-secret": true
             },
             "type": {
@@ -195,7 +195,7 @@
                 "zabbix"
               ],
               "type": "string",
-              "x-ezdash-label": "Typ"
+              "x-ezdash-label": "Type"
             },
             "url": {
               "type": "string",

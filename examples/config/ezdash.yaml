@@ -7,6 +7,10 @@ title: Home
 # See docs/theming.md. Default: graphite
 theme: graphite
 
+# UI language: auto (default, follows the browser), en or de.
+# A visitor can override it with ?lang=en / ?lang=de (?lang=auto resets).
+# language: auto
+
 # How often tiles refresh when they do not set their own `interval`.
 # Go duration syntax (10s, 1m, ...). Default: 30s
 default_interval: 30s

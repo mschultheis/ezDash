@@ -5,14 +5,14 @@
   "properties": {
     "description": {
       "type": "string",
-      "x-ezdash-label": "Beschreibung"
+      "x-ezdash-label": "Description"
     },
     "ezdash_template": {
       "enum": [
         1
       ],
       "type": "integer",
-      "x-ezdash-label": "Formatversion"
+      "x-ezdash-label": "Format version"
     },
     "params": {
       "additionalProperties": {
@@ -20,19 +20,19 @@
         "properties": {
           "default": {
             "type": "string",
-            "x-ezdash-label": "Standardwert"
+            "x-ezdash-label": "Default value"
           },
           "description": {
             "type": "string",
-            "x-ezdash-label": "Beschreibung"
+            "x-ezdash-label": "Description"
           },
           "required": {
             "type": "boolean",
-            "x-ezdash-label": "Pflicht"
+            "x-ezdash-label": "Required"
           },
           "secret": {
             "type": "boolean",
-            "x-ezdash-label": "Secret (nur Verweise)"
+            "x-ezdash-label": "Secret (references only)"
           }
         },
         "type": "object"
@@ -55,16 +55,16 @@
               "type": "string"
             },
             "type": "object",
-            "x-ezdash-label": "Header",
+            "x-ezdash-label": "Headers",
             "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
           },
           "insecure_tls": {
             "type": "boolean",
-            "x-ezdash-label": "TLS-Zertifikat nicht prüfen"
+            "x-ezdash-label": "Skip TLS verification"
           },
           "method": {
             "type": "string",
-            "x-ezdash-label": "Methode"
+            "x-ezdash-label": "Method"
           },
           "timeout": {
             "type": "string",
@@ -72,7 +72,7 @@
           },
           "token": {
             "type": "string",
-            "x-ezdash-label": "API-Token"
+            "x-ezdash-label": "API token"
           },
           "type": {
             "enum": [
@@ -82,7 +82,7 @@
               "zabbix"
             ],
             "type": "string",
-            "x-ezdash-label": "Typ"
+            "x-ezdash-label": "Type"
           },
           "url": {
             "type": "string",
@@ -105,15 +105,15 @@
           "properties": {
             "http": {
               "type": "string",
-              "x-ezdash-label": "HTTP-URL"
+              "x-ezdash-label": "HTTP URL"
             },
             "tcp": {
               "type": "string",
-              "x-ezdash-label": "TCP (Host:Port)"
+              "x-ezdash-label": "TCP (host:port)"
             }
           },
           "type": "object",
-          "x-ezdash-label": "Prüfung"
+          "x-ezdash-label": "Check"
         },
         "href": {
           "type": "string",
@@ -125,11 +125,11 @@
         },
         "interval": {
           "type": "string",
-          "x-ezdash-label": "Intervall"
+          "x-ezdash-label": "Interval"
         },
         "range": {
           "type": "string",
-          "x-ezdash-label": "Zeitraum",
+          "x-ezdash-label": "Range",
           "x-ezdash-widgets": [
             "stat",
             "timeseries",
@@ -142,19 +142,19 @@
             "properties": {
               "below": {
                 "type": "boolean",
-                "x-ezdash-label": "Unterschreiten warnt"
+                "x-ezdash-label": "Warn when below"
               },
               "crit": {
                 "type": "number",
-                "x-ezdash-label": "Kritische Schwelle"
+                "x-ezdash-label": "Critical threshold"
               },
               "decimals": {
                 "type": "integer",
-                "x-ezdash-label": "Nachkommastellen"
+                "x-ezdash-label": "Decimals"
               },
               "label": {
                 "type": "string",
-                "x-ezdash-label": "Beschriftung"
+                "x-ezdash-label": "Label"
               },
               "max": {
                 "type": "number",
@@ -162,23 +162,23 @@
               },
               "query": {
                 "type": "string",
-                "x-ezdash-label": "Abfrage"
+                "x-ezdash-label": "Query"
               },
               "source": {
                 "type": "string",
-                "x-ezdash-label": "Quelle"
+                "x-ezdash-label": "Source"
               },
               "unit": {
                 "type": "string",
-                "x-ezdash-label": "Einheit"
+                "x-ezdash-label": "Unit"
               },
               "warn": {
                 "type": "number",
-                "x-ezdash-label": "Warnschwelle"
+                "x-ezdash-label": "Warning threshold"
               },
               "when": {
                 "type": "string",
-                "x-ezdash-label": "Nur wenn (Platzhalter nicht leer)"
+                "x-ezdash-label": "Only if (placeholder not empty)"
               }
             },
             "required": [
@@ -188,14 +188,14 @@
             "type": "object"
           },
           "type": "array",
-          "x-ezdash-label": "Reihen",
+          "x-ezdash-label": "Rows",
           "x-ezdash-widgets": [
             "timeseries"
           ]
         },
         "size": {
           "type": "string",
-          "x-ezdash-label": "Größe"
+          "x-ezdash-label": "Size"
         },
         "sparkline": {
           "type": "boolean",
@@ -207,7 +207,7 @@
         },
         "title": {
           "type": "string",
-          "x-ezdash-label": "Titel"
+          "x-ezdash-label": "Title"
         },
         "values": {
           "items": {
@@ -215,19 +215,19 @@
             "properties": {
               "below": {
                 "type": "boolean",
-                "x-ezdash-label": "Unterschreiten warnt"
+                "x-ezdash-label": "Warn when below"
               },
               "crit": {
                 "type": "number",
-                "x-ezdash-label": "Kritische Schwelle"
+                "x-ezdash-label": "Critical threshold"
               },
               "decimals": {
                 "type": "integer",
-                "x-ezdash-label": "Nachkommastellen"
+                "x-ezdash-label": "Decimals"
               },
               "label": {
                 "type": "string",
-                "x-ezdash-label": "Beschriftung"
+                "x-ezdash-label": "Label"
               },
               "max": {
                 "type": "number",
@@ -235,23 +235,23 @@
               },
               "query": {
                 "type": "string",
-                "x-ezdash-label": "Abfrage"
+                "x-ezdash-label": "Query"
               },
               "source": {
                 "type": "string",
-                "x-ezdash-label": "Quelle"
+                "x-ezdash-label": "Source"
               },
               "unit": {
                 "type": "string",
-                "x-ezdash-label": "Einheit"
+                "x-ezdash-label": "Unit"
               },
               "warn": {
                 "type": "number",
-                "x-ezdash-label": "Warnschwelle"
+                "x-ezdash-label": "Warning threshold"
               },
               "when": {
                 "type": "string",
-                "x-ezdash-label": "Nur wenn (Platzhalter nicht leer)"
+                "x-ezdash-label": "Only if (placeholder not empty)"
               }
             },
             "required": [
@@ -262,7 +262,7 @@
           },
           "maxItems": 20,
           "type": "array",
-          "x-ezdash-label": "Werte",
+          "x-ezdash-label": "Values",
           "x-ezdash-widgets": [
             "stat",
             "list"
@@ -277,7 +277,7 @@
             "list"
           ],
           "type": "string",
-          "x-ezdash-label": "Widget-Typ"
+          "x-ezdash-label": "Widget type"
         }
       },
       "required": [

@@ -1,5 +1,6 @@
 // Form model built from the editor JSON schemas (GET /api/editor/schema).
 import { S4 } from './strings_m4'
+import { fieldLabel } from './i18n'
 
 /** The subset of JSON Schema (plus x-ezdash-* annotations) the form reads. */
 export interface JSONSchema {
@@ -68,7 +69,7 @@ function typeOf(s: JSONSchema): string | undefined {
 function toField(key: string, s: JSONSchema, required: boolean): Field {
   const f: Field = {
     key,
-    label: s['x-ezdash-label'] || key,
+    label: s['x-ezdash-label'] ? fieldLabel(s['x-ezdash-label']) : key,
     kind: 'text',
     required,
     secret: s['x-ezdash-secret'] === true,

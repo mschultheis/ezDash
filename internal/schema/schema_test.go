@@ -172,8 +172,8 @@ func TestSecretMarked(t *testing.T) {
 
 func TestTileWidgetsAndLabels(t *testing.T) {
 	props := Tile()["properties"].(map[string]any)
-	for name, want := range map[string]string{"title": "Titel", "size": "Größe", "widget": "Widget-Typ",
-		"interval": "Intervall", "range": "Zeitraum", "href": "Link", "icon": "Icon"} {
+	for name, want := range map[string]string{"title": "Title", "size": "Size", "widget": "Widget type",
+		"interval": "Interval", "range": "Range", "href": "Link", "icon": "Icon"} {
 		testutil.Eq(t, props[name].(map[string]any)["x-ezdash-label"], want)
 	}
 	testutil.Eq(t, props["series"].(map[string]any)["x-ezdash-widgets"], []any{"timeseries"})

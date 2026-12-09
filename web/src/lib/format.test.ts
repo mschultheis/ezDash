@@ -66,12 +66,10 @@ test('no move up when rounding stays below the boundary', () => {
   expect(f(59.4, 's', 0)).toEqual({ text: '59', unit: 's' })
   expect(f(9999.4, '')).toEqual({ text: '9,999', unit: '' })
 })
-test('default locale is the UI locale, not the browser language', () => {
-  document.documentElement.lang = 'de'
+test('default locale follows the UI language, not <html lang>', () => {
+  document.documentElement.dataset.language = 'de'
   expect(formatValue(1234.5, '%', 1)).toEqual({ text: '1.234,5', unit: '%' })
-  document.documentElement.lang = ''
-  expect(formatValue(1234.5, '%', 1).text).toBe('1.234,5')
-  document.documentElement.lang = 'en'
+  document.documentElement.dataset.language = 'en'
   expect(formatValue(1234.5, '%', 1).text).toBe('1,234.5')
-  document.documentElement.lang = ''
+  document.documentElement.dataset.language = 'de'
 })

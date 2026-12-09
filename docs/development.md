@@ -80,6 +80,38 @@ docs/                user documentation and design records
 - **Commits** use Conventional Commits (`feat(scope): ...`,
   `fix(scope): ...`).
 
+## Translations
+
+UI text lives in `web/messages/<locale>.json`, one file per language, in the
+[inlang message format](https://inlang.com/m/reootnfj/plugin-inlang-messageFormat).
+[Paraglide JS](https://inlang.com/m/gerre34r/library-inlang-paraglideJs)
+compiles the files into typed functions under `web/src/paraglide/`. That
+folder is generated and not committed. The Vite build and `npm run i18n`
+create it.
+
+- Components read text through `S`, `S4` and `S5` in `web/src/lib/strings*.ts`,
+  never as literals.
+- Placeholders are written `{name}`. Literal braces are escaped as `\{` and
+  `\}`. Plurals use a `count` input with a plural selector; see
+  `s_warnings` for an example.
+- Editor field labels come from the JSON schema (`x-ezdash-label`, in
+  English) and are translated through the `field_<label>` entries.
+- `lib/i18n.ts` resolves the language: first `?lang=`, then ezdash.yaml
+  `language:` (the server writes it into `<html data-language>`), then the
+  browser, then English.
+
+To add a language:
+1. Copy `web/messages/en.json` to `web/messages/<locale>.json` and translate
+   it.
+2. Add the locale to `locales` in `web/project.inlang/settings.json`.
+3. Add it to `UILanguages` in `internal/config/load_i18n.go`, to the
+   `language` enum in `internal/schema/schema.go`, and to `REGION` in
+   `web/src/lib/i18n.ts`.
+4. Run `just schema` and `just test`.
+
+Unit tests run with German pinned (`web/src/test-setup.ts`).
+`web/src/lib/i18n.test.ts` covers English.
+
 ## Tests
 
 ```sh

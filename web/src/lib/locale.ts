@@ -1,4 +1,6 @@
-/** UI locale for numbers and dates: the document language (index.html: de), not the browser's. */
+import { intlLocale } from './i18n'
+
+/** Locale tag for numbers and dates: follows the UI language (see lib/i18n.ts). */
 export function uiLocale(): string {
-  return (typeof document !== 'undefined' && document.documentElement.lang) || 'de'
+  return intlLocale()
 }

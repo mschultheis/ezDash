@@ -344,6 +344,7 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 			page = b
 		}
 	}
+	page = s.withLanguage(page)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = w.Write(page)

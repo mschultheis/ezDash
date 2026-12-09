@@ -51,8 +51,8 @@ three readable YAML files, either by hand or in the built-in editor.
   </tr>
 </table>
 
-The UI is in German for now. The screenshots show the demo config from
-[`examples/dev`](examples/dev), fed by the fake sources that `just dev` starts.
+The screenshots show the demo config from [`examples/dev`](examples/dev), fed
+by the fake sources that `just dev` starts.
 
 ## Features
 
@@ -73,6 +73,8 @@ The UI is in German for now. The screenshots show the demo config from
 - **Editor in the browser:** edit tiles, sources and files with validation,
   secret checks and a version history with rollback. JSON schemas are
   provided for editor completion.
+- **Languages:** English and German. The UI follows the browser, or you set
+  `language:` in `ezdash.yaml`. Adding a language means adding one JSON file.
 - **Views:**
   - a compact phone view (tuned for iPhone Safari, installable as a PWA with
     offline support);

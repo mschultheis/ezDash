@@ -36,6 +36,7 @@ type rawSettings struct {
 	History         rawHistory `yaml:"history"`
 	Search          rawSearch  `yaml:"search"`
 	Metrics         rawMetrics `yaml:"metrics"`
+	Language        string     `yaml:"language"`
 }
 
 type rawSources struct {
@@ -188,6 +189,9 @@ func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 		return err
 	}
 	loadMetrics(r.Metrics, &c.Settings)
+	if c.Settings.Language, err = buildLanguage(r.Language); err != nil {
+		return err
+	}
 	return loadHistory(r.History, &c.Settings)
 }
 
