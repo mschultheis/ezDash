@@ -273,3 +273,48 @@ func TestBundledAllValid(t *testing.T) {
 		t.Fatalf("bundled set: %d files", n)
 	}
 }
+
+func TestRemoteSingleFlight(t *testing.T) {
+	r := newRemote(t, func(w http.ResponseWriter, q *http.Request) {
+		time.Sleep(150 * time.Millisecond)
+		svgOK(w, q)
+	})
+	h := Handler(t.TempDir(), on(r), r.Client())
+	const n = 8
+	codes := make(chan int, n)
+	for i := 0; i < n; i++ {
+		go func() { codes <- get(h, "slowone").Code }()
+	}
+	for i := 0; i < n; i++ {
+		if c := <-codes; c != 200 {
+			t.Fatalf("code %d", c)
+		}
+	}
+	if r.hits.Load() != 1 {
+		t.Fatalf("remote hits = %d, want 1", r.hits.Load())
+	}
+}
+
+func TestRemoteTransientErrorNoMiss(t *testing.T) {
+	dir := t.TempDir()
+	var fail atomic.Bool
+	fail.Store(true)
+	r := newRemote(t, func(w http.ResponseWriter, q *http.Request) {
+		if fail.Load() {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
+		svgOK(w, q)
+	})
+	h := Handler(dir, on(r), r.Client())
+	if w := get(h, "flaky"); w.Code != 404 {
+		t.Fatalf("got %d", w.Code)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".ezdash", "icons", "flaky.miss")); err == nil {
+		t.Fatal("5xx wrote a .miss file")
+	}
+	fail.Store(false)
+	if w := get(h, "flaky"); w.Code != 200 {
+		t.Fatalf("retry got %d", w.Code)
+	}
+}

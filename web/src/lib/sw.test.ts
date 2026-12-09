@@ -83,7 +83,7 @@ const cases: [string, string, Strategy][] = [
   ['GET', '/assets/index-abc123.js', 'cache-first'],
   ['GET', '/icons/apple-touch-icon.png', 'cache-first'],
   ['GET', '/icon.svg', 'cache-first'],
-  ['GET', '/api/icons/jellyfin', 'cache-first'],
+  ['GET', '/api/icons/jellyfin', 'network-first'],
   ['PUT', '/api/icons/jellyfin', 'bypass'],
   ['GET', '/manifest.webmanifest', 'cache-first'],
   ['GET', '/', 'network-first'],
