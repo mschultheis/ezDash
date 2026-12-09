@@ -61,6 +61,24 @@ function render(width: number, editing: boolean) {
   return res
 }
 
+test('link tiles show a status dot only when they have a check', () => {
+  setWidth(1024)
+  const target = document.createElement('div')
+  const p: Page = {
+    name: 'p',
+    groups: [{ name: '', showTitle: false, tiles: [tile('plain'), tile('watched', { check: true })] }],
+  }
+  const states = { watched: { id: 'watched', status: 'error', values: [], updated: 1 } } as never
+  const app = mount(Grid, { target, props: { page: p, states } })
+  flushSync()
+  const dots = (label: string) =>
+    target.querySelector(`.ez-tile[aria-label="${label}"]`)?.querySelectorAll('.dot').length ?? -1
+  expect(dots('plain')).toBe(0)
+  expect(dots('watched')).toBe(1)
+  expect(target.querySelector('.ez-tile[aria-label="watched"] .dot.error')).not.toBeNull()
+  unmount(app)
+})
+
 test('phone: hidden tiles are not rendered', () => {
   expect(render(440, false).labels).toEqual(['shown'])
 })

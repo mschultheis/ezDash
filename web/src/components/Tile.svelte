@@ -77,7 +77,7 @@
     {age}
     error={state?.error}
     message={state?.message}
-    showDot={tile.widget !== 'link'}
+    showDot={tile.widget !== 'link' || !!tile.check}
   />
   <div class="body ez-tile-body">
     {#if tile.widget === 'stat'}

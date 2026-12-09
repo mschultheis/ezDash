@@ -26,6 +26,8 @@ export interface TileDef {
   /** phone-grid override (6 tracks); null = automatic */
   mobile: { w: number; h: number; hide: boolean } | null
   keywords: string[]
+  /** the tile has an HTTP/TCP check: link tiles then show a status dot too */
+  check?: boolean
 }
 
 export interface Group {

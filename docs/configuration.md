@@ -110,11 +110,32 @@ kiosks:                        # optional, see kiosk.md
 | `timeseries` | a line graph | `series`, `range` (default 6h) |
 | `status` | up/down of a check | `check: { http: URL }` or `check: { tcp: host:port }` |
 | `list` | one row per item, status dot, value, optional sparkline | `values` (up to 20), see [list](widgets/list.md) |
-| `link` | a shortcut | `href` |
+| `link` | a shortcut, with a status dot when it has a `check` | `href`, optional `check` |
 
 A tile can also be a template instead of a widget:
 `template: <name>` with `params:`. See
 [Widget templates](widget-templates.md).
+
+### A lean dashboard: name, link and health only
+
+For a plain start page without numbers or graphs, use `link` tiles with a
+`check`. Each tile shows the name (it opens `href`) and a green or red
+status dot. A failing check also counts in the header summary and, in a
+kiosk, brings its screen forward.
+
+```yaml
+pages:
+  - name: Apps
+    groups:
+      - name: Infrastructure
+        tiles:
+          - { title: Grafana,  widget: link, size: s, href: https://grafana.lan,  check: { http: https://grafana.lan/api/health } }
+          - { title: Proxmox,  widget: link, size: s, href: https://pve.lan:8006, check: { tcp: pve.lan:8006 } }
+          - { title: Wiki,     widget: link, size: s, href: https://wiki.lan }   # no check: no dot
+```
+
+A `status` tile does the same, but also shows "reachable · 12 ms" or the
+error in its body.
 
 ### Values and series
 

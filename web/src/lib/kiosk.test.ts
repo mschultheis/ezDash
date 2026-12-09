@@ -80,6 +80,11 @@ test('paginate: link tiles are left out, empty input gives no screens', () => {
   expect(paginate([tile('l', 2, 1, { widget: 'link' })], 8, 4)).toEqual([])
 })
 
+test('paginate: link tiles with a check are shown (their health is watched)', () => {
+  const s = paginate([tile('l', 2, 1, { widget: 'link', check: true }), tile('a')], 8, 4)
+  expect(s.flat().map((p) => p.tile.id)).toEqual(['l', 'a'])
+})
+
 test('kioskTiles: tiles of the profile pages in profile order', () => {
   const d = {
     pages: [

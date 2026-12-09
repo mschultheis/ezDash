@@ -194,6 +194,7 @@ type dTile struct {
 	Values    []dBind  `json:"values"`
 	Mobile    *dMobile `json:"mobile"`
 	Keywords  []string `json:"keywords"`
+	Check     bool     `json:"check"` // has an HTTP/TCP check (status dot); the target stays server-side
 }
 
 type dBind struct {
@@ -234,6 +235,7 @@ func buildDashboard(c *config.Config, loadErr error) dashboard {
 					Range:  int64(t.Range / time.Second),
 					Series: binds(t.Series), Values: binds(t.Values),
 					Mobile: mobileJSON(t.Mobile), Keywords: keywordsJSON(t.Keywords),
+					Check:  t.Check != nil,
 				})
 			}
 			dp.Groups = append(dp.Groups, dg)
