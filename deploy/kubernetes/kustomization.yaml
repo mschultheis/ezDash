@@ -6,3 +6,4 @@ resources:
   - service.yaml
   # - networkpolicy.yaml   # example: port 9090 only from the monitoring namespace (needs a CNI that enforces NetworkPolicy)
   # - servicemonitor.yaml  # needs the monitoring.coreos.com CRDs (Prometheus or VictoriaMetrics operator)
+  # - discovery-rbac.yaml  # example: read-only RBAC for discovery.kubernetes (also uncomment serviceAccountName in deployment.yaml)

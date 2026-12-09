@@ -1,0 +1,10 @@
+{"items":[
+ {"metadata":{"name":"jellyfin","namespace":"media","annotations":{"ezdash.io/enable":"true","ezdash.io/group":"Media","ezdash.io/template":"jellyfin","ezdash.io/param.url":"http://jellyfin.media.svc:8096"}},
+  "spec":{"tls":[{"hosts":["jellyfin.home.example"]}],"rules":[{"host":"jellyfin.home.example","http":{"paths":[{"backend":{"service":{"name":"jellyfin-web"}}}]}}]}},
+ {"metadata":{"name":"plain","namespace":"media","annotations":{"ezdash.io/enable":"true"}},
+  "spec":{"rules":[{"host":"plain.home.example","http":{"paths":[{"backend":{"service":{"name":"plain"}}}]}}]}},
+ {"metadata":{"name":"bad","namespace":"media","annotations":{"ezdash.io/enable":"true","ezdash.io/order":"x"}},"spec":{}},
+ {"metadata":{"name":"ignored","namespace":"media"},"spec":{}},
+ {"metadata":{"name":"hp","namespace":"media","annotations":{"gethomepage.dev/enabled":"true","gethomepage.dev/name":"Homepage Name","gethomepage.dev/group":"Apps","gethomepage.dev/widget.key":"s3cret"}},
+  "spec":{"rules":[{"host":"hp.home.example"}]}}
+]}
