@@ -1,4 +1,4 @@
-# DEV ONLY - mirrors the Bento mockup (docs/mockups/look-directions.html, variant B)
+# DEV ONLY - the demo dashboard used by `just dev` and the screenshots
 # against the fake Prometheus. Queries are illustrative; the trailing
 # "# fake <base> <amplitude>" comment only steers the fake data.
 # Wall-display profiles: /kiosk/rack and /kiosk/rack10 (tokens: editor panel "Kiosk").

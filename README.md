@@ -11,10 +11,26 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/mschultheis/ezDash/actions/workflows/ci.yml"><img src="https://github.com/mschultheis/ezDash/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/mschultheis/ezDash/actions/workflows/codeql.yml"><img src="https://github.com/mschultheis/ezDash/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+  <a href="https://github.com/mschultheis/ezDash/releases/latest"><img src="https://img.shields.io/github/v/release/mschultheis/ezDash?sort=semver&amp;display_name=tag&amp;color=4f46e5" alt="Latest release"></a>
+  <a href="https://github.com/mschultheis/ezDash/pkgs/container/ezdash"><img src="https://img.shields.io/badge/ghcr.io-ezdash-2496ED?logo=docker&amp;logoColor=white" alt="Container image"></a>
+  <a href="https://mschultheis.github.io/ezDash/"><img src="https://img.shields.io/badge/docs-online-4f46e5?logo=materialformkdocs&amp;logoColor=white" alt="Documentation"></a>
+  <br>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/mschultheis/ezDash?logo=go&amp;logoColor=white" alt="Go version"></a>
+  <a href="https://goreportcard.com/report/github.com/mschultheis/ezdash"><img src="https://goreportcard.com/badge/github.com/mschultheis/ezdash" alt="Go Report Card"></a>
+  <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&amp;logoColor=white" alt="Svelte 5"></a>
+  <a href="https://www.conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?logo=conventionalcommits&amp;logoColor=white" alt="Conventional Commits"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mschultheis/ezDash?color=blue" alt="License: Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#set-it-up-with-an-ai-assistant">AI setup prompt</a> ·
   <a href="docs/getting-started.md">Getting started</a> ·
   <a href="docs/configuration.md">Configuration</a> ·
   <a href="docs/integrations.md">Integrations</a> ·
-  <a href="docs/README.md">All docs</a>
+  <a href="https://mschultheis.github.io/ezDash/">Docs site</a>
 </p>
 
 <p align="center">
@@ -93,12 +109,14 @@ by the fake sources that `just dev` starts.
 ## Quickstart
 
 ```sh
-docker run -p 8080:8080 -v ezdash:/config ghcr.io/mschultheis/ezdash:<tag>
+docker run -d --name ezdash -p 8080:8080 -v ezdash:/config ghcr.io/mschultheis/ezdash:latest
 ```
 
-Images are published with `main-<commit>` tags. Pick the newest one from the
-[package page](https://github.com/mschultheis/ezDash/pkgs/container/ezdash),
-or build your own with `just image-local`.
+Images for amd64 and arm64 are on
+[GHCR](https://github.com/mschultheis/ezDash/pkgs/container/ezdash): `latest`
+and version tags (`0.1.0`, `0.1`) from [releases](https://github.com/mschultheis/ezDash/releases),
+`edge` from the newest `main`. Binaries for Linux, macOS and Windows are
+attached to every release.
 
 Open <http://localhost:8080>. On the first start with an empty `/config`
 volume, ezDash writes an example configuration there, or copies it from
@@ -110,6 +128,56 @@ There are also deployment examples:
 - Kubernetes (kustomize): [`deploy/kubernetes`](deploy/kubernetes)
 
 See [Getting started](docs/getting-started.md) for both.
+
+## Set it up with an AI assistant
+
+Using Claude Code, Codex, Cursor or another assistant that can run commands?
+Copy this prompt into it. It contains everything the assistant needs to
+install ezDash and build a first dashboard for your services with you.
+
+```text
+Set up ezDash for me: a small self-hosted homelab dashboard
+(https://github.com/mschultheis/ezDash, image ghcr.io/mschultheis/ezdash:latest,
+listens on port 8080, config in /config, runs as uid 65532).
+
+Read these docs first and follow them over anything you remember:
+- https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/getting-started.md
+- https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/configuration.md
+- https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/integrations.md
+- https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/auth-and-editor.md
+- https://raw.githubusercontent.com/mschultheis/ezDash/main/deploy/compose.yaml
+
+Then work through these steps and ask me whenever a choice is mine:
+1. Find out how I want to run it: Docker, Docker Compose or Kubernetes
+   (check what is installed), and on which host and port.
+2. Ask which services belong on the dashboard. Offer to list them from
+   `docker ps` or `kubectl get ingress -A` first, but only with my OK.
+3. Ask which style I want:
+   - lean: per service a tile with name, link and health dot only:
+     { title: Grafana, widget: link, size: s, href: https://grafana.lan,
+       check: { http: https://grafana.lan/api/health } }
+   - detailed: numbers and graphs from Prometheus/VictoriaMetrics, Zabbix,
+     Netdata or JSON APIs. Use the ready-made widget templates from
+     integrations.md for known apps (Argo CD, Home Assistant, UniFi, ...).
+4. Ask how people sign in: auth: { mode: none } only for a trusted home
+   network, otherwise the built-in login (hash via `ezdash hash-password`)
+   or reverse-proxy headers.
+5. Write ezdash.yaml, sources.yaml and dashboard.yaml into a config folder.
+   Start each file with
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/mschultheis/ezDash/main/schema/<file>.schema.json
+   (<file> = ezdash, sources or dashboard).
+   Never write tokens or passwords into YAML: use ${EZDASH_SECRET_<NAME>}
+   (environment variable) or ${file:/secrets/<name>} (mounted file). Tell me
+   which secrets to set; do not invent values and do not ask me to paste them.
+6. Validate before starting:
+   docker run --rm -v "$PWD/config:/config" ghcr.io/mschultheis/ezdash:latest check -config /config -allow-missing-secrets
+   Fix every error it reports.
+7. Start ezDash with the config mounted (deploy/compose.yaml or
+   deploy/kubernetes as the template), check http://<host>:8080/healthz
+   and open the dashboard.
+8. Finish with a short summary: what runs where, which files you wrote,
+   and what is left for me (secrets, DNS, reverse proxy, TLS).
+```
 
 ## A first dashboard
 
@@ -169,7 +237,8 @@ banner. Never expose an instance without authentication to the internet. See
 
 ## Documentation
 
-All documentation lives in [`docs/`](docs/README.md):
+All documentation lives in [`docs/`](docs/README.md) and is published at
+<https://mschultheis.github.io/ezDash/>:
 
 | Topic | Page |
 | --- | --- |
@@ -182,6 +251,14 @@ All documentation lives in [`docs/`](docs/README.md):
 | History store | [History](docs/history.md) |
 | Running it | [Operations](docs/operations.md) |
 | Hacking on ezDash | [Development](docs/development.md) |
+
+## Contributing
+
+Contributions are welcome: bug reports, widget templates for more services,
+translations, docs and code. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org);
+the [changelog](CHANGELOG.md) is generated from them. Please report security
+problems privately, see [SECURITY.md](SECURITY.md).
 
 ## Development
 
@@ -197,4 +274,4 @@ Details: [Development](docs/development.md).
 
 ## License
 
-Not decided yet. Until a license is added, all rights are reserved.
+ezDash is licensed under the [Apache License 2.0](LICENSE).
