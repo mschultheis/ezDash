@@ -210,6 +210,10 @@ func printSteps(w io.Writer, t config.Tile, steps []source.TraceStep) bool {
 	ok := true
 	hinted := map[string]bool{}
 	for _, s := range steps {
+		// Results, labels and messages may come from the service.
+		for _, f := range []*string{&s.Method, &s.Path, &s.Label, &s.Result, &s.ErrorClass, &s.Error} {
+			*f = source.StripControl(*f, false)
+		}
 		line := "  " + s.Kind
 		if s.Kind == source.StepValue {
 			line += " " + s.Label

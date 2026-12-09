@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,6 +76,12 @@ func TestTestEndpointSteps(t *testing.T) {
 	testutil.Eq(t, steps[2].(map[string]any)["result"], "42")
 	testutil.Eq(t, e.file("dashboard.yaml"), before) // nothing written
 	testutil.Eq(t, svc.Logouts.Load(), int32(1))
+	// One info line per run: template and host, never the secret or the port's path.
+	logged := e.log.String()
+	testutil.Require(t, strings.Count(logged, "editor: test connection") == 1, logged)
+	testutil.Require(t, strings.Contains(logged, "template=fake") && strings.Contains(logged, "hosts=[127.0.0.1]") &&
+		strings.Contains(logged, "failed=0"), logged)
+	testutil.Require(t, !strings.Contains(logged, "topsecret") && !strings.Contains(logged, "/api/"), logged)
 
 	// An invalid tile: 400 with the loader error.
 	code, out = e.do("POST", "/api/editor/test", map[string]any{"tile": map[string]any{"template": "fake", "params": map[string]any{"url": svc.URL}}})
@@ -105,7 +112,12 @@ func TestTestEndpointRateLimited(t *testing.T) {
 		code, _ := e.do("POST", "/api/editor/test", bad)
 		testutil.Require(t, code == 400, "request ", i, ": ", code)
 	}
-	code, out := e.do("POST", "/api/editor/test", bad)
-	testutil.Eq(t, code, 429)
-	testutil.Require(t, out["error"] != nil, out)
+	r := httptest.NewRequest("POST", "/api/editor/test", strings.NewReader(`{"tile":{"widget":"nope"}}`))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, r)
+	testutil.Eq(t, w.Code, 429)
+	// fakeClock ticks 1 s per call: the first test was 10 s ago.
+	testutil.Eq(t, w.Header().Get("Retry-After"), "50")
+	testutil.Require(t, strings.Contains(w.Body.String(), "too many tests"), w.Body.String())
 }

@@ -144,13 +144,7 @@ func Excerpt(body []byte, redact func(string) string) string {
 		return `"` + shorten(q[1:len(q)-1]) + `"`
 	})
 	s = longRun.ReplaceAllStringFunc(s, shorten)
-	// No terminal or other control characters (the CLI prints the excerpt).
-	s = strings.Map(func(r rune) rune {
-		if (r < 0x20 && r != '\n' && r != '\t') || (r >= 0x7f && r < 0xa0) {
-			return '\uFFFD'
-		}
-		return r
-	}, s)
+	s = StripControl(s, true)
 	if cut {
 		s += "…"
 	}
@@ -169,4 +163,19 @@ func shorten(s string) string {
 		return s
 	}
 	return s[:i] + "…"
+}
+
+// StripControl replaces control characters (C0, DEL, C1) with U+FFFD, so a
+// service's answer cannot inject terminal escapes into CLI output.
+// keepLines keeps newline and tab.
+func StripControl(s string, keepLines bool) string {
+	return strings.Map(func(r rune) rune {
+		if keepLines && (r == '\n' || r == '\t') {
+			return r
+		}
+		if r < 0x20 || (r >= 0x7f && r < 0xa0) {
+			return '\uFFFD'
+		}
+		return r
+	}, s)
 }

@@ -200,6 +200,13 @@ func TestCheckProbeOutput(t *testing.T) {
 		"  value V forbidden: HTTP 403: token lacks permission\n")
 	testutil.Eq(t, code, 1)
 
+	// A service cannot inject terminal escapes.
+	svc.Answer(200, "application/json", `{"v": "a\u001b[2Jb\u009bc"}`)
+	code, out, _ = runCheck("-probe", "-config", dir)
+	testutil.Eq(t, code, 0)
+	testutil.Require(t, strings.Contains(out, "  value V = a\uFFFD[2Jb\uFFFDc\n"), out)
+	testutil.Require(t, !strings.ContainsAny(out, "\x1b\u009b"), out)
+
 	// Wrong password: login 401, exit code 1, the secret is never printed.
 	t.Setenv(probeSecretVar, "wrong-pw-value")
 	code, out, errOut = runCheck("-probe", "-config", dir)

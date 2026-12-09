@@ -217,3 +217,17 @@ func TestTestEndpointViewerForbidden(t *testing.T) {
 	testutil.Eq(t, w.Code, 200)
 	testutil.Eq(t, strings.TrimSpace(w.Body.String()), `{"steps":[]}`)
 }
+
+func TestTestEndpointKioskForbidden(t *testing.T) {
+	h, _, _ := kioskServer(t, loginAuth(false), nil)
+	ed := loginCookie(t, h)
+	ct := createToken(t, h, ed, csrfToken(t, h, ed), `{"name":"Rack","profile":"rack"}`)
+	w := serve(h, "POST", "/api/kiosk/session", nil, `{"token":"`+ct.Token+`"}`)
+	testutil.Eq(t, w.Code, 204)
+	kc := kioskCookieFrom(t, w)
+	testutil.Eq(t, serve(h, "GET", "/api/editor/integrations", kc, "").Code, http.StatusForbidden)
+	w = serve(h, "POST", "/api/editor/test", kc, `{"tile":{"widget":"link","title":"x","href":"https://home.example"}}`,
+		"X-CSRF-Token", csrfToken(t, h, kc))
+	testutil.Eq(t, w.Code, http.StatusForbidden)
+	testutil.Require(t, !strings.Contains(w.Body.String(), "steps"), w.Body.String())
+}

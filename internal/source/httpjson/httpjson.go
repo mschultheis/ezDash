@@ -270,7 +270,7 @@ func (c *Client) do(req *http.Request, step *source.TraceStep) (int, []byte, err
 	}
 	defer resp.Body.Close()
 	if step != nil {
-		step.Status, step.ContentType = resp.StatusCode, c.redact(resp.Header.Get("Content-Type"))
+		step.Status, step.ContentType = resp.StatusCode, c.redactAll(resp.Header.Get("Content-Type"))
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
@@ -286,7 +286,7 @@ func (c *Client) newStep(tr *source.Trace, kind string, req *http.Request) *sour
 	if tr == nil {
 		return nil
 	}
-	return &source.TraceStep{Kind: kind, Method: req.Method, Path: c.redact(req.URL.EscapedPath())}
+	return &source.TraceStep{Kind: kind, Method: req.Method, Path: c.redactAll(req.URL.EscapedPath())}
 }
 
 // record adds step to tr with the class and redacted message of err and
@@ -298,7 +298,7 @@ func (c *Client) record(tr *source.Trace, step *source.TraceStep, err error, bod
 		if errors.As(err, &se) {
 			step.ErrorClass = se.Class
 		}
-		step.Error = c.redact(err.Error())
+		step.Error = c.redactAll(err.Error())
 		if step.ErrorClass == source.ClassFormat && body != nil {
 			step.Body = c.excerpt(body)
 		}
@@ -306,12 +306,14 @@ func (c *Client) record(tr *source.Trace, step *source.TraceStep, err error, bod
 	return tr.Add(*step)
 }
 
-// excerpt is the redacted start of an answer for a trace step. Secrets are
-// also matched in their escaped forms (JSON, quoted, percent-encoded).
-func (c *Client) excerpt(body []byte) string {
-	return source.Excerpt(body, func(s string) string {
-		return c.redact(secrets.RedactAll(s, slices.Concat(c.secrets, c.sessionIDs())))
-	})
+// excerpt is the redacted start of an answer for a trace step.
+func (c *Client) excerpt(body []byte) string { return source.Excerpt(body, c.redactAll) }
+
+// redactAll is redact that also matches secrets and session ids in their
+// escaped forms (percent-encoded, JSON, quoted). Every string of a trace
+// step passes through it.
+func (c *Client) redactAll(s string) string {
+	return c.redact(secrets.RedactAll(s, slices.Concat(c.secrets, c.sessionIDs())))
 }
 
 // bodyKey is the trace key of the answer to the query request for key.

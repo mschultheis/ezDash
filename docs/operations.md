@@ -97,8 +97,10 @@ seconds per tile.
   class and message). For `format` and `no_value` errors the request step
   carries the first 2 KB of the answer, redacted, with strings longer than 80
   characters shortened. Paths never include the host or the query string.
-  Viewers and kiosks get 403; each session may run 10 tests per minute (then
-  429). `GET /api/editor/integrations` lists the built-in and user templates
+  Viewers and kiosks get 403. Each signed-in session (each user with proxy
+  auth) may run 10 tests per minute; then the answer is 429 with
+  `Retry-After`. Each run logs one info line with the template name and the
+  source hosts, never paths or secrets. `GET /api/editor/integrations` lists the built-in and user templates
   with their params and catalog data, plus load errors of broken user
   templates.
 - **`ezdash check -probe`**: after the normal check, probes every tile that

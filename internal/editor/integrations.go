@@ -2,7 +2,12 @@ package editor
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -48,7 +53,8 @@ func (a *api) listIntegrations(w http.ResponseWriter, _ *http.Request) {
 // queries once with fresh sources and answers the steps. Every string in
 // the steps is redacted by the sources.
 func (a *api) testTile(w http.ResponseWriter, r *http.Request) {
-	if !a.limiter.allow(sessionKey(r), a.st.now()) {
+	if ok, retry := a.limiter.allow(sessionKey(r), a.st.now()); !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(retry.Seconds())))))
 		writeError(w, http.StatusTooManyRequests, "too many tests, try again in a minute")
 		return
 	}
@@ -84,10 +90,35 @@ func (a *api) testTile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	steps := tr.Snapshot()
+	failed := 0
+	for _, s := range steps {
+		if s.Error != "" {
+			failed++
+		}
+	}
+	a.log.Info("editor: test connection", "template", t.Template, "hosts", sourceHosts(c, t),
+		"steps", len(steps), "failed", failed)
 	if steps == nil {
 		steps = []source.TraceStep{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"steps": steps})
+}
+
+// sourceHosts lists the host names of the sources tile t queries, for the
+// log. Only the host is taken: never a path, query or userinfo, and a host
+// that is a secret reference is not expanded.
+func sourceHosts(c *config.Config, t config.Tile) []string {
+	var hosts []string
+	for _, b := range append(slices.Clone(t.Values), t.Series...) {
+		h := "?"
+		if u, err := url.Parse(c.Sources[b.Source].URL); err == nil && u.Hostname() != "" && !strings.Contains(u.Host, "${") {
+			h = u.Hostname()
+		}
+		if !slices.Contains(hosts, h) {
+			hosts = append(hosts, h)
+		}
+	}
+	return hosts
 }
 
 // sessionKey identifies the caller's session for the rate limit: the user
@@ -115,8 +146,9 @@ func newRateLimiter(limit int, window time.Duration) *rateLimiter {
 	return &rateLimiter{limit: limit, window: window, seen: map[string][]time.Time{}}
 }
 
-// allow records an event for key at now unless the limit is reached.
-func (l *rateLimiter) allow(key string, now time.Time) bool {
+// allow records an event for key at now unless the limit is reached; then
+// retry is the time until the oldest event leaves the window.
+func (l *rateLimiter) allow(key string, now time.Time) (ok bool, retry time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	ts := l.seen[key]
@@ -128,13 +160,13 @@ func (l *rateLimiter) allow(key string, now time.Time) bool {
 	}
 	if len(keep) >= l.limit {
 		l.seen[key] = keep
-		return false
+		return false, keep[0].Add(l.window).Sub(now)
 	}
 	if _, ok := l.seen[key]; !ok && len(l.seen) >= maxTestSessions {
 		l.evictLocked(now)
 	}
 	l.seen[key] = append(keep, now)
-	return true
+	return true, 0
 }
 
 // evictLocked drops keys without recent events, or else the one whose
