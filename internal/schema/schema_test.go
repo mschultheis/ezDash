@@ -125,6 +125,13 @@ func TestSchemaRejects(t *testing.T) {
 		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - widget: stat\n      values: [{source: a, query: q, when: x}]\n", `unknown property "when"`},
 		{"template", "ezdash_template: 1\ntile: {widget: stat, values: [{source: a, query: q, if: x}]}\n", `unknown property "if"`},
 		{"template", "ezdash_template: 1\nsources:\n  s: {type: http, url: u, insecure_tls: 1}\ntile: {widget: stat}\n", `sources.s.insecure_tls:`},
+		{"template", "ezdash_template: 1\nmeta: {category: foo}\ntile: {widget: stat}\n", `meta.category:`},
+		{"template", "ezdash_template: 1\nmeta: {hints: {teapot: x}}\ntile: {widget: stat}\n", `meta.hints: property name "teapot"`},
+		{"template", "ezdash_template: 1\nmeta: {backend: graphite}\ntile: {widget: stat}\n", `meta.backend:`},
+		{"template", "ezdash_template: 1\ntile: {widget: stat, icon_color: brand}\n", `tile: unknown property "icon_color"`},
+		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - widget: link\n      icon_color: red\n", `.icon_color:`},
+		{"ezdash", "icon_style: red\n", `icon_style:`},
+		{"ezdash", "icons: {remote_base: http://x}\n", `icons.remote_base:`},
 	}
 	for _, c := range cases {
 		s, _ := File(c.file)

@@ -17,6 +17,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"sort"
+	"strings"
+
+	"github.com/mschultheis/ezdash/internal/config"
 )
 
 const (
@@ -33,6 +36,7 @@ const (
 	sizePattern         = `^(s|m|l|xl|[1-8]x[1-6])$`
 	mobileSizePattern   = `^(s|m|l|[1-6]x[1-4])$`
 	kioskNamePattern    = `^[a-z0-9-]{1,32}$`
+	httpsPattern        = `^[hH][tT][tT][pP][sS]://[^\s/?#]+\S*$`
 	hrefPattern         = `^[hH][tT][tT][pP][sS]?://[^\s/?#]+\S*$`
 
 	// SecretKeys matches header names whose values may only be secret references.
@@ -234,6 +238,16 @@ func ezdashFile() obj {
 			},
 			"default_interval": duration("Default interval"),
 			"language":         obj{"type": "string", "enum": []any{"auto", "en", "de"}, "x-ezdash-label": "Language"},
+			"icon_style":       obj{"type": "string", "enum": []any{"mono", "brand"}, "x-ezdash-label": "Icon style"},
+			"icons": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Icons",
+				"properties": obj{
+					"remote":      obj{"type": "boolean", "x-ezdash-label": "Fetch icons from the internet"},
+					"remote_base": obj{"type": "string", "pattern": httpsPattern, "x-ezdash-label": "Icon source URL"},
+				},
+			},
 			"search": obj{
 				"type":                 "object",
 				"additionalProperties": false,
@@ -435,7 +449,51 @@ func templateFile() obj {
 				"additionalProperties": param,
 			},
 			"sources": obj{"type": "object", "additionalProperties": tsrc},
+			"meta":    templateMeta(),
 			"tile":    templateTile(),
+		},
+	}
+}
+
+// templateMeta is the schema of a template's meta block. Strings may hold
+// {{param}} placeholders (href, check, hints), so they carry no patterns.
+func templateMeta() obj {
+	enum := func(label string, vals []string) obj {
+		var e []any
+		for _, v := range vals {
+			e = append(e, v)
+		}
+		return obj{"type": "string", "enum": e, "x-ezdash-label": label}
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"x-ezdash-label":       "Metadata",
+		"properties": obj{
+			"name":            str("Name"),
+			"category":        enum("Category", config.Categories),
+			"icon":            str("Icon"),
+			"href":            str("Link"),
+			"docs":            str("Documentation URL"),
+			"service_version": str("Service version"),
+			"verified":        enum("Verification", []string{"live", "source", "docs"}),
+			"family":          str("Family"),
+			"backend":         enum("Backend", []string{"prometheus", "zabbix", "netdata", "influx"}),
+			"check": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Check",
+				"properties": obj{
+					"http": str("HTTP URL"),
+					"tcp":  str("TCP (host:port)"),
+				},
+			},
+			"hints": obj{
+				"type":                 "object",
+				"propertyNames":        obj{"pattern": "^(" + strings.Join(config.HintClasses, "|") + ")$"},
+				"additionalProperties": obj{"type": "string"},
+				"x-ezdash-label":       "Error hints",
+			},
 		},
 	}
 }

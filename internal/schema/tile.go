@@ -56,6 +56,7 @@ func tileFields() []field {
 		}},
 		{name: "title", schema: str("Title")},
 		{name: "icon", schema: str("Icon")},
+		{name: "icon_color", schema: obj{"type": "string", "enum": []any{"mono", "brand"}, "x-ezdash-label": "Icon colour"}},
 		{name: "href", schema: obj{"type": "string", "pattern": hrefPattern, "x-ezdash-label": "Link"}},
 		{name: "widget", schema: obj{"type": "string", "enum": w(Widgets...), "x-ezdash-label": "Widget type"}},
 		{name: "size", schema: obj{"type": "string", "pattern": sizePattern, "x-ezdash-label": "Size"}},
@@ -160,8 +161,8 @@ func Tile() map[string]any {
 func templateTile() obj {
 	props := obj{}
 	for _, f := range tileFields() {
-		// mobile and keywords are not template fields (the loader rejects them).
-		if f.name == "id" || f.name == "template" || f.name == "params" || f.name == "mobile" || f.name == "keywords" {
+		// mobile, keywords and icon_color are not template fields (the loader rejects them).
+		if f.name == "id" || f.name == "template" || f.name == "params" || f.name == "mobile" || f.name == "keywords" || f.name == "icon_color" {
 			continue
 		}
 		s := f.schema

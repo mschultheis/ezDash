@@ -14,6 +14,97 @@
       "type": "integer",
       "x-ezdash-label": "Format version"
     },
+    "meta": {
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "enum": [
+            "prometheus",
+            "zabbix",
+            "netdata",
+            "influx"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Backend"
+        },
+        "category": {
+          "enum": [
+            "infrastructure",
+            "network",
+            "security",
+            "storage",
+            "media",
+            "downloads",
+            "home",
+            "monitoring",
+            "productivity",
+            "other"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Category"
+        },
+        "check": {
+          "additionalProperties": false,
+          "properties": {
+            "http": {
+              "type": "string",
+              "x-ezdash-label": "HTTP URL"
+            },
+            "tcp": {
+              "type": "string",
+              "x-ezdash-label": "TCP (host:port)"
+            }
+          },
+          "type": "object",
+          "x-ezdash-label": "Check"
+        },
+        "docs": {
+          "type": "string",
+          "x-ezdash-label": "Documentation URL"
+        },
+        "family": {
+          "type": "string",
+          "x-ezdash-label": "Family"
+        },
+        "hints": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "pattern": "^(unreachable|tls|redirect|auth|forbidden|login|not_found|format|no_value|server)$"
+          },
+          "type": "object",
+          "x-ezdash-label": "Error hints"
+        },
+        "href": {
+          "type": "string",
+          "x-ezdash-label": "Link"
+        },
+        "icon": {
+          "type": "string",
+          "x-ezdash-label": "Icon"
+        },
+        "name": {
+          "type": "string",
+          "x-ezdash-label": "Name"
+        },
+        "service_version": {
+          "type": "string",
+          "x-ezdash-label": "Service version"
+        },
+        "verified": {
+          "enum": [
+            "live",
+            "source",
+            "docs"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Verification"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Metadata"
+    },
     "params": {
       "additionalProperties": {
         "additionalProperties": false,

@@ -68,6 +68,7 @@ type template struct {
 	Description string               `yaml:"description"`
 	Params      map[string]tplParam  `yaml:"params"`
 	Sources     map[string]tplSource `yaml:"sources"`
+	Meta        tplMeta              `yaml:"meta"`
 	Tile        tplTile              `yaml:"tile"`
 }
 
@@ -123,6 +124,9 @@ func parseTemplate(data []byte) (*template, error) {
 		if p.Required && p.Default != "" {
 			return nil, fmt.Errorf("params.%s: required and default are mutually exclusive", n)
 		}
+	}
+	if err := checkMeta(t.Meta); err != nil {
+		return nil, err
 	}
 	if err := checkTemplateText(&t); err != nil {
 		return nil, err
@@ -232,7 +236,7 @@ func templateFields(t *template) []tplField {
 			add(pre+"when", b.When, false)
 		}
 	}
-	return fields
+	return append(fields, metaFields(t.Meta)...)
 }
 
 // expandTemplate turns a tile that uses `template:` into an ordinary rawTile
@@ -315,9 +319,23 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	out := rawTile{ID: rt.ID, Title: sub(tt.Title), Icon: sub(tt.Icon), Href: sub(tt.Href),
 		Widget: tt.Widget, Size: sub(tt.Size), Sparkline: tt.Sparkline,
 		Range: sub(tt.Range), Interval: sub(tt.Interval),
-		Mobile: rt.Mobile, Keywords: rt.Keywords}
-	if tt.Check != nil {
-		out.Check = &Check{HTTP: sub(tt.Check.HTTP), TCP: sub(tt.Check.TCP)}
+		Mobile: rt.Mobile, Keywords: rt.Keywords, Template: name, IconColor: rt.IconColor}
+	// meta.href and meta.check only fill what the tile leaves empty.
+	if out.Href == "" {
+		out.Href = sub(t.Meta.Href)
+	}
+	check := tt.Check
+	if check == nil {
+		check = t.Meta.Check
+	}
+	if check != nil {
+		out.Check = &Check{HTTP: sub(check.HTTP), TCP: sub(check.TCP)}
+	}
+	if len(t.Meta.Hints) > 0 {
+		out.Hints = make(map[string]string, len(t.Meta.Hints))
+		for k, v := range t.Meta.Hints {
+			out.Hints[k] = sub(v)
+		}
 	}
 	bind := func(in []tplBinding) []rawBinding {
 		var res []rawBinding

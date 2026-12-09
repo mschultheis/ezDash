@@ -144,6 +144,14 @@
           "type": "string",
           "x-ezdash-label": "Icon"
         },
+        "icon_color": {
+          "enum": [
+            "mono",
+            "brand"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Icon colour"
+        },
         "id": {
           "type": "string",
           "x-ezdash-label": "ID"

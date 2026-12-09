@@ -21,6 +21,8 @@ type Settings struct {
 	Search          Search
 	Metrics         Metrics
 	Language        string // "" = auto (browser language), otherwise a UI locale
+	IconStyle       string // mono (default) | brand
+	Icons           IconSettings
 }
 
 type SourceConfig struct {
@@ -53,6 +55,11 @@ type Tile struct {
 	Range, Interval               time.Duration
 	Mobile                        *MobileOpts
 	Keywords                      []string
+	// Hints are error-class hints of the tile's template (meta.hints), with
+	// placeholders substituted. Template is the template name ("" for plain
+	// tiles). IconColor is "", mono or brand ("" = dashboard icon_style).
+	Hints               map[string]string
+	Template, IconColor string
 }
 
 type Size struct{ W, H int }

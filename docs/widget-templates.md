@@ -60,7 +60,8 @@ tile:
     - { label: CPU, source: zbx, query: "{{host}}:system.cpu.util", unit: "%" }
 ```
 
-Top-level keys: `ezdash_template`, `description`, `params`, `sources`, `tile`.
+Top-level keys: `ezdash_template`, `description`, `params`, `sources`, `meta`,
+`tile`.
 Unknown keys are an error.
 
 - `params.<name>`: `required` (bool), `secret` (bool), `default` (string),
@@ -77,6 +78,53 @@ Unknown keys are an error.
   `dashboard.yaml`, plus `when` (see [Conditional values](#conditional-values-when));
   their `source` is a local source name from `sources:` or a global source from
   `sources.yaml`.
+
+## Metadata (`meta`)
+
+The optional `meta` block describes the template for the integrations view and
+gives tiles sensible defaults. All keys are optional; a template without `meta`
+works as before.
+
+```yaml
+meta:
+  name: Argo CD
+  category: infrastructure
+  icon: argo-cd
+  docs: https://argo-cd.readthedocs.io/
+  service_version: "2.13"
+  verified: live
+  href: "{{url}}"
+  check: { http: "{{url}}/healthz" }
+  hints:
+    auth: "Create an API token for an account with applications, get."
+    forbidden: "The account needs read access on applications."
+```
+
+- `name`, `icon`, `docs`, `service_version`: display name, icon name (see
+  `icon_color` below), documentation URL and the service version the template
+  was written against.
+- `category`: one of `infrastructure`, `network`, `security`, `storage`,
+  `media`, `downloads`, `home`, `monitoring`, `productivity`, `other`.
+- `verified`: how the queries were checked, `live` (against a running
+  service), `source` (service source code) or `docs` (documentation only).
+- `family` and `backend`: set together to group templates that show the same
+  thing from different backends (file name `<family>-<backend>`). `backend` is
+  one of `prometheus`, `zabbix`, `netdata`, `influx`.
+- `href`, `check`: defaults for the tile. They apply only when `tile.href` or
+  `tile.check` is empty, and a dashboard tile's own `href` and `check` still
+  win. Placeholders are substituted; a secret param is not allowed here (same
+  rule as for other tile fields).
+- `hints`: short help texts per error class, shown next to a failing tile.
+  Keys: `unreachable`, `tls`, `redirect`, `auth`, `forbidden`, `login`,
+  `not_found`, `format`, `no_value`, `server`. Values may use placeholders.
+
+Like all template text, `meta` must not contain `${...}` references.
+
+### Icon colour
+
+A dashboard tile can set `icon_color: mono` or `brand` to override the
+dashboard-wide `icon_style` (`ezdash.yaml`, default `mono`: the icon takes the
+text colour; `brand` shows the original colours). Templates cannot set it.
 
 ## Version and compatibility
 

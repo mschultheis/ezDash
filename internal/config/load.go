@@ -37,6 +37,8 @@ type rawSettings struct {
 	Search          rawSearch  `yaml:"search"`
 	Metrics         rawMetrics `yaml:"metrics"`
 	Language        string     `yaml:"language"`
+	IconStyle       string     `yaml:"icon_style"`
+	Icons           rawIcons   `yaml:"icons"`
 }
 
 type rawSources struct {
@@ -77,10 +79,15 @@ type rawTile struct {
 	Interval  string       `yaml:"interval"`
 	Mobile    *rawMobile   `yaml:"mobile"`
 	Keywords  []string     `yaml:"keywords"`
+	IconColor string       `yaml:"icon_color"`
 
 	// Widget template (see templates.go); expanded before buildTile.
 	Template string            `yaml:"template"`
 	Params   map[string]string `yaml:"params"`
+
+	// Set by expandTemplate from the template's meta.hints; not a
+	// dashboard.yaml field.
+	Hints map[string]string `yaml:"-"`
 }
 
 type rawDashboard struct {
@@ -192,6 +199,9 @@ func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 	if c.Settings.Language, err = buildLanguage(r.Language); err != nil {
 		return err
 	}
+	if err := buildIcons(r.IconStyle, r.Icons, &c.Settings); err != nil {
+		return err
+	}
 	return loadHistory(r.History, &c.Settings)
 }
 
@@ -272,7 +282,7 @@ func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
 
 func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 	t := Tile{ID: r.ID, Title: r.Title, Icon: r.Icon, Href: r.Href, Widget: r.Widget,
-		Check: r.Check, Sparkline: r.Sparkline}
+		Check: r.Check, Sparkline: r.Sparkline, Hints: r.Hints, Template: r.Template, IconColor: r.IconColor}
 	if t.ID == "" {
 		t.ID = autoID
 	}
@@ -281,6 +291,9 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 	}
 	if err := checkHref(t.Href); err != nil {
 		return t, err
+	}
+	if r.IconColor != "" && r.IconColor != "mono" && r.IconColor != "brand" {
+		return t, errors.New("icon_color: must be mono or brand")
 	}
 	var err error
 	if t.Size, err = ParseSize(r.Size); err != nil {

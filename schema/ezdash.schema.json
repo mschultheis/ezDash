@@ -130,6 +130,30 @@
       "type": "object",
       "x-ezdash-label": "History"
     },
+    "icon_style": {
+      "enum": [
+        "mono",
+        "brand"
+      ],
+      "type": "string",
+      "x-ezdash-label": "Icon style"
+    },
+    "icons": {
+      "additionalProperties": false,
+      "properties": {
+        "remote": {
+          "type": "boolean",
+          "x-ezdash-label": "Fetch icons from the internet"
+        },
+        "remote_base": {
+          "pattern": "^[hH][tT][tT][pP][sS]://[^\\s/?#]+\\S*$",
+          "type": "string",
+          "x-ezdash-label": "Icon source URL"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Icons"
+    },
     "language": {
       "enum": [
         "auto",
