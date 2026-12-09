@@ -45,6 +45,40 @@ docker compose -f deploy/compose.yaml up -d
 
 ## Kubernetes
 
+### Helm (recommended)
+
+The chart is published as an OCI artifact next to the image:
+
+```sh
+helm install ezdash oci://ghcr.io/mschultheis/charts/ezdash -n ezdash --create-namespace
+```
+
+Ship your config with the release and choose who owns it: `seed` copies it
+once into an empty volume (then edit in the UI), `sync` overwrites it on every
+start (GitOps):
+
+```yaml
+config:
+  mode: sync
+  files:
+    ezdash.yaml: |
+      title: Home
+    dashboard.yaml: |
+      pages: [...]
+secrets:
+  existingSecret: ezdash-secrets   # keys EZDASH_SECRET_<NAME>
+ingress:
+  enabled: true
+  hosts: [{ host: dash.example.com, paths: [{ path: / }] }]
+```
+
+Ingress, Gateway API `HTTPRoute`, metrics with `ServiceMonitor`, a
+NetworkPolicy and a separate history volume are switches in the values. See
+the [chart README](https://github.com/mschultheis/ezDash/tree/main/charts/ezdash)
+for all options.
+
+### kustomize
+
 [`deploy/kubernetes`](https://github.com/mschultheis/ezDash/tree/main/deploy/kubernetes) is a kustomize base with these
 parts:
 - Deployment, Service and PVC;

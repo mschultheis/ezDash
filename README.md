@@ -144,9 +144,13 @@ changes up live.
 
 There are also deployment examples:
 - Docker Compose: [`deploy/compose.yaml`](deploy/compose.yaml)
-- Kubernetes (kustomize): [`deploy/kubernetes`](deploy/kubernetes)
+- Kubernetes with Helm: [`charts/ezdash`](charts/ezdash)
+  ```sh
+  helm install ezdash oci://ghcr.io/mschultheis/charts/ezdash -n ezdash --create-namespace
+  ```
+- Kubernetes with kustomize: [`deploy/kubernetes`](deploy/kubernetes)
 
-See [Getting started](docs/getting-started.md) for both.
+See [Getting started](docs/getting-started.md) for all of them.
 
 ## Set it up with an AI assistant
 
@@ -166,6 +170,7 @@ Read these docs first and follow them over anything you remember:
   (then the page of each integration you use, linked from there)
 - https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/auth-and-editor.md
 - https://raw.githubusercontent.com/mschultheis/ezDash/main/deploy/compose.yaml
+- for Kubernetes: https://raw.githubusercontent.com/mschultheis/ezDash/main/charts/ezdash/README.md
 
 Then work through these steps and ask me whenever a choice is mine:
 1. Find out how I want to run it: Docker, Docker Compose or Kubernetes
@@ -192,8 +197,9 @@ Then work through these steps and ask me whenever a choice is mine:
 6. Validate before starting:
    docker run --rm -v "$PWD/config:/config" ghcr.io/mschultheis/ezdash:latest check -config /config -allow-missing-secrets
    Fix every error it reports.
-7. Start ezDash with the config mounted (deploy/compose.yaml or
-   deploy/kubernetes as the template), check http://<host>:8080/healthz
+7. Start ezDash with the config mounted (deploy/compose.yaml, or on
+   Kubernetes the Helm chart oci://ghcr.io/mschultheis/charts/ezdash with
+   the files in config.files), check http://<host>:8080/healthz
    and open the dashboard.
 8. Finish with a short summary: what runs where, which files you wrote,
    and what is left for me (secrets, DNS, reverse proxy, TLS).
@@ -262,7 +268,7 @@ All documentation lives in [`docs/`](docs/README.md) and is published at
 
 | Topic | Page |
 | --- | --- |
-| Installation (Docker, Compose, Kubernetes) | [Getting started](docs/getting-started.md) |
+| Installation (Docker, Compose, Helm, kustomize) | [Getting started](docs/getting-started.md) |
 | Config files, tiles, widgets, secrets | [Configuration](docs/configuration.md) |
 | Data sources | [Prometheus](docs/sources/prometheus.md), [Zabbix](docs/sources/zabbix.md), [Netdata](docs/sources/netdata.md), [HTTP](docs/sources/http.md), [Script](docs/sources/script.md), [JSONPath](docs/sources/jsonpath.md) |
 | Reusable tiles | [Widget templates](docs/widget-templates.md), [Integrations](docs/integrations/index.md) |

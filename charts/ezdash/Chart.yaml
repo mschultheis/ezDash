@@ -1,0 +1,30 @@
+apiVersion: v2
+name: ezdash
+description: A small, self-hosted dashboard for homelabs with live tiles from Prometheus, Zabbix, Netdata, JSON APIs and scripts.
+type: application
+# The chart version follows the app version; the release workflow sets both from the Git tag.
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+home: https://mschultheis.github.io/ezDash/
+icon: https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/images/logo.svg
+sources:
+  - https://github.com/mschultheis/ezDash
+keywords:
+  - dashboard
+  - homelab
+  - self-hosted
+  - prometheus
+  - monitoring
+  - kiosk
+maintainers:
+  - name: mschultheis
+    url: https://github.com/mschultheis
+annotations:
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/category: monitoring-logging
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://mschultheis.github.io/ezDash/
+    - name: Source
+      url: https://github.com/mschultheis/ezDash
