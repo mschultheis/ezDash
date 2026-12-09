@@ -11,7 +11,7 @@ the container image `ghcr.io/mschultheis/ezdash` (amd64 and arm64).
 | `sha-<commit>` | one commit on `main` |
 
 The [package page](https://github.com/mschultheis/ezDash/pkgs/container/ezdash)
-lists all tags. Binaries for Linux, macOS and Windows are attached to each
+lists all tags. Binaries for Linux and macOS are attached to each
 [release](https://github.com/mschultheis/ezDash/releases).
 
 ## Docker
