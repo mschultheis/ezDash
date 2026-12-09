@@ -31,7 +31,8 @@ type SourceConfig struct {
 	Timeout         time.Duration
 	HTTP            HTTPOptions
 	Script          ScriptOptions
-	Token           string // unexpanded secret reference
+	Token           string     // unexpanded secret reference
+	BasicAuth       *BasicAuth // http only; unexpanded references
 }
 
 type Page struct {

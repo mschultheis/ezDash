@@ -35,11 +35,14 @@ func checkHostHeaders(t *template) error {
 }
 
 // secretParamsIn returns the secret params a template source inserts
-// anywhere (url, token, header values, body), sorted.
+// anywhere (url, token, header values, body, basic_auth), sorted.
 func secretParamsIn(t *template, s tplSource) []string {
 	texts := []string{s.URL, s.Token, s.Body}
 	for _, h := range sortedKeys(s.Headers) {
 		texts = append(texts, s.Headers[h])
+	}
+	if s.BasicAuth != nil {
+		texts = append(texts, s.BasicAuth.User, s.BasicAuth.Password)
 	}
 	used := map[string]bool{}
 	for _, v := range texts {
@@ -153,5 +156,12 @@ func implicitHTTP(s tplSource, r secrets.Resolver) (HTTPOptions, error) {
 func hashHTTP(h hash.Hash64, s tplSource) {
 	if s.Method != "" || s.Body != "" || s.InsecureTLS {
 		fmt.Fprintf(h, "|method=%s|body=%s|insecure_tls=%t", s.Method, s.Body, s.InsecureTLS)
+	}
+}
+
+// hashBasicAuth adds basic_auth, as written, to an implicit source's name hash.
+func hashBasicAuth(h hash.Hash64, s tplSource) {
+	if s.BasicAuth != nil {
+		fmt.Fprintf(h, "|basic_user=%s|basic_password=%s", s.BasicAuth.User, s.BasicAuth.Password)
 	}
 }

@@ -38,6 +38,7 @@ type Client struct {
 	method  string
 	body    string
 	headers map[string]string
+	basic   *basicCreds
 	secrets []string // expanded values to redact from errors and texts
 	http    *http.Client
 	shared  *source.Shared[any]
@@ -82,6 +83,12 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 		c.headers[k] = ev
 		c.secrets = append(c.secrets, secretValues(v, r)...)
 	}
+	basic, redact, err := expandBasicAuth(cfg.BasicAuth, r)
+	if err != nil {
+		return nil, fmt.Errorf("source %q: %w", cfg.Name, err)
+	}
+	c.basic = basic
+	c.secrets = append(c.secrets, redact...)
 	if cfg.HTTP.Body != "" {
 		c.body, err = r.Expand(cfg.HTTP.Body)
 		if err != nil {
@@ -184,6 +191,7 @@ func (c *Client) fetch(ctx context.Context, key string) (any, error) {
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
 	}
+	c.basic.apply(req)
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, c.transportErr(err)

@@ -41,9 +41,10 @@ type tplSource struct {
 	Timeout string            `yaml:"timeout"`
 	Token   string            `yaml:"token"`
 	// http only.
-	Method      string `yaml:"method"`
-	Body        string `yaml:"body"`
-	InsecureTLS bool   `yaml:"insecure_tls"`
+	BasicAuth   *BasicAuth `yaml:"basic_auth"`
+	Method      string     `yaml:"method"`
+	Body        string     `yaml:"body"`
+	InsecureTLS bool       `yaml:"insecure_tls"`
 }
 
 // tplTile is rawTile without id, template and params.
@@ -291,6 +292,9 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 		ts := t.Sources[ln]
 		s := tplSource{Type: sub(ts.Type), URL: sub(ts.URL), Timeout: sub(ts.Timeout), Token: sub(ts.Token),
 			Method: sub(ts.Method), Body: sub(ts.Body), InsecureTLS: ts.InsecureTLS}
+		if ts.BasicAuth != nil {
+			s.BasicAuth = &BasicAuth{User: sub(ts.BasicAuth.User), Password: sub(ts.BasicAuth.Password)}
+		}
 		if ts.Headers != nil {
 			s.Headers = make(map[string]string, len(ts.Headers))
 			for h, v := range ts.Headers {
@@ -465,6 +469,9 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	if err := checkToken(s.Token, r); err != nil {
 		return SourceConfig{}, fmt.Errorf("token: %w", err)
 	}
+	if err := checkBasicAuth(s.Type, s.BasicAuth, s.Headers, r); err != nil {
+		return SourceConfig{}, err
+	}
 	httpOpts, err := implicitHTTP(s, r)
 	if err != nil {
 		return SourceConfig{}, err
@@ -479,9 +486,10 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 		fmt.Fprintf(h, "|%s=%s", k, s.Headers[k])
 	}
 	hashHTTP(h, s)
+	hashBasicAuth(h, s)
 	name := fmt.Sprintf("tpl:%s:%s:%08x", tpl, local, h.Sum64()>>32)
 	return SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
-		HTTP: httpOpts}, nil
+		HTTP: httpOpts, BasicAuth: s.BasicAuth}, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

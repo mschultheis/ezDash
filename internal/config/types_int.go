@@ -1,9 +1,12 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/mschultheis/ezdash/internal/secrets"
 )
 
 // Default icon settings (see Settings.Icons).
@@ -44,6 +47,39 @@ func buildIcons(style string, r rawIcons, s *Settings) error {
 			return fmt.Errorf("ezdash.yaml: icons.remote_base: must be an absolute https URL")
 		}
 		s.Icons.RemoteBase = strings.TrimRight(r.RemoteBase, "/")
+	}
+	return nil
+}
+
+// BasicAuth is HTTP basic authentication for an http source. Both fields are
+// unexpanded: they may be literals or ${EZDASH_SECRET_<NAME>} references.
+type BasicAuth struct {
+	User     string `yaml:"user"`
+	Password string `yaml:"password"`
+}
+
+// checkBasicAuth validates the basic_auth block of a source of type typ with
+// the given (unexpanded) headers.
+func checkBasicAuth(typ string, ba *BasicAuth, headers map[string]string, r secrets.Resolver) error {
+	if ba == nil {
+		return nil
+	}
+	if typ != "http" {
+		return fmt.Errorf("basic_auth: not allowed for type %s", typ)
+	}
+	for h := range headers {
+		if strings.EqualFold(h, "Authorization") {
+			return errors.New("basic_auth: cannot be combined with an Authorization header")
+		}
+	}
+	if ba.User == "" {
+		return errors.New("basic_auth.user: required")
+	}
+	if err := r.Check(ba.User); err != nil {
+		return fmt.Errorf("basic_auth.user: %w", err)
+	}
+	if err := r.Check(ba.Password); err != nil {
+		return fmt.Errorf("basic_auth.password: %w", err)
 	}
 	return nil
 }
