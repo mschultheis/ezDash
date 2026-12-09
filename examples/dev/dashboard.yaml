@@ -17,9 +17,9 @@ pages:
       - name: Overview
         tiles:
           - id: wan
-            title: WAN · nfSensei
+            title: Internet · Router
             icon: ⇅
-            href: https://nfsense.example.invalid
+            href: https://router.example.com
             widget: timeseries
             size: 4x2
             range: 6h
@@ -60,18 +60,18 @@ pages:
                 max: 100
 
           - id: argo
-            title: Argo CD
-            icon: A
+            title: Deployments
+            icon: ↻
             widget: stat
             size: s
             values:
               - label: synced
                 source: vm
-                query: 'count(argocd_app_info{sync_status="Synced"}) # fake 47 2'
+                query: 'count(gitops_app_info{sync_status="Synced"}) # fake 47 2'
                 decimals: 0
               - label: drift
                 source: vm
-                query: 'count(argocd_app_info{sync_status="OutOfSync"}) or vector(0) # fake 0.4 1.2'
+                query: 'count(gitops_app_info{sync_status="OutOfSync"}) or vector(0) # fake 0.4 1.2'
                 decimals: 0
                 warn: 0
 
@@ -95,9 +95,9 @@ pages:
                 warn: 0
 
           - id: nas
-            title: Synology NAS
+            title: NAS
             icon: ⌂
-            href: https://nas.example.invalid
+            href: https://nas.example.com
             widget: stat
             size: 3x2
             sparkline: true
@@ -105,20 +105,20 @@ pages:
             values:
               - label: Volume
                 source: vm
-                query: 'synology_volume_used_bytes # fake 8.9e12 0.2e12'
+                query: 'nas_volume_used_bytes # fake 8.9e12 0.2e12'
                 unit: bbytes
                 decimals: 1
                 max: 17.59e12
                 warn: 14e12
               - label: Temp
                 source: vm
-                query: 'synology_temperature_celsius # fake 41 4'
+                query: 'nas_temperature_celsius # fake 41 4'
                 unit: °C
                 decimals: 0
                 warn: 55
 
-          - id: technitium
-            title: Technitium
+          - id: dns
+            title: DNS
             icon: D
             widget: stat
             size: m
@@ -126,12 +126,12 @@ pages:
             values:
               - label: Queries
                 source: vm
-                query: 'sum(rate(technitium_queries_total[5m])) * 60 # fake 410 120'
+                query: 'sum(rate(dns_queries_total[5m])) * 60 # fake 410 120'
                 unit: q/min
                 decimals: 0
 
-          - id: homeassistant
-            title: Home Assistant
+          - id: home
+            title: Smart Home
             icon: H
             widget: stat
             size: 3x2
@@ -139,33 +139,33 @@ pages:
             values:
               - label: Power
                 source: vm
-                query: 'ha_power_w{entity="house"} # fake 420 160'
+                query: 'home_power_w{entity="house"} # fake 420 160'
                 unit: W
                 decimals: 0
               - label: Indoor
                 source: vm
-                query: 'ha_temperature_c{entity="living"} # fake 21.4 0.8'
+                query: 'home_temperature_c{entity="living"} # fake 21.4 0.8'
                 unit: °C
                 decimals: 1
               - label: Lights on
                 source: vm
-                query: 'count(ha_light_on == 1) # fake 3 2'
+                query: 'count(home_light_on == 1) # fake 3 2'
                 decimals: 0
 
-          - id: sw1
-            title: mikrotik-sw1
-            icon: M
+          - id: switch
+            title: core-switch
+            icon: S
             widget: stat
             size: s
             values:
               - label: ↓
                 source: vm
-                query: 'rate(mikrotik_rx_bits[5m]) # fake 340e6 90e6'
+                query: 'rate(switch_rx_bits[5m]) # fake 340e6 90e6'
                 unit: bit/s
                 decimals: 0
               - label: ↑
                 source: vm
-                query: 'rate(mikrotik_tx_bits[5m]) # fake 51e6 20e6'
+                query: 'rate(switch_tx_bits[5m]) # fake 51e6 20e6'
                 unit: bit/s
                 decimals: 0
 
@@ -178,21 +178,21 @@ pages:
             check:
               http: http://localhost:9099/
 
-          - id: fritz
-            title: FRITZ!Box
-            icon: F
+          - id: modem
+            title: Modem
+            icon: M
             widget: stat
             size: s
             values:
               - label: up
                 source: vm
-                query: 'fritzbox_uptime_seconds # fake 1209600 3600'
+                query: 'modem_uptime_seconds # fake 1209600 3600'
                 unit: s
                 decimals: 0
 
           - id: api
-            title: api
-            icon: J
+            title: Web API
+            icon: W
             widget: stat
             size: 3x2
             sparkline: true
@@ -276,7 +276,7 @@ pages:
         show_title: true
         tiles:
           - id: zbx-nas
-            title: NAS · Zabbix
+            title: nas01 · Zabbix
             icon: Z
             widget: stat
             size: 3x2
@@ -295,7 +295,7 @@ pages:
                 decimals: 0
 
           - id: zbx-net
-            title: Network · Zabbix
+            title: Network · nas01 (Zabbix)
             icon: Z
             widget: timeseries
             size: l
