@@ -14,6 +14,8 @@
   import { seriesColor } from '../lib/chart'
   import { RANGES, apiRange, defaultRange, hasGraph, type DetailRange } from '../lib/detail'
   import { errorHint } from '../lib/errors'
+  import { ApiError } from '../lib/auth'
+  import { testErrorText } from '../lib/catalog'
   import { getTile, testTile, type TraceStep } from '../lib/editor'
   import TestReport from './edit/TestReport.svelte'
   import { SC } from '../lib/strings_catalog'
@@ -42,6 +44,7 @@
 
   let testing = $state(false)
   let steps = $state<TraceStep[] | null>(null)
+  let hints = $state<Record<string, string> | undefined>()
   let testError = $state<string | null>(null)
 
   /** Runs the queries of the tile as written in dashboard.yaml once. */
@@ -50,9 +53,12 @@
     testError = null
     steps = null
     try {
-      steps = (await testTile((await getTile(tile.id)).tile)).steps
+      const r = await testTile((await getTile(tile.id)).tile)
+      steps = r.steps
+      hints = r.hints
     } catch (e) {
-      testError = e instanceof Error && e.message ? e.message : SC.testFailed
+      // not in dashboard.yaml: a discovered tile
+      testError = e instanceof ApiError && e.status === 404 ? SC.discovered : testErrorText(e, SC.testFailed)
     } finally {
       testing = false
     }
@@ -229,7 +235,7 @@
       {/if}
 
       {#if testError}<p class="err" role="alert">{testError}</p>{/if}
-      {#if steps}<TestReport {steps} />{/if}
+      {#if steps}<TestReport {steps} {hints} />{/if}
 
       {#if graph}
         <div class="ranges" role="group" aria-label={S5.range}>

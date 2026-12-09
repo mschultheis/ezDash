@@ -30,6 +30,7 @@ export const SC = {
   get noGroup() { return m.catalog_no_group() },
   get fixErrors() { return m.catalog_fix_errors() },
   get testFailed() { return m.catalog_test_failed() },
+  get discovered() { return m.catalog_test_discovered() },
   tested: (version: string) => m.catalog_tested_with({ version }),
   defaultValue: (value: string) => m.catalog_default({ value }),
   category: (c: string) => lookup(`catalog_category_${c}`) || c,

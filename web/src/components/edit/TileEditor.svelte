@@ -19,6 +19,7 @@
     type Pos,
     type TileObj,
   } from '../../lib/editor'
+  import { testErrorText } from '../../lib/catalog'
   import { fieldsFor, validateAll } from '../../lib/schemaform'
   import { S4 } from '../../lib/strings_m4'
   import { SC } from '../../lib/strings_catalog'
@@ -51,6 +52,7 @@
   let confirmDelete = $state(false)
   let testing = $state(false)
   let steps = $state<TraceStep[] | null>(null)
+  let hints = $state<Record<string, string> | undefined>()
 
   const fields = $derived(fieldsFor(schema.tile, draft))
   const isNew = $derived(id === null)
@@ -78,6 +80,7 @@
   $effect(() => {
     if (!loaded) return
     const snap = $state.snapshot(draft) as TileObj
+    steps = null // a test result belongs to the draft it ran on
     onpreview(snap, isNew ? $state.snapshot(pos) : null)
   })
 
@@ -108,13 +111,20 @@
 
   /** "Test": run the draft's queries once, nothing is saved. */
   async function test() {
+    if (Object.keys(validateAll(fields, draft)).length) {
+      showErrors = true
+      error = S4.fixErrors
+      return
+    }
     testing = true
     error = null
     steps = null
     try {
-      steps = (await testTile(tileForSave($state.snapshot(draft) as TileObj))).steps
+      const r = await testTile(tileForSave($state.snapshot(draft) as TileObj))
+      steps = r.steps
+      hints = r.hints
     } catch (e) {
-      error = e instanceof Error && e.message ? e.message : SC.testFailed
+      error = testErrorText(e, SC.testFailed)
     } finally {
       testing = false
     }
@@ -163,7 +173,7 @@
         </label>
       {/if}
       <SchemaForm {fields} bind:value={draft} path="tile" {showErrors} />
-      {#if steps}<TestReport {steps} />{/if}
+      {#if steps}<TestReport {steps} {hints} />{/if}
     {/if}
   </div>
   <footer>

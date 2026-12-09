@@ -101,7 +101,16 @@ func (a *api) testTile(w http.ResponseWriter, r *http.Request) {
 	if steps == nil {
 		steps = []source.TraceStep{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"steps": steps})
+	resp := map[string]any{"steps": steps}
+	if name, _ := body.Tile["template"].(string); name != "" {
+		infos, _ := config.ListTemplates(a.st.dir)
+		for _, ti := range infos {
+			if ti.Name == name && len(ti.Hints) > 0 {
+				resp["hints"] = ti.Hints
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // sourceHosts lists the host names of the sources tile t queries, for the

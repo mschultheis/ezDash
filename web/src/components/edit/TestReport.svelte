@@ -8,8 +8,10 @@
 
   interface Props {
     steps: TraceStep[]
+    /** the integration's hints by error class; they replace the default hint */
+    hints?: Record<string, string>
   }
-  let { steps }: Props = $props()
+  let { steps, hints }: Props = $props()
 
   const failed = $derived(steps.some((s) => s.error))
 </script>
@@ -38,7 +40,7 @@
               {s.error}
             </div>
             {#if s.error_class}
-              {@const hint = errorHint({ error_class: s.error_class, hint: undefined })}
+              {@const hint = hints?.[s.error_class] || errorHint({ error_class: s.error_class, hint: undefined })}
               {#if hint}<div class="muted">{hint}</div>{/if}
             {/if}
           {/if}

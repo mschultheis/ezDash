@@ -116,10 +116,11 @@ export interface TraceStep {
 
 /**
  * Runs the queries of a tile once without saving it. A 400 (the tile does
- * not load) or 429 (rate limit) rejects with an ApiError whose message is the
+ * not load) or 429 (rate limit, retryAfter set) rejects with an ApiError whose message is the
  * server's text.
  */
-export const testTile = (tile: TileObj) => call<{ steps: TraceStep[] }>('POST', `${E}/test`, { tile })
+/** The integration's own hints by error class come with the steps. */
+export const testTile = (tile: TileObj) => call<{ steps: TraceStep[]; hints?: Record<string, string> }>('POST', `${E}/test`, { tile })
 
 export const listSources = () => call<{ names: string[]; version: string }>('GET', `${E}/sources`)
 export const getSource = (name: string) => call<{ source: TileObj; version: string }>('GET', `${E}/sources/${enc(name)}`)

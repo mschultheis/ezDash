@@ -97,7 +97,7 @@ func TestListTemplatesOrigins(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "widgets", "argocd.yaml"), "ezdash_template: 1\n"+metaTile)
 	writeFile(t, filepath.Join(dir, "widgets", "mine.yaml"), "ezdash_template: 1\ndescription: Mine\n"+
 		"params:\n  b: { }\n  z: { required: true, description: Zed }\n  a: { secret: true, default: d }\n"+
-		"meta:\n  category: media\n  icon: plex\n  docs: https://d\n  service_version: \"1.2\"\n  verified: live\n  family: host\n  backend: zabbix\n"+metaTile)
+		"meta:\n  name: Mine (Zabbix)\n  hints:\n    auth: use the key\n  category: media\n  icon: plex\n  docs: https://d\n  service_version: \"1.2\"\n  verified: live\n  family: host\n  backend: zabbix\n"+metaTile)
 	writeFile(t, filepath.Join(dir, "widgets", "broken.yaml"), "ezdash_template: 1\nmeta:\n  category: foo\n"+metaTile)
 
 	list, errs := ListTemplates(dir)
@@ -114,6 +114,8 @@ func TestListTemplatesOrigins(t *testing.T) {
 	testutil.Require(t, !ok, "broken template listed")
 
 	m := by["mine"]
+	testutil.Eq(t, m.Title, "Mine (Zabbix)")
+	testutil.Eq(t, m.Hints, map[string]string{"auth": "use the key"})
 	testutil.Eq(t, m.Description, "Mine")
 	testutil.Eq(t, m.Category, "media")
 	testutil.Eq(t, m.Icon, "plex")

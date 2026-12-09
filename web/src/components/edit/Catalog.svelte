@@ -12,6 +12,7 @@
     getIntegrations,
     groupByCategory,
     paramFormFields,
+    testErrorText,
     tileFromTemplate,
     validateParams,
     type CatalogCard,
@@ -44,10 +45,13 @@
   let variantName = $state('')
   let values = $state<Record<string, string>>({})
   let showErrors = $state(false)
-  let busy = $state(false)
+  /** the running request: Test and Add show their own busy label */
+  let action = $state<'test' | 'add' | null>(null)
+  const busy = $derived(action !== null)
   let error = $state<string | null>(null)
   let notice = $state<string | null>(null)
   let steps = $state<TraceStep[] | null>(null)
+  let hints = $state<Record<string, string> | undefined>()
   // svelte-ignore state_referenced_locally
   let targetPage = $state(Math.min(Math.max(pageIdx, 0), Math.max(pages.length - 1, 0)))
   let targetGroup = $state(0)
@@ -81,6 +85,7 @@
     showErrors = false
     error = notice = null
     steps = null
+    hints = undefined
   }
 
   function back() {
@@ -101,11 +106,13 @@
       return
     }
     const tile = tileFromTemplate(variant, values)
-    busy = true
+    action = test ? 'test' : 'add'
     try {
       if (test) {
         steps = null
-        steps = (await testTile(tile)).steps
+        const r = await testTile(tile)
+        steps = r.steps
+        hints = r.hints ?? variant.hints
       } else {
         if (!groups.length) {
           error = SC.noGroup
@@ -119,9 +126,9 @@
     } catch (e) {
       if (e instanceof ConflictError) onconflict(e)
       else if (e instanceof ValidationError) error = e.message
-      else error = message(e, test ? SC.testFailed : S4.writeFailed)
+      else error = test ? testErrorText(e, SC.testFailed) : message(e, S4.writeFailed)
     } finally {
-      busy = false
+      action = null
     }
   }
 
@@ -216,10 +223,10 @@
       {#if error}<p class="err" role="alert">{error}</p>{/if}
       {#if notice}<p class="ok" role="status">{notice}</p>{/if}
       <div class="actions">
-        <button type="button" disabled={busy} onclick={() => run(true)}>{busy && !notice ? SC.testing : SC.test}</button>
-        <button type="button" class="primary" disabled={busy} onclick={() => run(false)}>{SC.add}</button>
+        <button type="button" disabled={busy} onclick={() => run(true)}>{action === 'test' ? SC.testing : SC.test}</button>
+        <button type="button" class="primary" disabled={busy} onclick={() => run(false)}>{action === 'add' ? SC.adding : SC.add}</button>
       </div>
-      {#if steps}<TestReport {steps} />{/if}
+      {#if steps}<TestReport {steps} {hints} />{/if}
     </div>
   {:else}
     <input

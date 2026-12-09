@@ -362,5 +362,7 @@
   "test_step_value": "Value",
   "test_content_type": "Content type",
   "test_body": "Start of the answer",
-  "test_button": "Test connection"
+  "test_button": "Test connection",
+  "catalog_test_rate_limited": "Too many tests. Try again in {seconds} s.",
+  "catalog_test_discovered": "Discovered tiles cannot be tested here."
 }

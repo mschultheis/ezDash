@@ -362,5 +362,7 @@
   "test_step_value": "Wert",
   "test_content_type": "Inhaltstyp",
   "test_body": "Anfang der Antwort",
-  "test_button": "Verbindung testen"
+  "test_button": "Verbindung testen",
+  "catalog_test_rate_limited": "Zu viele Tests. In {seconds} s erneut versuchen.",
+  "catalog_test_discovered": "Entdeckte Kacheln lassen sich hier nicht testen."
 }

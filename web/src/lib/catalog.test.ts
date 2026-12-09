@@ -26,14 +26,15 @@ test('groupByCategory orders by Categories, unknown and missing last', () => {
 
 test('a family becomes one card with variants in backend order', () => {
   const g = groupByCategory([
-    tpl('netdata-host', { category: 'monitoring', family: 'host', backend: 'netdata' }),
-    tpl('host-prometheus', { category: 'monitoring', family: 'host', backend: 'prometheus' }),
+    tpl('netdata-host', { category: 'monitoring', family: 'host', backend: 'netdata', title: 'Host (Netdata)' }),
+    tpl('host-prometheus', { category: 'monitoring', family: 'host', backend: 'prometheus', title: 'Host (Prometheus)' }),
     tpl('grafana', { category: 'monitoring' }),
     tpl('zabbix-host', { category: 'monitoring', family: 'host', backend: 'zabbix' }),
   ])
   expect(g).toHaveLength(1)
   const items = g[0].items
-  expect(items.map((i) => i.title)).toEqual(['host', 'grafana'])
+  expect(items.map((i) => i.title)).toEqual(['Host', 'grafana'])
+  expect(items[0].key).toBe('family:monitoring/host')
   expect(items[0].variants.map((v) => v.name)).toEqual(['host-prometheus', 'zabbix-host', 'netdata-host'])
   expect(items[1].variants).toHaveLength(1)
 })
@@ -88,4 +89,31 @@ test('filterCatalog: name, description, category, case-insensitive; family via b
   expect(filterCatalog(list, 'media').map((t) => t.name)).toEqual(['plex'])
   expect(filterCatalog(list, 'zabbix').map((t) => t.name)).toEqual(['zabbix-host'])
   expect(filterCatalog(list, '  ')).toBe(list)
+})
+
+test('family title: backend suffix removed, falls back to family', () => {
+  const g = (title: string | undefined) =>
+    groupByCategory([tpl('x-zabbix', { family: 'fam', backend: 'zabbix', title })])[0].items[0].title
+  expect(g('Host (Zabbix)')).toBe('Host')
+  expect(g('Host - InfluxDB')).toBe('Host')
+  expect(g('Zabbix')).toBe('fam')
+  expect(g(undefined)).toBe('fam')
+})
+
+test('a family spanning two categories yields distinct keys', () => {
+  const g = groupByCategory([
+    tpl('a-zabbix', { family: 'f', backend: 'zabbix', category: 'network' }),
+    tpl('a-netdata', { family: 'f', backend: 'netdata', category: 'monitoring' }),
+  ])
+  const keys = g.flatMap((x) => x.items.map((i) => i.key))
+  expect(new Set(keys).size).toBe(2)
+})
+
+test('filterCatalog keeps all variants of a matching family', () => {
+  const list = [
+    tpl('host-prometheus', { family: 'host', backend: 'prometheus', category: 'monitoring' }),
+    tpl('zabbix-host', { family: 'host', backend: 'zabbix', category: 'monitoring' }),
+    tpl('netdata-host', { family: 'host', backend: 'netdata', category: 'monitoring' }),
+  ]
+  expect(filterCatalog(list, 'zabbix').map((t) => t.name)).toEqual(list.map((t) => t.name))
 })

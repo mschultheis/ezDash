@@ -233,3 +233,19 @@ test('testTile posts the tile and rejects with the server message on 400', async
   expect(err).toBeInstanceOf(ApiError)
   expect(err.message).toBe('param url: required')
 })
+
+test('testTile 429 carries Retry-After', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'too many tests' }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '42' },
+      }),
+    ),
+  )
+  const { testTile } = await import('./editor')
+  const err = await testTile({ template: 'x' }).catch((e) => e)
+  expect(err).toBeInstanceOf(ApiError)
+  expect(err.retryAfter).toBe(42)
+})

@@ -94,7 +94,9 @@ func metaFields(m tplMeta) []tplField {
 
 // TemplateInfo describes one template for the integrations listing.
 type TemplateInfo struct {
-	Name           string `json:"name"`
+	Name string `json:"name"`
+	// Title is meta.name, the display name (empty when unset).
+	Title          string `json:"title,omitempty"`
 	Description    string `json:"description,omitempty"`
 	Category       string `json:"category,omitempty"`
 	Icon           string `json:"icon,omitempty"`
@@ -103,6 +105,8 @@ type TemplateInfo struct {
 	Verified       string `json:"verified,omitempty"`
 	Family         string `json:"family,omitempty"`
 	Backend        string `json:"backend,omitempty"`
+	// Hints are the template's meta.hints by error class.
+	Hints map[string]string `json:"hints,omitempty"`
 	// Origin is builtin, user or user-shadows-builtin.
 	Origin string      `json:"origin"`
 	Params []ParamInfo `json:"params"`
@@ -182,7 +186,7 @@ func ListTemplates(dir string) ([]TemplateInfo, []error) {
 
 func templateInfo(name, origin string, t *template) TemplateInfo {
 	m := t.Meta
-	ti := TemplateInfo{Name: name, Description: t.Description, Category: m.Category, Icon: m.Icon,
+	ti := TemplateInfo{Name: name, Title: m.Name, Hints: m.Hints, Description: t.Description, Category: m.Category, Icon: m.Icon,
 		Docs: m.Docs, ServiceVersion: m.ServiceVersion, Verified: m.Verified, Family: m.Family,
 		Backend: m.Backend, Origin: origin}
 	for _, n := range sortedKeys(t.Params) {

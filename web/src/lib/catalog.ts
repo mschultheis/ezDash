@@ -2,6 +2,7 @@
 // the templates served by GET /api/editor/integrations.
 import { apiSend } from './auth'
 import { m } from './i18n'
+import { ApiError } from './auth'
 import type { TileObj } from './editor'
 
 export interface ParamInfo {
@@ -14,6 +15,10 @@ export interface ParamInfo {
 
 export interface TemplateInfo {
   name: string
+  /** display name (meta.name) */
+  title?: string
+  /** integration hints by error class (meta.hints) */
+  hints?: Record<string, string>
   description?: string
   category?: string
   icon?: string
@@ -61,6 +66,16 @@ function backendRank(b: string | undefined): number {
   return i < 0 ? BACKENDS.length : i
 }
 
+const BACKEND_WORDS = 'prometheus|zabbix|netdata|influx(?:db)?'
+const suffixRe = new RegExp(`\\s*(?:\\(\\s*(?:${BACKEND_WORDS})\\s*\\)|[-–—:]\\s*(?:${BACKEND_WORDS}))\\s*$`, 'i')
+
+/** Display title of a family card: the variant's title without its backend suffix. */
+export function familyTitle(v: TemplateInfo): string {
+  const raw = v.title ?? ''
+  const t = new RegExp(`^(?:${BACKEND_WORDS})$`, 'i').test(raw.trim()) ? '' : raw.replace(suffixRe, '').trim()
+  return t || v.family || v.name
+}
+
 /**
  * Groups templates by category (order of CATEGORIES, unknown or missing last)
  * and, inside a category, templates sharing a family into one card. Cards
@@ -80,24 +95,31 @@ export function groupByCategory(list: TemplateInfo[]): { category: string; items
         card.variants.push(t)
         continue
       }
-      const c = { key: `family:${t.family}`, title: t.family, variants: [t] }
+      const c = { key: `family:${fk}`, title: '', variants: [t] }
       families.set(fk, c)
       items.push(c)
     } else {
-      items.push({ key: t.name, title: t.name, variants: [t] })
+      items.push({ key: t.name, title: t.title || t.name, variants: [t] })
     }
   }
-  for (const c of families.values()) c.variants.sort((a, b) => backendRank(a.backend) - backendRank(b.backend))
+  for (const c of families.values()) {
+    c.variants.sort((a, b) => backendRank(a.backend) - backendRank(b.backend))
+    c.title = familyTitle(c.variants[0])
+  }
   return CATEGORIES.filter((c) => cats.has(c)).map((category) => ({ category, items: cats.get(category)! }))
 }
 
-/** Case-insensitive search in name, family, backend, description and category. */
+/**
+ * Case-insensitive search in name, title, family, backend, description and
+ * category. A match keeps every variant of its family (the card stays whole).
+ */
 export function filterCatalog(list: TemplateInfo[], q: string): TemplateInfo[] {
   const needle = q.trim().toLowerCase()
   if (!needle) return list
-  return list.filter((t) =>
-    [t.name, t.family, t.backend, t.description, t.category].some((s) => s?.toLowerCase().includes(needle)),
-  )
+  const hit = (t: TemplateInfo) =>
+    [t.name, t.title, t.family, t.backend, t.description, t.category].some((s) => s?.toLowerCase().includes(needle))
+  const families = new Set(list.filter((t) => t.family && hit(t)).map((t) => `${t.category ?? ''}/${t.family}`))
+  return list.filter((t) => hit(t) || (t.family && families.has(`${t.category ?? ''}/${t.family}`)))
 }
 
 export interface ParamField {
@@ -145,4 +167,10 @@ export function tileFromTemplate(t: TemplateInfo, values: Record<string, string>
   const tile: TileObj = { template: t.name }
   if (Object.keys(params).length) tile.params = params
   return tile
+}
+
+/** Text of a failed test call; a 429 names the wait if the server sent Retry-After. */
+export function testErrorText(e: unknown, fallback: string): string {
+  if (e instanceof ApiError && e.status === 429 && e.retryAfter) return m.catalog_test_rate_limited({ seconds: e.retryAfter })
+  return e instanceof Error && e.message ? e.message : fallback
 }

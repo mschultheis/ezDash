@@ -93,6 +93,21 @@ func TestTestEndpointSteps(t *testing.T) {
 	testutil.Eq(t, code, 400)
 }
 
+func TestTestEndpointReturnsTemplateHints(t *testing.T) {
+	e, svc := newIntegrationsEnv(t)
+	must(t, os.WriteFile(filepath.Join(e.dir, "widgets", "fakehints.yaml"),
+		[]byte(testutil.FakeTemplate+"meta:\n  hints:\n    auth: use the key\n"), 0o644))
+	tile := fakeTile(svc)
+	tile["tile"].(map[string]any)["template"] = "fakehints"
+	code, out := e.do("POST", "/api/editor/test", tile)
+	testutil.Eq(t, code, 200)
+	testutil.Eq(t, out["hints"], map[string]any{"auth": "use the key"})
+	code, out = e.do("POST", "/api/editor/test", fakeTile(svc))
+	testutil.Eq(t, code, 200)
+	_, has := out["hints"]
+	testutil.Require(t, !has, out)
+}
+
 func TestTestEndpointRedactsBody(t *testing.T) {
 	e, svc := newIntegrationsEnv(t)
 	svc.Answer(200, "text/html; charset=utf-8", "<!doctype html><html><p>token topsecret</p><p>session "+testutil.FakeSessionID+"</p></html>")
