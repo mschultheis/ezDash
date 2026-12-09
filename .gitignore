@@ -6,3 +6,5 @@ node_modules/
 examples/dev/.data/
 /web/src/paraglide/
 /web/project.inlang/cache/
+/site/
+/.venv/

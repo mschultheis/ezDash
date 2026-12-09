@@ -18,8 +18,8 @@ the previous one stays active and the error is logged.
 Validate a config with `ezdash check -config DIR`.
 
 Fully commented examples of all three files are in
-[`examples/config`](../examples/config). A large real-world config is in
-[`examples/homelab`](../examples/homelab).
+[`examples/config`](https://github.com/mschultheis/ezDash/tree/main/examples/config). A large real-world config is in
+[`examples/homelab`](https://github.com/mschultheis/ezDash/tree/main/examples/homelab).
 
 ## ezdash.yaml
 

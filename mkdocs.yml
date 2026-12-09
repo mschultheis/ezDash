@@ -1,0 +1,74 @@
+site_name: ezDash
+site_description: A small, self-hosted dashboard for homelabs
+site_url: https://mschultheis.github.io/ezDash/
+repo_url: https://github.com/mschultheis/ezDash
+repo_name: mschultheis/ezDash
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 The ezDash Authors · Apache License 2.0
+
+docs_dir: docs
+exclude_docs: |
+  requirements.txt
+
+theme:
+  name: material
+  logo: images/logo.svg
+  favicon: images/logo.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+
+validation:
+  links:
+    # Links to ../examples, ../deploy etc. point into the repository and work on GitHub.
+    not_found: info
+    unrecognized_links: info
+
+nav:
+  - Home: README.md
+  - Getting started: getting-started.md
+  - Configuration: configuration.md
+  - Authentication and editor: auth-and-editor.md
+  - Mobile, search and offline: mobile.md
+  - Kiosk: kiosk.md
+  - Theming: theming.md
+  - Data:
+      - Prometheus / VictoriaMetrics: sources/prometheus.md
+      - Zabbix: sources/zabbix.md
+      - Netdata: sources/netdata.md
+      - HTTP / JSON: sources/http.md
+      - Script: sources/script.md
+      - JSONPath subset: sources/jsonpath.md
+      - List widget: widgets/list.md
+      - Widget templates: widget-templates.md
+      - Integrations: integrations.md
+      - History: history.md
+  - Operations: operations.md
+  - Development: development.md

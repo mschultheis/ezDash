@@ -26,7 +26,7 @@ just image-local  # image for the host platform, loaded as ezdash:dev
 | `fakejson` | 9098 | fake JSON API for the `http` source |
 | `fakezabbix` | 9096 | fake Zabbix JSON-RPC (token `dev-token`) |
 | `fakenetdata` | 9097 | fake Netdata API |
-| `ezdash` | 8080 | the server, reading [`examples/dev`](../examples/dev) directly |
+| `ezdash` | 8080 | the server, reading [`examples/dev`](https://github.com/mschultheis/ezDash/tree/main/examples/dev) directly |
 | Vite | 5173 | frontend with hot reload; proxies `/api` to :8080 |
 
 Open <http://localhost:5173>. Edits to `examples/dev/*.yaml` reload live.
@@ -56,7 +56,7 @@ web/                 Svelte 5 frontend (Vite, uPlot, vitest)
 schema/              generated JSON schemas (commit after `just schema`)
 examples/            config/ (seed example), dev/ (dev loop), homelab/ (acceptance config)
 deploy/              compose.yaml and a kustomize base
-docs/                user documentation and design records
+docs/                user documentation (published with MkDocs)
 ```
 
 ## Conventions
@@ -74,7 +74,7 @@ docs/                user documentation and design records
   4. Run `just schema`.
 - **Config changes** need an updated JSON schema (`just schema`), an entry in
   the matching doc page, and a test in `internal/config`.
-- **Acceptance.** [`examples/homelab`](../examples/homelab) is a full
+- **Acceptance.** [`examples/homelab`](https://github.com/mschultheis/ezDash/tree/main/examples/homelab) is a full
   real-world config. `examples/homelab_test.go` loads it in `go test`, so
   config changes that break it fail the build.
 - **Commits** use Conventional Commits (`feat(scope): ...`,
@@ -122,3 +122,17 @@ cd web && npm run check        # svelte-check (types)
 
 Before you send a change, run `just test` and `just build`, then run
 `./ezdash check -config examples/homelab -allow-missing-secrets`.
+
+## Documentation site
+
+The pages in `docs/` are published to <https://mschultheis.github.io/ezDash/>
+with [Zensical](https://zensical.org) (it reads `mkdocs.yml`). Preview them
+locally:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
+.venv/bin/zensical serve
+```
+
+Link to files outside `docs/` (examples, deploy) with full GitHub URLs, so the
+links work on the site too.

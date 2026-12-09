@@ -1,23 +1,32 @@
 # Getting started
 
 ezDash is one binary with the web UI built in. The easiest way to run it is
-the container image `ghcr.io/mschultheis/ezdash`. Images are tagged
-`main-<commit>`. Pick the newest tag from the
-[package page](https://github.com/mschultheis/ezDash/pkgs/container/ezdash).
+the container image `ghcr.io/mschultheis/ezdash` (amd64 and arm64).
+
+| Tag | Content |
+| --- | --- |
+| `latest` | the newest release |
+| `0.1.0`, `0.1` | a release, or the newest patch of a minor version |
+| `edge` | the newest commit on `main` |
+| `sha-<commit>` | one commit on `main` |
+
+The [package page](https://github.com/mschultheis/ezDash/pkgs/container/ezdash)
+lists all tags. Binaries for Linux, macOS and Windows are attached to each
+[release](https://github.com/mschultheis/ezDash/releases).
 
 ## Docker
 
 ```sh
 docker run -d --name ezdash -p 8080:8080 \
   -v ezdash:/config \
-  ghcr.io/mschultheis/ezdash:<tag>
+  ghcr.io/mschultheis/ezdash:latest
 ```
 
 Open <http://localhost:8080>.
 
 - **First start.** If `/config` is empty, ezDash copies the config from
   `/seed` when you mount one. Otherwise it writes the commented example from
-  [`examples/config`](../examples/config).
+  [`examples/config`](https://github.com/mschultheis/ezDash/tree/main/examples/config).
 - **Live reload.** Edits to the YAML files apply without a restart. If a file
   is invalid, the previous config stays active and the error is logged.
 - **Volume ownership.** The container runs as uid 65532. Named volumes work
@@ -26,7 +35,7 @@ Open <http://localhost:8080>.
 
 ## Docker Compose
 
-[`deploy/compose.yaml`](../deploy/compose.yaml) is a commented starting
+[`deploy/compose.yaml`](https://github.com/mschultheis/ezDash/blob/main/deploy/compose.yaml) is a commented starting
 point. It covers the config volume, secrets as environment variables or
 files, and the optional metrics listener.
 
@@ -36,7 +45,7 @@ docker compose -f deploy/compose.yaml up -d
 
 ## Kubernetes
 
-[`deploy/kubernetes`](../deploy/kubernetes) is a kustomize base with these
+[`deploy/kubernetes`](https://github.com/mschultheis/ezDash/tree/main/deploy/kubernetes) is a kustomize base with these
 parts:
 - Deployment, Service and PVC;
 - a hardened security context and probes;

@@ -28,9 +28,3 @@ open when you need it.
 
 - [Operations](operations.md): environment variables, metrics, logs, proxies, volumes
 - [Development](development.md): local setup, `just` targets, code layout, tests
-
-## Design records
-
-- [`superpowers/specs`](superpowers/specs): the design spec (written in German)
-- [`superpowers/plans`](superpowers/plans): the implementation plans of milestones M1–M5
-- [`mockups`](mockups): HTML mockups made during design
