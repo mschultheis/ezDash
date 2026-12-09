@@ -42,3 +42,10 @@ image:
 # Host-platform image, loaded into the local daemon
 image-local:
     docker buildx build --load -t ezdash:dev .
+
+# Lint the Helm chart and validate its rendered manifests
+chart-lint:
+    helm lint charts/ezdash --strict
+    helm lint charts/ezdash --strict -f charts/ezdash/ci/full-values.yaml
+    helm template t charts/ezdash | kubeconform -strict -summary
+    helm template t charts/ezdash -f charts/ezdash/ci/full-values.yaml | kubeconform -strict -summary -ignore-missing-schemas

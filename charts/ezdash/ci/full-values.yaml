@@ -1,0 +1,44 @@
+config:
+  mode: sync
+  files:
+    ezdash.yaml: |
+      title: Home
+      auth:
+        mode: none
+    sources.yaml: |
+      sources: {}
+    dashboard.yaml: |
+      pages:
+        - name: Apps
+          groups:
+            - name: Infrastructure
+              tiles:
+                - { title: Router, widget: link, size: s, href: https://router.example.com }
+  themes:
+    night: |
+      name: night
+secrets:
+  values:
+    demo_token: not-a-secret
+secretFiles:
+  existingSecret: ezdash-files
+persistence:
+  data:
+    enabled: true
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+ingress:
+  enabled: true
+  className: traefik
+  tls:
+    - secretName: ezdash-tls
+      hosts: [ezdash.example.com]
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: gateway
+  hostnames: [ezdash.example.com]
+networkPolicy:
+  enabled: true

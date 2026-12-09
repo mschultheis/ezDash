@@ -80,9 +80,32 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  chart:
+    name: Helm chart
+    needs: [image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - name: Package
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          helm package charts/ezdash --version "$v" --app-version "$v" -d dist-chart
+      - name: Push to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm push dist-chart/ezdash-*.tgz oci://ghcr.io/${{ github.repository_owner }}/charts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chart
+          path: dist-chart/*.tgz
+
   release:
     name: GitHub release
-    needs: [binaries, image]
+    needs: [binaries, image, chart]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -98,6 +121,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: dist
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: chart
           path: dist
       - uses: softprops/action-gh-release@v3
         with:
