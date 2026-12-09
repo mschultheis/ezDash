@@ -16,10 +16,12 @@ import (
 	"github.com/mschultheis/ezdash/internal/schema"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/server"
+	"github.com/mschultheis/ezdash/internal/version"
 )
 
 const usage = `usage:
   ezdash                 serve the dashboard
+  ezdash version         print the version
   ezdash hash-password   read a password (one line) from stdin, print its bcrypt hash
   ezdash schema -out DIR write the JSON schema files of the config into DIR
   ezdash check [-config DIR] [-allow-missing-secrets]
@@ -29,6 +31,9 @@ const usage = `usage:
 // runSubcommand runs the command named by args[0] and returns the exit code.
 func runSubcommand(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	switch {
+	case args[0] == "version" && len(args) == 1:
+		fmt.Fprintln(stdout, "ezdash", version.String())
+		return 0
 	case args[0] == "hash-password" && len(args) == 1:
 		return hashPassword(stdin, stdout, stderr)
 	case args[0] == "check":

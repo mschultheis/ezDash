@@ -12,13 +12,16 @@ RUN npm run build
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
+ARG VERSION=""
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w" -o /out/ezdash ./cmd/ezdash
+    go build -trimpath \
+      -ldflags="-s -w -X github.com/mschultheis/ezdash/internal/version.Version=${VERSION}" \
+      -o /out/ezdash ./cmd/ezdash
 # Empty config dir owned by nonroot so a fresh volume is writable.
 RUN mkdir -p /out/config
 
@@ -26,7 +29,8 @@ RUN mkdir -p /out/config
 FROM alpine:3.25.0
 LABEL org.opencontainers.image.title="ezDash" \
       org.opencontainers.image.description="Homelab dashboard with live tiles from Prometheus/VictoriaMetrics, HTTP/JSON APIs and scripts, and health checks" \
-      org.opencontainers.image.source="https://github.com/mschultheis/ezDash"
+      org.opencontainers.image.source="https://github.com/mschultheis/ezDash" \
+      org.opencontainers.image.licenses="Apache-2.0"
 RUN apk add --no-cache tini curl jq \
  && addgroup -g 65532 -S nonroot \
  && adduser -u 65532 -S -G nonroot -H nonroot

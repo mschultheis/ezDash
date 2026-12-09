@@ -29,7 +29,7 @@ test:
 # Build frontend, then the single binary (embeds web/dist)
 build:
     cd web && npm ci && npm run build
-    go build -o ezdash ./cmd/ezdash
+    go build -ldflags "-X github.com/mschultheis/ezdash/internal/version.Version=$(git describe --tags --always --dirty 2>/dev/null)" -o ezdash ./cmd/ezdash
 
 # Write the JSON schema files of the config to schema/
 schema:

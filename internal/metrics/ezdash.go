@@ -2,8 +2,9 @@ package metrics
 
 import (
 	"runtime"
-	"runtime/debug"
 	"sync/atomic"
+
+	"github.com/mschultheis/ezdash/internal/version"
 )
 
 // The ezDash metrics, all registered on Default. The source label is always a
@@ -57,10 +58,6 @@ func init() {
 	Default.GaugeFunc("ezdash_history_file_bytes", "Size of the history file in bytes.",
 		func() float64 { _, _, b := history(); return float64(b) })
 
-	version := "(devel)"
-	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
-		version = bi.Main.Version
-	}
 	Default.Gauge("ezdash_build_info", "Build information; the value is always 1.",
-		"version", "goversion").Set(1, version, runtime.Version())
+		"version", "goversion").Set(1, version.String(), runtime.Version())
 }

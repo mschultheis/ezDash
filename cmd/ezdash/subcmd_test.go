@@ -45,6 +45,12 @@ func TestSubcommandUsage(t *testing.T) {
 	}
 }
 
+func TestVersionSubcommand(t *testing.T) {
+	var out, errOut bytes.Buffer
+	testutil.Eq(t, runSubcommand([]string{"version"}, strings.NewReader(""), &out, &errOut), 0)
+	testutil.Require(t, strings.HasPrefix(out.String(), "ezdash "), out.String())
+}
+
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
