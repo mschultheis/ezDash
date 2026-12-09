@@ -51,4 +51,4 @@ A `query` is plain PromQL.
 
 Several built-in [widget templates](../widget-templates.md) also query
 Prometheus, for example `longhorn`, `mikrotik-mktxp` and `fritzbox-exporter`.
-See [Integrations](../integrations.md).
+See [Integrations](../integrations/index.md).

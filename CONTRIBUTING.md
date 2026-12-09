@@ -16,6 +16,8 @@ merged quickly.
 - **New integrations** are usually a [widget template](docs/widget-templates.md):
   a YAML file under `internal/config/widgets/`, no Go code needed. These are
   the easiest contributions to review.
+  Document each one on its own page `docs/integrations/<template>.md`, list
+  it in `docs/integrations/index.md` and add it to `nav` in `mkdocs.yml`.
 
 ## Development setup
 

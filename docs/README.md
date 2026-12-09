@@ -21,7 +21,7 @@ open when you need it.
 - [JSONPath subset](sources/jsonpath.md) used by the `http` source
 - [`list` widget](widgets/list.md)
 - [Widget templates](widget-templates.md): reusable tiles with parameters
-- [Integrations](integrations.md): built-in templates for Argo CD, Home Assistant, UniFi, Longhorn and more
+- [Integrations](integrations/index.md): built-in templates for Argo CD, Home Assistant, UniFi, Longhorn and more
 - [History](history.md): the on-disk time-series store behind graphs
 
 ## Running and developing

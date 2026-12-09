@@ -29,7 +29,7 @@
   <a href="#set-it-up-with-an-ai-assistant">AI setup prompt</a> ·
   <a href="docs/getting-started.md">Getting started</a> ·
   <a href="docs/configuration.md">Configuration</a> ·
-  <a href="docs/integrations.md">Integrations</a> ·
+  <a href="docs/integrations/index.md">Integrations</a> ·
   <a href="https://mschultheis.github.io/ezDash/">Docs site</a>
 </p>
 
@@ -143,7 +143,8 @@ listens on port 8080, config in /config, runs as uid 65532).
 Read these docs first and follow them over anything you remember:
 - https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/getting-started.md
 - https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/configuration.md
-- https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/integrations.md
+- https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/integrations/index.md
+  (then the page of each integration you use, linked from there)
 - https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/auth-and-editor.md
 - https://raw.githubusercontent.com/mschultheis/ezDash/main/deploy/compose.yaml
 
@@ -158,7 +159,7 @@ Then work through these steps and ask me whenever a choice is mine:
        check: { http: https://grafana.lan/api/health } }
    - detailed: numbers and graphs from Prometheus/VictoriaMetrics, Zabbix,
      Netdata or JSON APIs. Use the ready-made widget templates from
-     integrations.md for known apps (Argo CD, Home Assistant, UniFi, ...).
+     integrations/index.md for known apps (Argo CD, Home Assistant, UniFi, ...).
 4. Ask how people sign in: auth: { mode: none } only for a trusted home
    network, otherwise the built-in login (hash via `ezdash hash-password`)
    or reverse-proxy headers.
@@ -245,7 +246,7 @@ All documentation lives in [`docs/`](docs/README.md) and is published at
 | Installation (Docker, Compose, Kubernetes) | [Getting started](docs/getting-started.md) |
 | Config files, tiles, widgets, secrets | [Configuration](docs/configuration.md) |
 | Data sources | [Prometheus](docs/sources/prometheus.md), [Zabbix](docs/sources/zabbix.md), [Netdata](docs/sources/netdata.md), [HTTP](docs/sources/http.md), [Script](docs/sources/script.md), [JSONPath](docs/sources/jsonpath.md) |
-| Reusable tiles | [Widget templates](docs/widget-templates.md), [Integrations](docs/integrations.md) |
+| Reusable tiles | [Widget templates](docs/widget-templates.md), [Integrations](docs/integrations/index.md) |
 | Sign-in, roles, editor, rollback | [Authentication and editor](docs/auth-and-editor.md) |
 | Phone, kiosk, look | [Mobile](docs/mobile.md), [Kiosk](docs/kiosk.md), [Theming](docs/theming.md) |
 | History store | [History](docs/history.md) |
