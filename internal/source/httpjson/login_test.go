@@ -343,7 +343,7 @@ func TestLoginHTMLAnswer(t *testing.T) {
 }
 
 func TestLoginBackoffCapAndReset(t *testing.T) {
-	var fail bool = true
+	fail := true
 	f := &fakeAuth{}
 	f.loginAnswer = func(w http.ResponseWriter) bool {
 		if fail {
