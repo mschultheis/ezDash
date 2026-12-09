@@ -1,0 +1,38 @@
+{{- define "ezdash.pvc" -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "ezdash.labels" .root | nindent 4 }}
+  {{- if or .p.annotations .keep }}
+  annotations:
+    {{- if .keep }}
+    helm.sh/resource-policy: keep
+    {{- end }}
+    {{- with .p.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  accessModes:
+    {{- toYaml .p.accessModes | nindent 4 }}
+  {{- if .p.storageClass }}
+  {{- if eq "-" .p.storageClass }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ .p.storageClass | quote }}
+  {{- end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .p.size | quote }}
+{{- end }}
+{{- $p := .Values.persistence }}
+{{- if and $p.enabled (not $p.existingClaim) }}
+{{ include "ezdash.pvc" (dict "root" . "p" $p "name" (include "ezdash.configClaimName" .) "keep" $p.keep) }}
+{{- end }}
+{{- if and $p.data.enabled (not $p.data.existingClaim) }}
+---
+{{ include "ezdash.pvc" (dict "root" . "p" $p.data "name" (include "ezdash.dataClaimName" .) "keep" $p.keep) }}
+{{- end }}

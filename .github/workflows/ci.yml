@@ -65,6 +65,47 @@ jobs:
       - name: Build
         run: npm run build
 
+  chart:
+    name: Helm chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - name: Lint
+        run: |
+          helm lint charts/ezdash --strict
+          helm lint charts/ezdash --strict -f charts/ezdash/ci/full-values.yaml
+      - name: Validate rendered manifests
+        run: |
+          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
+          helm template t charts/ezdash | kubeconform -strict -summary
+          helm template t charts/ezdash -f charts/ezdash/ci/full-values.yaml \
+            | kubeconform -strict -summary -ignore-missing-schemas
+      - name: Build image
+        run: docker build -t ghcr.io/mschultheis/ezdash:ci .
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: chart
+      - name: Install and test
+        run: |
+          kind load docker-image ghcr.io/mschultheis/ezdash:ci --name chart
+          kubectl create ns b
+          kubectl -n b create secret generic ezdash-files --from-literal=token=x
+          helm install a charts/ezdash -n a --create-namespace --set image.tag=ci --wait --timeout 4m
+          helm test a -n a
+          helm install b charts/ezdash -n b -f charts/ezdash/ci/full-values.yaml --set image.tag=ci \
+            --set ingress.enabled=false --set httpRoute.enabled=false \
+            --set metrics.serviceMonitor.enabled=false --wait --timeout 4m
+          helm test b -n b
+          kubectl -n b exec deploy/b-ezdash -- /ezdash check
+      - name: Debug output
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl describe pods -n a; kubectl describe pods -n b
+          kubectl logs -n a -l app.kubernetes.io/name=ezdash --all-containers --tail=100 || true
+          kubectl logs -n b -l app.kubernetes.io/name=ezdash --all-containers --tail=100 || true
+
   image:
     name: Container image
     needs: [go, web]
