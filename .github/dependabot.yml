@@ -11,6 +11,11 @@ updates:
     groups:
       web:
         patterns: ["*"]
+    ignore:
+      # svelte-check supports TypeScript 5 and 6 only (peer dependency).
+      # Remove once a svelte-check release accepts TypeScript 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
