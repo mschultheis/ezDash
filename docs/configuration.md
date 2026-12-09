@@ -118,6 +118,8 @@ A tile can also be a template instead of a widget:
 
 ### A lean dashboard: name, link and health only
 
+![Lean start page: service names, links and health dots](images/dashboard-lean.png)
+
 For a plain start page without numbers or graphs, use `link` tiles with a
 `check`. Each tile shows the name (it opens `href`) and a green or red
 status dot. A failing check also counts in the header summary and, in a

@@ -249,6 +249,36 @@ pages:
             href: https://github.com/mschultheis/ezDash
             mobile: { hide: true }
 
+  # Lean page: only names, links and health dots, no data or graphs.
+  # The checks hit the fake sources of `just dev`; "Old NAS" is down on purpose.
+  - name: Apps
+    groups:
+      - name: Infrastructure
+        show_title: true
+        tiles:
+          - { title: Router, icon: R, widget: link, size: s, href: https://router.example.com, check: { tcp: "localhost:9099" } }
+          - { title: Proxmox, icon: P, widget: link, size: s, href: https://pve.example.com, check: { tcp: "localhost:9098" } }
+          - { title: NAS, icon: N, widget: link, size: s, href: https://nas.example.com, check: { tcp: "localhost:9097" } }
+          - { title: DNS, icon: D, widget: link, size: s, href: https://dns.example.com, check: { tcp: "localhost:9096" } }
+          - { title: "Reverse proxy", icon: "⇄", widget: link, size: s, href: https://proxy.example.com, check: { tcp: "localhost:9099" } }
+          - { title: Backups, icon: B, widget: link, size: s, href: https://backup.example.com, check: { tcp: "localhost:9098" } }
+      - name: Apps
+        show_title: true
+        tiles:
+          - { title: Grafana, icon: G, widget: link, size: s, href: https://grafana.example.com, check: { tcp: "localhost:9097" } }
+          - { title: Git, icon: "⎇", widget: link, size: s, href: https://git.example.com, check: { tcp: "localhost:9096" } }
+          - { title: Wiki, icon: W, widget: link, size: s, href: https://wiki.example.com, check: { tcp: "localhost:9099" } }
+          - { title: Passwords, icon: "🔑", widget: link, size: s, href: https://vault.example.com, check: { tcp: "localhost:9098" } }
+          - { title: Photos, icon: "▣", widget: link, size: s, href: https://photos.example.com, check: { tcp: "localhost:9097" } }
+          - { title: Media, icon: "▶", widget: link, size: s, href: https://media.example.com, check: { tcp: "localhost:9096" } }
+      - name: Home
+        show_title: true
+        tiles:
+          - { title: "Smart Home", icon: H, widget: link, size: s, href: https://home.example.com, check: { tcp: "localhost:9099" } }
+          - { title: Cameras, icon: "◉", widget: link, size: s, href: https://cameras.example.com, check: { tcp: "localhost:9098" } }
+          - { title: Printer, icon: "⎙", widget: link, size: s, href: https://printer.example.com, check: { tcp: "localhost:9097" } }
+          - { title: "Old NAS", icon: O, widget: link, size: s, href: https://old-nas.example.com, check: { tcp: "localhost:9" } }
+
   - name: Network
     groups:
       - name: WAN

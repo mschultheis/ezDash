@@ -67,11 +67,29 @@ three readable YAML files, either by hand or in the built-in editor.
   </tr>
 </table>
 
+### Lean start page
+
+Not every dashboard needs numbers and graphs. With `link` tiles and a health
+`check`, a page shows only your services: name, link and a green or red dot.
+
+<p align="center">
+  <img src="docs/images/dashboard-lean.png" alt="Lean start page with service names, links and health dots only" width="100%">
+</p>
+
+```yaml
+- { title: Grafana, widget: link, size: s, href: https://grafana.example.com, check: { http: https://grafana.example.com/api/health } }
+- { title: NAS,     widget: link, size: s, href: https://nas.example.com,     check: { tcp: nas.example.com:443 } }
+```
+
+See [A lean dashboard](docs/configuration.md#a-lean-dashboard-name-link-and-health-only).
+
 The screenshots show the demo config from [`examples/dev`](examples/dev), fed
 by the fake sources that `just dev` starts.
 
 ## Features
 
+- **Lean or detailed:** a plain start page with names, links and health
+  dots, a full monitoring dashboard, or both on separate pages.
 - **Tiles:** `stat` (1–3 values with warn/crit thresholds and a sparkline),
   `timeseries` graphs, `status` (HTTP/TCP up/down), `list` and `link`, all on
   a responsive grid.
