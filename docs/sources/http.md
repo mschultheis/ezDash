@@ -13,9 +13,31 @@ sources:
     method: POST            # optional, default GET
     body: '{"k":"v"}'       # optional; sent with Content-Type: application/json
     insecure_tls: false     # optional; skips certificate verification
+    format: json            # optional: json (default) or prometheus
 ```
 
 `url`, header values and `body` may contain `${EZDASH_SECRET_<NAME>}` references.
+
+## Prometheus text format
+
+With `format: prometheus` the answer is read as the Prometheus text exposition format (many services expose `/metrics`, for example Uptime Kuma) and the request asks for `Accept: text/plain`. Each metric becomes a list of samples, `{"labels": {...}, "value": 1}`; comments, `HELP`/`TYPE` lines and timestamps are ignored, and `NaN` or infinite values become null. Queries use the normal [JSON path language](jsonpath.md):
+
+```yaml
+sources:
+  - name: kuma
+    type: http
+    url: https://kuma.home.example/metrics
+    format: prometheus
+    basic_auth:
+      password: ${EZDASH_SECRET_KUMA_KEY}
+```
+
+```
+$.monitor_status[?(@.value == 1)] | count
+$.monitor_status[?(@.labels.monitor_name == "web")].value
+```
+
+`format` is allowed only on `type: http` (also in widget templates).
 
 ## Basic authentication
 

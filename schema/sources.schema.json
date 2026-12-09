@@ -25,6 +25,14 @@
               "type": "string",
               "x-ezdash-label": "Body"
             },
+            "format": {
+              "enum": [
+                "json",
+                "prometheus"
+              ],
+              "type": "string",
+              "x-ezdash-label": "Response format"
+            },
             "headers": {
               "additionalProperties": {
                 "type": "string"

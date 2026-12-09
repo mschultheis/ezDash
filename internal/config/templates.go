@@ -46,6 +46,7 @@ type tplSource struct {
 	Method      string     `yaml:"method"`
 	Body        string     `yaml:"body"`
 	InsecureTLS bool       `yaml:"insecure_tls"`
+	Format      string     `yaml:"format"`
 }
 
 // tplTile is rawTile without id, template and params.
@@ -301,7 +302,7 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	for _, ln := range sortedKeys(t.Sources) {
 		ts := t.Sources[ln]
 		s := tplSource{Type: sub(ts.Type), URL: sub(ts.URL), Timeout: sub(ts.Timeout), Token: sub(ts.Token),
-			Method: sub(ts.Method), Body: sub(ts.Body), InsecureTLS: ts.InsecureTLS}
+			Method: sub(ts.Method), Body: sub(ts.Body), Format: sub(ts.Format), InsecureTLS: ts.InsecureTLS}
 		if ts.BasicAuth != nil {
 			s.BasicAuth = &BasicAuth{User: sub(ts.BasicAuth.User), Password: sub(ts.BasicAuth.Password)}
 		}

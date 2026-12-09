@@ -1,5 +1,5 @@
 // Package httpjson implements the generic "http" source: it fetches a JSON
-// document over HTTP and selects values from it with the jsonpath language.
+// (or Prometheus text) document over HTTP and selects values from it with the jsonpath language.
 package httpjson
 
 import (
@@ -37,6 +37,7 @@ type Client struct {
 	name    string
 	base    *url.URL
 	method  string
+	format  string // "" or "json", "prometheus"
 	body    string
 	headers map[string]string
 	basic   *basicCreds
@@ -72,7 +73,7 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 	}
 	c := &Client{
 		name: cfg.Name, base: u, headers: map[string]string{},
-		method: cfg.HTTP.Method, exprs: map[string]*jsonpath.Expr{}, now: time.Now,
+		method: cfg.HTTP.Method, format: cfg.HTTP.Format, exprs: map[string]*jsonpath.Expr{}, now: time.Now,
 	}
 	if c.method == "" {
 		c.method = http.MethodGet
@@ -200,7 +201,11 @@ func (c *Client) fetchOnce(ctx context.Context, key, sid string) (any, error) {
 	if err != nil {
 		return nil, errors.New("http: invalid request")
 	}
-	req.Header.Set("Accept", "application/json")
+	if c.format == "prometheus" {
+		req.Header.Set("Accept", "text/plain")
+	} else {
+		req.Header.Set("Accept", "application/json")
+	}
 	if c.body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -220,6 +225,14 @@ func (c *Client) fetchOnce(ctx context.Context, key, sid string) (any, error) {
 	}
 	if len(data) > maxBody {
 		return nil, &source.Error{Class: source.ClassFormat, Msg: "http: response too large", Path: rel}
+	}
+	if c.format == "prometheus" {
+		doc, err := parsePromText(data)
+		if err != nil {
+			// The text is not echoed: it may come from a login page or hold secrets.
+			return nil, &source.Error{Class: source.ClassFormat, Msg: "answer is not Prometheus text (" + err.Error() + ")", Path: rel}
+		}
+		return doc, nil
 	}
 	doc, ok := decodeJSON(data)
 	if !ok {

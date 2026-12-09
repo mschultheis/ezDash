@@ -157,9 +157,9 @@ func checkWhenLeft(tt tplTile, out rawTile) error {
 // implicitHTTP validates the http fields of a substituted template source
 // like sources.yaml does and returns them for SourceConfig.HTTP.
 func implicitHTTP(s tplSource, r secrets.Resolver) (HTTPOptions, error) {
-	m := rawSourceM2{Method: s.Method, Body: s.Body, InsecureTLS: s.InsecureTLS}
+	m := rawSourceM2{Method: s.Method, Body: s.Body, Format: s.Format, InsecureTLS: s.InsecureTLS}
 	if s.Type != "http" {
-		return HTTPOptions{}, m.reject(s.Type, "method", "body", "insecure_tls")
+		return HTTPOptions{}, m.reject(s.Type, "method", "body", "insecure_tls", "format")
 	}
 	var sc SourceConfig
 	if err := checkHTTPSource(&sc, m, r); err != nil {
@@ -173,6 +173,9 @@ func implicitHTTP(s tplSource, r secrets.Resolver) (HTTPOptions, error) {
 func hashHTTP(h hash.Hash64, s tplSource) {
 	if s.Method != "" || s.Body != "" || s.InsecureTLS {
 		fmt.Fprintf(h, "|method=%s|body=%s|insecure_tls=%t", s.Method, s.Body, s.InsecureTLS)
+	}
+	if s.Format != "" {
+		fmt.Fprintf(h, "|format=%s", s.Format)
 	}
 }
 

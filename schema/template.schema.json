@@ -156,6 +156,10 @@
             "type": "string",
             "x-ezdash-label": "Body"
           },
+          "format": {
+            "type": "string",
+            "x-ezdash-label": "Response format"
+          },
           "headers": {
             "additionalProperties": {
               "type": "string"

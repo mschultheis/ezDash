@@ -165,6 +165,7 @@ func httpSource() obj {
 		"method":       obj{"type": "string", "enum": []any{"GET", "POST"}, "x-ezdash-label": "Method"},
 		"body":         str("Body"),
 		"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification"},
+		"format":       obj{"type": "string", "enum": []any{"json", "prometheus"}, "x-ezdash-label": "Response format"},
 		"basic_auth":   basicAuth(true),
 		"login":        login(duration("Session lifetime")),
 	}, "url")
@@ -484,6 +485,7 @@ func templateFile() obj {
 			"method":       str("Method"),
 			"body":         str("Body"),
 			"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification"},
+			"format":       str("Response format"),
 			"basic_auth":   basicAuth(false),
 			"login":        login(str("Session lifetime")),
 		},

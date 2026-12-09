@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/testutil"
 )
 
@@ -290,4 +291,19 @@ func TestSecretURLKelvinHost(t *testing.T) {
 		"sources:\n  s: { type: netdata, url: \"{{url}}@\\u212Aha\", token: \"{{token}}\" }\n" + m5Tile
 	_, err := m5Load(t, tpl, `url: "http://kha", token: "${EZDASH_SECRET_T}"`)
 	m5WantErr(t, "kelvin", err, `sources.s.url: url host changed by the template (kha → `)
+}
+
+func TestHTTPFormat(t *testing.T) {
+	r := secrets.FromEnv()
+	for _, ok := range []string{"", "json", "prometheus"} {
+		if _, err := implicitHTTP(tplSource{Type: "http", Format: ok}, r); err != nil {
+			t.Errorf("format %q: %v", ok, err)
+		}
+	}
+	if _, err := implicitHTTP(tplSource{Type: "http", Format: "xml"}, r); err == nil {
+		t.Error("format xml accepted")
+	}
+	if _, err := implicitHTTP(tplSource{Type: "prometheus", Format: "prometheus"}, r); err == nil {
+		t.Error("format accepted on prometheus type")
+	}
 }

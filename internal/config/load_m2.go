@@ -120,7 +120,7 @@ func checkSourceM2(dir, name string, sc *SourceConfig, m rawSourceM2, r secrets.
 	var err error
 	switch sc.Type {
 	case "prometheus":
-		err = m.reject("prometheus", "method", "body", "insecure_tls", "command", "args", "env")
+		err = m.reject("prometheus", "method", "body", "insecure_tls", "format", "command", "args", "env")
 	case "http":
 		if err = m.reject("http", "command", "args", "env"); err == nil {
 			err = checkHTTPSource(sc, m, r)
@@ -137,7 +137,7 @@ func checkSourceM2(dir, name string, sc *SourceConfig, m rawSourceM2, r secrets.
 // reject fails for the first of the named fields that is set.
 func (m rawSourceM2) reject(typ string, fields ...string) error {
 	set := map[string]bool{
-		"method": m.Method != "", "body": m.Body != "", "insecure_tls": m.InsecureTLS,
+		"method": m.Method != "", "format": m.Format != "", "body": m.Body != "", "insecure_tls": m.InsecureTLS,
 		"command": m.Command != "", "args": len(m.Args) > 0, "env": len(m.Env) > 0,
 	}
 	for _, f := range fields {
@@ -159,12 +159,17 @@ func checkHTTPSource(sc *SourceConfig, m rawSourceM2, r secrets.Resolver) error 
 	if err := r.Check(m.Body); err != nil {
 		return fmt.Errorf("body: %w", err)
 	}
-	sc.HTTP = HTTPOptions{Method: method, Body: m.Body, InsecureTLS: m.InsecureTLS}
+	switch m.Format {
+	case "", "json", "prometheus":
+	default:
+		return errors.New("format: must be json or prometheus")
+	}
+	sc.HTTP = HTTPOptions{Method: method, Body: m.Body, Format: m.Format, InsecureTLS: m.InsecureTLS}
 	return nil
 }
 
 func checkScriptSource(dir string, sc *SourceConfig, m rawSourceM2, r secrets.Resolver) error {
-	if err := m.reject("script", "method", "body", "insecure_tls"); err != nil {
+	if err := m.reject("script", "method", "body", "insecure_tls", "format"); err != nil {
 		return err
 	}
 	if sc.URL != "" {
