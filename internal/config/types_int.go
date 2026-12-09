@@ -53,7 +53,7 @@ func buildIcons(style string, r rawIcons, s *Settings) error {
 	return nil
 }
 
-// BasicAuth is HTTP basic authentication for an http source. Both fields are
+// BasicAuth is HTTP basic authentication for an http or influxdb source. Both fields are
 // unexpanded: they may be literals or ${EZDASH_SECRET_<NAME>} references.
 type BasicAuth struct {
 	User     string `yaml:"user"`
@@ -66,7 +66,7 @@ func checkBasicAuth(typ string, ba *BasicAuth, headers map[string]string, r secr
 	if ba == nil {
 		return nil
 	}
-	if typ != "http" {
+	if typ != "http" && typ != "influxdb" {
 		return fmt.Errorf("basic_auth: not allowed for type %s", typ)
 	}
 	for h := range headers {

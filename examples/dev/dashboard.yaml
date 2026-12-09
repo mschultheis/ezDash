@@ -363,6 +363,28 @@ pages:
               - label: eth0
                 source: nd
                 query: 'abs(net.eth0)'
+          - id: influx-cpu
+            title: CPU idle · InfluxDB (%)
+            icon: I
+            widget: timeseries
+            size: l
+            range: 1h
+            series:
+              - label: nas01
+                source: influx
+                query: SELECT mean("usage_idle") FROM "cpu" WHERE "host" = 'nas01' AND $timeFilter GROUP BY time($interval)
+              - label: web01
+                source: influx
+                query: SELECT mean("usage_idle") FROM "cpu" WHERE "host" = 'web01' AND $timeFilter GROUP BY time($interval)
+          - id: influx-mem
+            title: Memory · InfluxDB
+            icon: I
+            widget: stat
+            values:
+              - label: nas01
+                unit: "%"
+                source: influx
+                query: SELECT last("used_percent") FROM "mem" WHERE "host" = 'nas01' AND $timeFilter
 
       - name: Templates
         show_title: true

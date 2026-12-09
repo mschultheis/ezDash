@@ -62,7 +62,7 @@ days, such as `7d`.
 ```yaml
 sources:
   vm:                          # name used by tiles
-    type: prometheus           # prometheus | zabbix | netdata | http | script
+    type: prometheus           # prometheus | zabbix | netdata | influxdb | http | script
     url: http://victoria-metrics:8428
     timeout: 10s               # optional
     headers:                   # optional, for HTTP-based sources
@@ -71,7 +71,8 @@ sources:
 
 Each type has its own page with its fields and query syntax:
 [prometheus](sources/prometheus.md), [zabbix](sources/zabbix.md),
-[netdata](sources/netdata.md), [http](sources/http.md),
+[netdata](sources/netdata.md), [influxdb](sources/influxdb.md),
+[http](sources/http.md),
 [script](sources/script.md).
 
 ## dashboard.yaml

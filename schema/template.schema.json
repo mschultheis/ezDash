@@ -156,6 +156,10 @@
             "type": "string",
             "x-ezdash-label": "Body"
           },
+          "database": {
+            "type": "string",
+            "x-ezdash-label": "Database"
+          },
           "format": {
             "type": "string",
             "x-ezdash-label": "Response format"
@@ -281,6 +285,7 @@
           "type": {
             "enum": [
               "http",
+              "influxdb",
               "netdata",
               "prometheus",
               "zabbix"

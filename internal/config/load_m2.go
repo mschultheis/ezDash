@@ -121,6 +121,8 @@ func checkSourceM2(dir, name string, sc *SourceConfig, m rawSourceM2, r secrets.
 	switch sc.Type {
 	case "prometheus":
 		err = m.reject("prometheus", "method", "body", "insecure_tls", "format", "command", "args", "env")
+	case "influxdb":
+		err = m.reject("influxdb", "method", "body", "insecure_tls", "format", "command", "args", "env")
 	case "http":
 		if err = m.reject("http", "command", "args", "env"); err == nil {
 			err = checkHTTPSource(sc, m, r)

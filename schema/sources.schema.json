@@ -174,6 +174,65 @@
         {
           "additionalProperties": false,
           "properties": {
+            "basic_auth": {
+              "additionalProperties": false,
+              "properties": {
+                "password": {
+                  "type": "string",
+                  "x-ezdash-label": "Password (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "user": {
+                  "type": "string",
+                  "x-ezdash-label": "User"
+                }
+              },
+              "type": "object",
+              "x-ezdash-label": "Basic authentication"
+            },
+            "database": {
+              "type": "string",
+              "x-ezdash-label": "Database"
+            },
+            "headers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object",
+              "x-ezdash-label": "Headers",
+              "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
+            },
+            "timeout": {
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "type": "string",
+              "x-ezdash-label": "Timeout"
+            },
+            "token": {
+              "type": "string",
+              "x-ezdash-label": "API token (secret reference)",
+              "x-ezdash-secret": true
+            },
+            "type": {
+              "enum": [
+                "influxdb"
+              ],
+              "type": "string",
+              "x-ezdash-label": "Type"
+            },
+            "url": {
+              "type": "string",
+              "x-ezdash-label": "URL"
+            }
+          },
+          "required": [
+            "type",
+            "url"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "headers": {
               "additionalProperties": {
                 "type": "string"

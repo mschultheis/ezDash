@@ -71,6 +71,8 @@ Unknown keys are an error.
   `password`) and `login` (see [Session login](sources/http.md#session-login)),
   with the same meaning as in `sources.yaml` (these fields on another type are
   an error; `basic_auth` cannot be combined with an `Authorization` header).
+  Type `influxdb` takes `database` and may also set `basic_auth`; a secret
+  param is not allowed in `database`.
   Script sources are not allowed in templates. A source that uses a secret
   param must follow [Where secrets may go](#where-secrets-may-go); no template
   source may set a `Host` header, in `headers` or in `login.headers`.
@@ -251,7 +253,7 @@ be set next to `template:`.
 Sources declared in a template are added automatically; they are not listed in
 `sources.yaml`. Each one is named `tpl:<template>:<local>:<hash>`, where the
 hash covers type, url, token, timeout, headers and, if set, method, body,
-insecure_tls, basic_auth and login (as written, never secret values). Tiles that
+insecure_tls, database, basic_auth and login (as written, never secret values). Tiles that
 produce the same source share it, so ten `zabbix-host`
 tiles for one Zabbix server use a single source. A template tile may also
 use a global source from `sources.yaml` by name.

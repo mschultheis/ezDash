@@ -50,6 +50,7 @@ type rawSources struct {
 		Token       string            `yaml:"token"`
 		BasicAuth   *BasicAuth        `yaml:"basic_auth"`
 		Login       *rawLogin         `yaml:"login"`
+		Database    string            `yaml:"database"`
 		rawSourceM2 `yaml:",inline"`
 	} `yaml:"sources"`
 }
@@ -238,12 +239,15 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 		if err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: %w", name, err)
 		}
+		if err := checkDatabase(s.Type, s.Database); err != nil {
+			return fmt.Errorf("sources.yaml: sources.%s: %w", name, err)
+		}
 		to, err := parseDur(s.Timeout, 10*time.Second)
 		if err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: timeout: %w", name, err)
 		}
 		sc := SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
-			BasicAuth: s.BasicAuth, Login: login}
+			BasicAuth: s.BasicAuth, Login: login, Database: s.Database}
 		if err := checkSourceM2(dir, name, &sc, s.rawSourceM2, r); err != nil {
 			return err
 		}
@@ -365,11 +369,17 @@ func checkHref(h string) error {
 func buildBindings(c *Config, in []rawBinding) ([]Binding, error) {
 	var out []Binding
 	for _, b := range in {
-		if _, ok := c.Sources[b.Source]; !ok {
+		src, ok := c.Sources[b.Source]
+		if !ok {
 			return nil, fmt.Errorf("unknown source %q", b.Source)
 		}
 		if b.Query == "" {
 			return nil, errors.New("binding requires query")
+		}
+		if src.Type == "influxdb" {
+			if err := checkInfluxQuery(b.Query); err != nil {
+				return nil, err
+			}
 		}
 		out = append(out, Binding(b))
 	}

@@ -1,11 +1,12 @@
 // Package httpsrc is the shared HTTP plumbing for API-based sources (zabbix,
-// netdata): secret expansion, no redirects, bounded bodies and short,
+// netdata, influxdb): secret expansion, no redirects, bounded bodies and short,
 // secret-free transport errors.
 package httpsrc
 
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -75,6 +76,24 @@ func New(kind string, cfg config.SourceConfig, r secrets.Resolver) (*Client, err
 		}
 		c.token = tok
 		c.secrets = append(c.secrets, secretValues(cfg.Token, r)...)
+	}
+	if ba := cfg.BasicAuth; ba != nil {
+		user, err := r.Expand(ba.User)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: basic_auth.user: %w", cfg.Name, err)
+		}
+		pw, err := r.Expand(ba.Password)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: basic_auth.password: %w", cfg.Name, err)
+		}
+		c.headers["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+pw))
+		for _, v := range []string{user, pw} {
+			if v != "" {
+				c.secrets = append(c.secrets, v)
+			}
+		}
+		c.secrets = append(c.secrets, secretValues(ba.User, r)...)
+		c.secrets = append(c.secrets, secretValues(ba.Password, r)...)
 	}
 	timeout := cfg.Timeout
 	if timeout <= 0 {

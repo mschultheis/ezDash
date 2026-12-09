@@ -47,6 +47,8 @@ type tplSource struct {
 	Body        string     `yaml:"body"`
 	InsecureTLS bool       `yaml:"insecure_tls"`
 	Format      string     `yaml:"format"`
+	// influxdb only.
+	Database string `yaml:"database"`
 }
 
 // tplTile is rawTile without id, template and params.
@@ -217,6 +219,7 @@ func templateFields(t *template) []tplField {
 			add(pre+"headers."+h, s.Headers[h], true)
 		}
 		add(pre+"method", s.Method, false)
+		add(pre+"database", s.Database, false)
 		add(pre+"body", s.Body, true)
 		if s.BasicAuth != nil {
 			add(pre+"basic_auth.user", s.BasicAuth.User, true)
@@ -302,7 +305,8 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	for _, ln := range sortedKeys(t.Sources) {
 		ts := t.Sources[ln]
 		s := tplSource{Type: sub(ts.Type), URL: sub(ts.URL), Timeout: sub(ts.Timeout), Token: sub(ts.Token),
-			Method: sub(ts.Method), Body: sub(ts.Body), Format: sub(ts.Format), InsecureTLS: ts.InsecureTLS}
+			Method: sub(ts.Method), Body: sub(ts.Body), Format: sub(ts.Format), InsecureTLS: ts.InsecureTLS,
+			Database: sub(ts.Database)}
 		if ts.BasicAuth != nil {
 			s.BasicAuth = &BasicAuth{User: sub(ts.BasicAuth.User), Password: sub(ts.BasicAuth.Password)}
 		}
@@ -488,6 +492,9 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	if err != nil {
 		return SourceConfig{}, err
 	}
+	if err := checkDatabase(s.Type, s.Database); err != nil {
+		return SourceConfig{}, err
+	}
 	httpOpts, err := implicitHTTP(s, r)
 	if err != nil {
 		return SourceConfig{}, err
@@ -503,10 +510,13 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	}
 	hashHTTP(h, s)
 	hashBasicAuth(h, s)
+	if s.Database != "" {
+		fmt.Fprintf(h, "|database=%s", s.Database)
+	}
 	hashLogin(h, s.Login)
 	name := fmt.Sprintf("tpl:%s:%s:%08x", tpl, local, h.Sum64()>>32)
 	return SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
-		HTTP: httpOpts, BasicAuth: s.BasicAuth, Login: login}, nil
+		HTTP: httpOpts, BasicAuth: s.BasicAuth, Login: login, Database: s.Database}, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

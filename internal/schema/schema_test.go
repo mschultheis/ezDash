@@ -119,7 +119,7 @@ func TestSchemaRejects(t *testing.T) {
 		{"template", "ezdash_template: 1\nparams:\n  a: {secret: 1}\ntile: {widget: stat}\n", `params.a.secret:`},
 		{"template", "ezdash_template: 1\nsources:\n  s: {type: zabbix}\ntile: {widget: stat}\n", `sources.s: missing required property "url"`},
 		{"template", "ezdash_template: 1\ntile: {widget: stat, id: x}\n", `tile: unknown property "id"`},
-		{"template", "ezdash_template: 1\nsources:\n  s: {type: script, url: http://x}\ntile: {widget: stat}\n", `sources.s.type: must be one of http, netdata, prometheus, zabbix`},
+		{"template", "ezdash_template: 1\nsources:\n  s: {type: script, url: http://x}\ntile: {widget: stat}\n", `sources.s.type: must be one of http, influxdb, netdata, prometheus, zabbix`},
 		{"template", "ezdash_template: 1\ntile: {title: x}\n", `tile: missing required property "widget"`},
 		{"ezdash", "auth:\n  public_view: 1\n", `auth.public_view:`},
 		{"dashboard", "pages:\n- groups:\n  - tiles:\n    - widget: stat\n      values: [{source: a, query: q, when: x}]\n", `unknown property "when"`},
@@ -160,7 +160,7 @@ func TestSecretMarked(t *testing.T) {
 	s, _ := File("ezdash")
 	ph := s["properties"].(map[string]any)["auth"].(map[string]any)["properties"].(map[string]any)["login"].(map[string]any)["properties"].(map[string]any)["password_hash"].(map[string]any)
 	testutil.Eq(t, ph["x-ezdash-secret"], true)
-	testutil.Eq(t, SourceTypes(), []string{"http", "netdata", "prometheus", "script", "zabbix"})
+	testutil.Eq(t, SourceTypes(), []string{"http", "influxdb", "netdata", "prometheus", "script", "zabbix"})
 	for _, typ := range []string{"zabbix", "netdata"} {
 		s, _ := Source(typ)
 		testutil.Eq(t, s["properties"].(map[string]any)["token"].(map[string]any)["x-ezdash-secret"], true)

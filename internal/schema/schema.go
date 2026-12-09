@@ -56,6 +56,7 @@ var sourceTypes = map[string]func() obj{
 	"script":     scriptSource,
 	"zabbix":     func() obj { return tokenSource("zabbix", true) },
 	"netdata":    func() obj { return tokenSource("netdata", false) },
+	"influxdb":   influxSource,
 }
 
 // File returns the schema of "ezdash", "sources", "dashboard" or "template"
@@ -246,6 +247,19 @@ func scriptSource() obj {
 	}, "command")
 	s["x-ezdash-readonly"] = true
 	return s
+}
+
+// influxSource is an influxdb source: an optional token or basic_auth and the
+// database to query.
+func influxSource() obj {
+	return source("influxdb", obj{
+		"url":        str("URL"),
+		"headers":    headers(),
+		"timeout":    duration("Timeout"),
+		"database":   str("Database"),
+		"token":      obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": "API token (secret reference)"},
+		"basic_auth": basicAuth(true),
+	}, "url")
 }
 
 // tokenSource is a zabbix or netdata source with an API token.
@@ -488,6 +502,8 @@ func templateFile() obj {
 			"format":       str("Response format"),
 			"basic_auth":   basicAuth(false),
 			"login":        login(str("Session lifetime")),
+			// influxdb only.
+			"database": str("Database"),
 		},
 	}
 	param := obj{

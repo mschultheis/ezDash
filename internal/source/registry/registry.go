@@ -10,6 +10,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
 	"github.com/mschultheis/ezdash/internal/source/httpjson"
+	"github.com/mschultheis/ezdash/internal/source/influxdb"
 	"github.com/mschultheis/ezdash/internal/source/netdata"
 	"github.com/mschultheis/ezdash/internal/source/prometheus"
 	"github.com/mschultheis/ezdash/internal/source/script"
@@ -45,6 +46,12 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (source.Instant, error) {
 		return c, nil
 	case "netdata":
 		c, err := netdata.New(cfg, r)
+		if err != nil {
+			return nil, err // avoid a typed-nil interface
+		}
+		return c, nil
+	case "influxdb":
+		c, err := influxdb.New(cfg, r)
 		if err != nil {
 			return nil, err // avoid a typed-nil interface
 		}

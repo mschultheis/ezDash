@@ -379,7 +379,7 @@ func TestSchemaEndpoint(t *testing.T) {
 	testutil.Eq(t, code, 200)
 	testutil.Require(t, out["tile"] != nil, "tile schema")
 	testutil.Require(t, out["sources"].(map[string]any)["prometheus"] != nil, "prometheus schema")
-	testutil.Eq(t, out["sourceTypes"], []any{"http", "netdata", "prometheus", "script", "zabbix"})
+	testutil.Eq(t, out["sourceTypes"], []any{"http", "influxdb", "netdata", "prometheus", "script", "zabbix"})
 	testutil.Eq(t, out["sources"].(map[string]any)["script"].(map[string]any)["x-ezdash-readonly"], true)
 	code, _ = e.do("GET", "/api/editor/unknown", nil)
 	testutil.Eq(t, code, 404)

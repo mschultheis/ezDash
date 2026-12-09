@@ -10,6 +10,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
 	"github.com/mschultheis/ezdash/internal/source/httpjson"
+	"github.com/mschultheis/ezdash/internal/source/influxdb"
 	"github.com/mschultheis/ezdash/internal/source/netdata"
 	"github.com/mschultheis/ezdash/internal/source/prometheus"
 	"github.com/mschultheis/ezdash/internal/source/script"
@@ -35,6 +36,11 @@ func TestNew(t *testing.T) {
 	nc, ok := s.(*netdata.Client)
 	testutil.Require(t, ok, s)
 	var _ source.Ranger = nc
+	s, err = New(config.SourceConfig{Name: "i", Type: "influxdb", URL: "http://h", Database: "db"}, r)
+	testutil.Require(t, err == nil, err)
+	ic, ok := s.(*influxdb.Client)
+	testutil.Require(t, ok, s)
+	var _ source.Ranger = ic
 	_, err = New(config.SourceConfig{Name: "n", Type: "nope", URL: "http://h"}, r)
 	testutil.Require(t, err != nil && strings.Contains(err.Error(), "nope"), err)
 }

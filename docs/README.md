@@ -17,6 +17,7 @@ open when you need it.
 
 - Sources: [Prometheus / VictoriaMetrics](sources/prometheus.md),
   [Zabbix](sources/zabbix.md), [Netdata](sources/netdata.md),
+  [InfluxDB](sources/influxdb.md),
   [HTTP / JSON](sources/http.md), [Script](sources/script.md)
 - [JSONPath subset](sources/jsonpath.md) used by the `http` source
 - [`list` widget](widgets/list.md)
