@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"sort"
@@ -114,7 +115,7 @@ func (p *Provider) listKind(ctx context.Context, k kindSpec) ([]object, string, 
 	if len(p.cfg.Namespaces) > 0 {
 		paths = paths[:0]
 		for _, ns := range p.cfg.Namespaces {
-			paths = append(paths, k.group+"/namespaces/"+ns+"/"+k.plural)
+			paths = append(paths, k.group+"/namespaces/"+url.PathEscape(ns)+"/"+k.plural)
 		}
 	}
 	var all []object
@@ -154,6 +155,9 @@ func (p *Provider) tile(k kindSpec, o object) (config.DiscoveredTile, *config.Di
 	if err != nil {
 		msg := err.Error()
 		key, _, _ := strings.Cut(msg, ":")
+		if len(key) > 64 || strings.ContainsAny(key, " \t") || key == msg {
+			key = "" // not a label key: the error text says it all
+		}
 		return t, &config.DiscoveryIssue{Ref: ref, Key: key, Error: msg}, false
 	}
 	if !ok {

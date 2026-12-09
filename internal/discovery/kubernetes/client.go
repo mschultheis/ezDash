@@ -22,8 +22,8 @@ import (
 )
 
 const (
-	saDir     = "/var/run/secrets/kubernetes.io/serviceaccount"
-	maxBody   = 32 << 20
+	saDir      = "/var/run/secrets/kubernetes.io/serviceaccount"
+	maxBody    = 32 << 20
 	apiTimeout = 15 * time.Second
 )
 
@@ -62,9 +62,12 @@ func (c *client) getList(ctx context.Context, path string) ([]object, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	if t := c.token(); t != "" {
-		req.Header.Set("Authorization", "Bearer "+t)
+	t := c.token()
+	if t == "" {
+		return nil, &hintError{msg: "kubernetes discovery: service account token unreadable",
+			hint: "set automountServiceAccountToken: true on the ezDash pod (see deploy/kubernetes/deployment.yaml)"}
 	}
+	req.Header.Set("Authorization", "Bearer "+t)
 	resp, err := c.httpc.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -78,10 +81,18 @@ func (c *client) getList(ctx context.Context, path string) ([]object, error) {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 		return nil, &statusError{code: resp.StatusCode}
 	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	if len(body) > maxBody {
+		return nil, &hintError{msg: "kubernetes discovery: response too large",
+			hint: "limit discovery.kubernetes.namespaces or kinds"}
+	}
 	var list struct {
 		Items []object `json:"items"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&list); err != nil {
+	if err := json.Unmarshal(body, &list); err != nil {
 		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
 	return list.Items, nil

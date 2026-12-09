@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -252,5 +253,105 @@ func TestNotInClusterIsHintedError(t *testing.T) {
 	var h discovery.Hinter
 	if err == nil || !errors.As(err, &h) || !strings.Contains(err.Error(), "not running in a cluster") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestTLSForeignCARejected(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	// a client whose trust store lacks the server's CA must refuse it
+	httpc := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: x509.NewCertPool(), MinVersion: tls.VersionTLS12}}}
+	p := newProvider(f.srv.URL, func() string { return "tok" }, httpc, allKinds(), false)
+	if _, _, err := p.List(context.Background()); err == nil {
+		t.Fatal("certificate of an unknown CA was accepted")
+	}
+	if len(f.paths) != 0 {
+		t.Errorf("request reached the server: %v", f.paths)
+	}
+}
+
+func TestTwoNamespacesUnionSorted(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	cfg := allKinds()
+	cfg.Kinds = []string{"ingress"}
+	cfg.Namespaces = []string{"zzz", "media"}
+	tiles, _, err := f.provider(func() string { return "tok" }, cfg, false).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.paths) != 2 || !strings.Contains(f.paths[0], "/namespaces/zzz/") || !strings.Contains(f.paths[1], "/namespaces/media/") {
+		t.Errorf("paths = %v", f.paths)
+	}
+	if _, ok := byID(tiles, "k8s.ingress.media.jellyfin"); !ok {
+		t.Error("media tiles missing")
+	}
+	// both namespaces answer with the same fixture: results are the union, sorted
+	f2 := newFakeAPI(t, "tok")
+	cfg.Namespaces = []string{"media", "media"}
+	tiles, _, err = f2.provider(func() string { return "tok" }, cfg, false).List(context.Background())
+	if err != nil || len(tiles) != 4 {
+		t.Fatalf("err=%v tiles=%d", err, len(tiles))
+	}
+	for i := 1; i < len(tiles); i++ {
+		if tiles[i-1].Ref.Name > tiles[i].Ref.Name {
+			t.Errorf("not sorted: %s before %s", tiles[i-1].Ref.Name, tiles[i].Ref.Name)
+		}
+	}
+}
+
+func TestIngressTLSOtherHostIsHTTP(t *testing.T) {
+	href, _ := ingressInfo(mustObject(t, `{"spec":{"tls":[{"hosts":["other.home.example"]}],"rules":[{"host":"a.home.example"}]}}`))
+	if href != "http://a.home.example" {
+		t.Errorf("href = %q", href)
+	}
+}
+
+func TestIngressRouteWithoutTLSIsHTTP(t *testing.T) {
+	href, _ := routeInfo(mustObject(t, "{\"spec\":{\"routes\":[{\"match\":\"Host(`a.home.example`)\"}]}}"))
+	if href != "http://a.home.example" {
+		t.Errorf("href = %q", href)
+	}
+}
+
+func mustObject(t *testing.T, s string) object {
+	t.Helper()
+	var o object
+	if err := json.Unmarshal([]byte(s), &o); err != nil {
+		t.Fatal(err)
+	}
+	return o
+}
+
+func TestGenericStatusIsIssue(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	f.status["/api/v1/services"] = http.StatusInternalServerError
+	_, issues, err := f.provider(func() string { return "tok" }, allKinds(), false).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, is := range issues {
+		found = found || is.Error == "kind service: HTTP 500"
+	}
+	if !found {
+		t.Errorf("issues = %+v", issues)
+	}
+}
+
+func TestEmptyTokenIsHintedError(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	_, _, err := f.provider(func() string { return "" }, allKinds(), false).List(context.Background())
+	var h discovery.Hinter
+	if err == nil || !errors.As(err, &h) || !strings.Contains(h.Hint(), "automountServiceAccountToken") || len(f.paths) != 0 {
+		t.Fatalf("err = %v paths = %v", err, f.paths)
+	}
+}
+
+func TestIssueKeyOnlyForLabelKeys(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	_, issues, _ := f.provider(func() string { return "tok" }, allKinds(), false).List(context.Background())
+	for _, is := range issues {
+		if len(is.Key) > 64 || strings.Contains(is.Key, " ") {
+			t.Errorf("bad key %q", is.Key)
+		}
 	}
 }
