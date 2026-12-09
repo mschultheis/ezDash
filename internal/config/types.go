@@ -23,6 +23,7 @@ type Settings struct {
 	Language        string // "" = auto (browser language), otherwise a UI locale
 	IconStyle       string // mono (default) | brand
 	Icons           IconSettings
+	Discovery       Discovery
 }
 
 type SourceConfig struct {
@@ -63,6 +64,11 @@ type Tile struct {
 	// tiles). IconColor is "", mono or brand ("" = dashboard icon_style).
 	Hints               map[string]string
 	Template, IconColor string
+	// Discovered is the source object of a discovered tile (nil for tiles
+	// from dashboard.yaml); Stale marks one whose provider has failed for
+	// longer than discovery.stale_after.
+	Discovered *ObjectRef
+	Stale      bool
 }
 
 type Size struct{ W, H int }

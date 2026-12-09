@@ -104,6 +104,124 @@
       "type": "string",
       "x-ezdash-label": "Default interval"
     },
+    "discovery": {
+      "additionalProperties": false,
+      "properties": {
+        "docker": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "x-ezdash-label": "Enabled"
+            },
+            "endpoint": {
+              "pattern": "^(unix:///\\S+|tcp://\\S+)$",
+              "type": "string",
+              "x-ezdash-label": "Endpoint"
+            },
+            "health_interval": {
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "type": "string",
+              "x-ezdash-label": "Health interval"
+            }
+          },
+          "type": "object",
+          "x-ezdash-label": "Docker"
+        },
+        "homepage_compat": {
+          "type": "boolean",
+          "x-ezdash-label": "Read Homepage labels"
+        },
+        "interval": {
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+          "type": "string",
+          "x-ezdash-label": "Poll interval"
+        },
+        "kubernetes": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "x-ezdash-label": "Enabled (in-cluster)"
+            },
+            "health_interval": {
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "type": "string",
+              "x-ezdash-label": "Health interval"
+            },
+            "kinds": {
+              "items": {
+                "enum": [
+                  "ingress",
+                  "ingressroute",
+                  "service"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "x-ezdash-label": "Kinds"
+            },
+            "namespaces": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-ezdash-label": "Namespaces (empty: all)"
+            }
+          },
+          "type": "object",
+          "x-ezdash-label": "Kubernetes"
+        },
+        "secrets": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "hosts": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                    "x-ezdash-label": "Hosts (host or host:port)"
+                  },
+                  "namespaces": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array",
+                    "x-ezdash-label": "Namespaces (Kubernetes only)"
+                  },
+                  "secret": {
+                    "pattern": "^EZDASH_SECRET_[A-Za-z0-9_]+$",
+                    "type": "string",
+                    "x-ezdash-label": "Secret name"
+                  }
+                },
+                "required": [
+                  "secret",
+                  "hosts"
+                ],
+                "type": "object"
+              },
+              "type": "array",
+              "x-ezdash-label": "Allowed secrets"
+            }
+          },
+          "type": "object",
+          "x-ezdash-label": "Secrets for discovered tiles"
+        },
+        "stale_after": {
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+          "type": "string",
+          "x-ezdash-label": "Mark stale after"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Discovery"
+    },
     "history": {
       "additionalProperties": false,
       "properties": {

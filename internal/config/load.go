@@ -29,16 +29,17 @@ var widgets = map[string]bool{"stat": true, "timeseries": true, "status": true, 
 var sourceTypes = map[string]bool{"prometheus": true} // extended via init() in per-milestone files
 
 type rawSettings struct {
-	Title           string     `yaml:"title"`
-	Theme           themeSpec  `yaml:"theme"`
-	DefaultInterval string     `yaml:"default_interval"`
-	Auth            rawAuth    `yaml:"auth"`
-	History         rawHistory `yaml:"history"`
-	Search          rawSearch  `yaml:"search"`
-	Metrics         rawMetrics `yaml:"metrics"`
-	Language        string     `yaml:"language"`
-	IconStyle       string     `yaml:"icon_style"`
-	Icons           rawIcons   `yaml:"icons"`
+	Title           string       `yaml:"title"`
+	Theme           themeSpec    `yaml:"theme"`
+	DefaultInterval string       `yaml:"default_interval"`
+	Auth            rawAuth      `yaml:"auth"`
+	History         rawHistory   `yaml:"history"`
+	Search          rawSearch    `yaml:"search"`
+	Metrics         rawMetrics   `yaml:"metrics"`
+	Language        string       `yaml:"language"`
+	IconStyle       string       `yaml:"icon_style"`
+	Icons           rawIcons     `yaml:"icons"`
+	Discovery       rawDiscovery `yaml:"discovery"`
 }
 
 type rawSources struct {
@@ -203,6 +204,9 @@ func loadSettings(dir string, c *Config, sr secrets.Resolver) error {
 		return err
 	}
 	if err := buildIcons(r.IconStyle, r.Icons, &c.Settings); err != nil {
+		return err
+	}
+	if c.Settings.Discovery, err = buildDiscovery(r.Discovery); err != nil {
 		return err
 	}
 	return loadHistory(r.History, &c.Settings)

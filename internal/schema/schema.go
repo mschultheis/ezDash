@@ -396,6 +396,70 @@ func ezdashFile() obj {
 					"public":  obj{"type": "boolean", "x-ezdash-label": "Readable without sign-in"},
 				},
 			},
+			"discovery": discoverySchema(),
+		},
+	}
+}
+
+// discoverySchema is the discovery section of ezdash.yaml (spec §6.4/§6.5).
+func discoverySchema() obj {
+	kinds := make([]any, len(config.KubeKinds))
+	for i, k := range config.KubeKinds {
+		kinds[i] = k
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"x-ezdash-label":       "Discovery",
+		"properties": obj{
+			"interval":    duration("Poll interval"),
+			"stale_after": duration("Mark stale after"),
+			"kubernetes": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Kubernetes",
+				"properties": obj{
+					"enabled":    obj{"type": "boolean", "x-ezdash-label": "Enabled (in-cluster)"},
+					"namespaces": strList("Namespaces (empty: all)"),
+					"kinds": obj{"type": "array", "items": obj{"type": "string", "enum": kinds},
+						"x-ezdash-label": "Kinds"},
+					"health_interval": duration("Health interval"),
+				},
+			},
+			"docker": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Docker",
+				"properties": obj{
+					"enabled":         obj{"type": "boolean", "x-ezdash-label": "Enabled"},
+					"endpoint":        obj{"type": "string", "pattern": `^(unix:///\S+|tcp://\S+)$`, "x-ezdash-label": "Endpoint"},
+					"health_interval": duration("Health interval"),
+				},
+			},
+			"secrets": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Secrets for discovered tiles",
+				"properties": obj{
+					"allow": obj{
+						"type":           "array",
+						"x-ezdash-label": "Allowed secrets",
+						"items": obj{
+							"type":                 "object",
+							"additionalProperties": false,
+							"required":             []any{"secret", "hosts"},
+							"properties": obj{
+								"secret": obj{"type": "string", "pattern": `^EZDASH_SECRET_[A-Za-z0-9_]+$`,
+									"x-ezdash-label": "Secret name"},
+								"hosts": obj{"type": "array", "minItems": 1, "items": obj{"type": "string"},
+									"x-ezdash-label": "Hosts (host or host:port)"},
+								"namespaces": strList("Namespaces (Kubernetes only)"),
+							},
+						},
+					},
+				},
+			},
+			"homepage_compat": obj{"type": "boolean", "x-ezdash-label": "Read Homepage labels"},
 		},
 	}
 }

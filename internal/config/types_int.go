@@ -211,3 +211,91 @@ func checkLoginPath(field, p string) error {
 	}
 	return nil
 }
+
+// Discovery providers.
+const (
+	ProviderKubernetes = "kubernetes"
+	ProviderDocker     = "docker"
+)
+
+// Discovery is the discovery section of ezdash.yaml.
+type Discovery struct {
+	Interval, StaleAfter time.Duration
+	Kubernetes           KubeDiscovery
+	Docker               DockerDiscovery
+	// Allow (yaml secrets.allow) lists the secrets discovered tiles may use.
+	Allow          []SecretAllow
+	HomepageCompat bool
+}
+
+// KubeDiscovery configures the Kubernetes provider (in-cluster only).
+type KubeDiscovery struct {
+	Enabled bool
+	// Namespaces limits discovery; empty means all the account may list.
+	Namespaces, Kinds []string
+	HealthInterval    time.Duration
+}
+
+// DockerDiscovery configures the Docker provider.
+type DockerDiscovery struct {
+	Enabled        bool
+	Endpoint       string // unix:///path or tcp://host:port
+	HealthInterval time.Duration
+}
+
+// SecretAllow lets discovered tiles use one secret, only towards Hosts
+// (host or host:port) and, if Namespaces is set, only from Kubernetes
+// objects in those namespaces.
+type SecretAllow struct {
+	Secret            string // EZDASH_SECRET_<NAME>
+	Hosts, Namespaces []string
+}
+
+// ObjectRef names the platform object a discovered tile came from.
+type ObjectRef struct {
+	Provider, Kind, Namespace, Name string
+}
+
+// String is "<kind> <namespace>/<name>", or "<kind> <name>" without a
+// namespace (e.g. "ingress media/jellyfin", "container jellyfin").
+func (r ObjectRef) String() string {
+	if r.Namespace == "" {
+		return r.Kind + " " + r.Name
+	}
+	return r.Kind + " " + r.Namespace + "/" + r.Name
+}
+
+// DiscoveredTile is the flat tile record a discovery provider produces from
+// labels or annotations. Values are unchecked; MergeDiscovered validates.
+type DiscoveredTile struct {
+	Ref                                                             ObjectRef
+	ID, Page, Group, Title, Icon, Description, Href, Size, Template string
+	Order                                                           int
+	Check                                                           *Check
+	Params                                                          map[string]string
+	// HealthRef is the platform object the tile's health is read from
+	// (filled by the providers, used by the health checks).
+	HealthRef string
+	Stale     bool
+}
+
+// DiscoveryIssue is an object a provider could not turn into a
+// DiscoveredTile (e.g. a malformed label). Key is the offending label key.
+type DiscoveryIssue struct {
+	Ref        ObjectRef
+	Key, Error string
+}
+
+// Discovered tile states in DiscoveredStatus.
+const (
+	DiscoveredStateTile       = "tile"       // placed on the dashboard
+	DiscoveredStateSkipped    = "skipped"    // invalid, see Error
+	DiscoveredStateOverridden = "overridden" // dashboard.yaml has a tile with that id
+)
+
+// DiscoveredStatus is the merge result of one DiscoveredTile.
+type DiscoveredStatus struct {
+	Ref              ObjectRef
+	ID, State, Error string
+	Stale            bool
+}

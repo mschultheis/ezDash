@@ -5,19 +5,30 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
+
+	"github.com/mschultheis/ezdash/internal/secrets"
 )
 
-// Store holds the last valid Config and the most recent load error. It is
-// safe for concurrent use.
+// Store holds the last valid Config, merged with the discovered tiles, and
+// the most recent load error. It is safe for concurrent use.
 type Store struct {
 	dir  string
 	last map[string]fileSig // snapshot at last load attempt; only Watch uses it after NewStore
 
-	mu  sync.RWMutex
-	cfg *Config
-	err error
+	// pub serializes merging and publishing, so onChange sees configs in
+	// the order they were stored.
+	pub sync.Mutex
+
+	mu       sync.RWMutex
+	file     *Config // last valid config from the files alone
+	cfg      *Config // file merged with items
+	err      error
+	items    []DiscoveredTile
+	status   []DiscoveredStatus
+	onChange func(*Config) // set by Watch
 }
 
 // NewStore loads dir once; it fails if there is no valid initial config.
@@ -28,15 +39,65 @@ func NewStore(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{dir: dir, last: sig, cfg: c}, nil
+	return &Store{dir: dir, last: sig, file: c, cfg: c}, nil
 }
 
-// Current returns the last valid config and the error of the latest reload
-// attempt (nil if it succeeded).
+// Current returns the last valid config (with discovered tiles) and the
+// error of the latest reload attempt (nil if it succeeded).
 func (s *Store) Current() (*Config, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.cfg, s.err
+}
+
+// SetDiscovered replaces the discovered tiles, merges them with the last
+// valid file config and publishes the result through Watch's onChange.
+// Without a valid file config the items are kept for the first one.
+func (s *Store) SetDiscovered(items []DiscoveredTile) {
+	s.pub.Lock()
+	defer s.pub.Unlock()
+	s.mu.Lock()
+	s.items = slices.Clone(items)
+	file := s.file
+	s.mu.Unlock()
+	if file != nil {
+		s.publish(file, false)
+	}
+}
+
+// DiscoveryStatus returns the merge result of every discovered tile of the
+// current config, in the order SetDiscovered received them.
+func (s *Store) DiscoveryStatus() []DiscoveredStatus {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.Clone(s.status)
+}
+
+// publish merges file with the current items, stores the result and calls
+// onChange. reloaded clears the load error. The caller holds s.pub.
+func (s *Store) publish(file *Config, reloaded bool) {
+	s.mu.RLock()
+	items := s.items
+	s.mu.RUnlock()
+	c, st := file, []DiscoveredStatus(nil)
+	if len(items) > 0 {
+		c, st = MergeDiscovered(file, s.dir, secrets.FromEnv(), items)
+		for _, x := range st {
+			if x.State == DiscoveredStateSkipped {
+				log.Printf("discovery: %s: skipped: %s", x.Ref, x.Error)
+			}
+		}
+	}
+	s.mu.Lock()
+	s.file, s.cfg, s.status = file, c, st
+	if reloaded {
+		s.err = nil
+	}
+	cb := s.onChange
+	s.mu.Unlock()
+	if cb != nil {
+		cb(c)
+	}
 }
 
 type fileSig struct {
@@ -81,6 +142,9 @@ func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*C
 	if every <= 0 {
 		every = 2 * time.Second
 	}
+	s.mu.Lock()
+	s.onChange = onChange
+	s.mu.Unlock()
 	last := s.last
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -96,14 +160,10 @@ func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*C
 		}
 		last = cur
 		c, err := Load(s.dir)
-		s.mu.Lock()
 		if err != nil {
+			s.mu.Lock()
 			s.err = err
-		} else {
-			s.cfg, s.err = c, nil
-		}
-		s.mu.Unlock()
-		if err != nil {
+			s.mu.Unlock()
 			log.Printf("config reload failed, keeping last good config: %v", err)
 			if onError != nil {
 				onError(err)
@@ -111,8 +171,8 @@ func (s *Store) Watch(ctx context.Context, every time.Duration, onChange func(*C
 			continue
 		}
 		log.Printf("config reloaded")
-		if onChange != nil {
-			onChange(c)
-		}
+		s.pub.Lock()
+		s.publish(c, true)
+		s.pub.Unlock()
 	}
 }
