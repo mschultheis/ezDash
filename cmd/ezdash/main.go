@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -81,7 +82,11 @@ func run(log *slog.Logger) error {
 
 	resolver := secrets.FromEnv()
 	eng := engine.New(time.Now)
-	eng.Apply(cfg, buildSources(log, cfg, resolver))
+	var live liveSources
+	srcs := buildSources(log, cfg, resolver)
+	live.swap(srcs)
+	eng.Apply(cfg, srcs)
+	defer live.closeAll() // end login sessions on shutdown
 	go eng.Run(ctx)
 	hist, waitHistory := setupHistory(ctx, log, eng, configDir, cfg)
 	defer func() { stop(); waitHistory() }() // flush history on every return path
@@ -106,7 +111,10 @@ func run(log *slog.Logger) error {
 
 	var lastReloadErr string // only touched from the Watch goroutine
 	go store.Watch(ctx, 2*time.Second, func(c *config.Config) {
-		eng.Apply(c, buildSources(log, c, resolver))
+		srcs := buildSources(log, c, resolver)
+		old := live.swap(srcs)
+		eng.Apply(c, srcs)
+		go registry.CloseAll(old) // replaced sources end their sessions
 		metrics.ConfigReloads.Inc("ok")
 		lastReloadErr = ""
 		reloadHistory(log, hist, c)
@@ -175,3 +183,21 @@ func buildSources(log *slog.Logger, c *config.Config, r secrets.Resolver) map[st
 	}
 	return out
 }
+
+// liveSources holds the sources the engine currently uses, so they can be
+// closed when a reload replaces them and at shutdown.
+type liveSources struct {
+	mu  sync.Mutex
+	cur map[string]source.Instant
+}
+
+// swap stores next as the live sources and returns the previous ones.
+func (l *liveSources) swap(next map[string]source.Instant) map[string]source.Instant {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	prev := l.cur
+	l.cur = next
+	return prev
+}
+
+func (l *liveSources) closeAll() { registry.CloseAll(l.swap(nil)) }

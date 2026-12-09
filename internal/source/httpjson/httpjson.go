@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,6 +43,12 @@ type Client struct {
 	secrets []string // expanded values to redact from errors and texts
 	http    *http.Client
 	shared  *source.Shared[any]
+	now     func() time.Time
+
+	login *login // nil = no login step
+	sess  session
+	sidMu sync.Mutex
+	sids  []string // recent session ids (and encodings), redacted like secrets
 
 	logMu   sync.Mutex
 	lastLog string // short text of the last logged transport error
@@ -63,7 +70,7 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 	}
 	c := &Client{
 		name: cfg.Name, base: u, headers: map[string]string{},
-		method: cfg.HTTP.Method, exprs: map[string]*jsonpath.Expr{},
+		method: cfg.HTTP.Method, exprs: map[string]*jsonpath.Expr{}, now: time.Now,
 	}
 	if c.method == "" {
 		c.method = http.MethodGet
@@ -88,6 +95,11 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 		return nil, fmt.Errorf("source %q: %w", cfg.Name, err)
 	}
 	c.basic = basic
+	c.secrets = append(c.secrets, redact...)
+	c.login, redact, err = newLogin(cfg.Login, r)
+	if err != nil {
+		return nil, fmt.Errorf("source %q: %w", cfg.Name, err)
+	}
 	c.secrets = append(c.secrets, redact...)
 	if cfg.HTTP.Body != "" {
 		c.body, err = r.Expand(cfg.HTTP.Body)
@@ -132,7 +144,12 @@ func secretValues(s string, r secrets.Resolver) []string {
 	return out
 }
 
-func (c *Client) redact(s string) string { return secrets.Redact(s, c.secrets...) }
+func (c *Client) redact(s string) string {
+	if c.login == nil {
+		return secrets.Redact(s, c.secrets...)
+	}
+	return secrets.Redact(s, slices.Concat(c.secrets, c.sessionIDs())...)
+}
 
 // transportErr turns a transport-level error (whose text contains the full
 // request URL) into a short generic phrase that is safe to show to viewers.
@@ -156,25 +173,22 @@ func (c *Client) transportOK() {
 }
 
 // fetch downloads and decodes the document at key (relative path + query,
-// "" for the base URL).
+// "" for the base URL), logging in first if the source has a login step.
 func (c *Client) fetch(ctx context.Context, key string) (any, error) {
-	u := *c.base
-	rel, rawQuery, _ := strings.Cut(key, "?") // rel: query-free path for errors
-	if key != "" {
-		// rel is taken as an already-escaped path: %2F stays %2F.
-		relPath, err := url.PathUnescape(rel)
-		if err != nil {
-			return nil, errors.New("http: invalid request")
-		}
-		u.RawPath = strings.TrimRight(u.EscapedPath(), "/") + rel
-		u.Path = strings.TrimRight(u.Path, "/") + relPath
-		switch {
-		case rawQuery == "":
-		case u.RawQuery == "":
-			u.RawQuery = rawQuery
-		default:
-			u.RawQuery += "&" + rawQuery
-		}
+	if c.login != nil {
+		return c.fetchWithLogin(ctx, key)
+	}
+	return c.fetchOnce(ctx, key, "")
+}
+
+// fetchOnce sends one query request with session id sid ("" = none).
+func (c *Client) fetchOnce(ctx context.Context, key, sid string) (any, error) {
+	u, rel, err := c.resolve(key) // rel: query-free path for errors
+	if err != nil {
+		return nil, err
+	}
+	if c.login != nil {
+		c.withSession(u, sid)
 	}
 	var body io.Reader
 	if c.body != "" {
@@ -192,31 +206,53 @@ func (c *Client) fetch(ctx context.Context, key string) (any, error) {
 		req.Header.Set(k, v)
 	}
 	c.basic.apply(req)
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, c.transportErr(err)
+	if c.login != nil {
+		c.setSession(req, sid)
 	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	status, data, err := c.do(req)
 	if err != nil {
-		return nil, c.transportErr(err)
+		return nil, err
 	}
-	c.transportOK()
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, source.ClassifyStatus(resp.StatusCode, rel)
+	if status < 200 || status > 299 {
+		return nil, source.ClassifyStatus(status, rel)
 	}
 	if len(data) > maxBody {
 		return nil, &source.Error{Class: source.ClassFormat, Msg: "http: response too large", Path: rel}
 	}
-	var doc any
-	dec := json.NewDecoder(bytes.NewReader(data))
-	if err := dec.Decode(&doc); err != nil {
-		return nil, withPath(source.FormatError(data), rel)
-	}
-	if _, err := dec.Token(); err != io.EOF {
+	doc, ok := decodeJSON(data)
+	if !ok {
 		return nil, withPath(source.FormatError(data), rel)
 	}
 	return doc, nil
+}
+
+// do sends req and reads at most maxBody+1 bytes of the answer. Transport
+// errors are classified and logged (redacted).
+func (c *Client) do(req *http.Request) (int, []byte, error) {
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, c.transportErr(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil {
+		return 0, nil, c.transportErr(err)
+	}
+	c.transportOK()
+	return resp.StatusCode, data, nil
+}
+
+// decodeJSON decodes exactly one JSON document.
+func decodeJSON(data []byte) (any, bool) {
+	var doc any
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&doc); err != nil {
+		return nil, false
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, false
+	}
+	return doc, true
 }
 
 func withPath(e *source.Error, path string) *source.Error {

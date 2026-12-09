@@ -3,6 +3,8 @@ package registry
 
 import (
 	"fmt"
+	"io"
+	"sync"
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/secrets"
@@ -50,4 +52,21 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (source.Instant, error) {
 	default:
 		return nil, fmt.Errorf("source %q: unknown type %q", cfg.Name, cfg.Type)
 	}
+}
+
+// CloseAll closes every source that implements io.Closer (e.g. an http
+// source with a login ends its session), concurrently, and waits for all.
+// Sources are closed when they are replaced on reload or at shutdown.
+func CloseAll(sources map[string]source.Instant) {
+	var wg sync.WaitGroup
+	for _, s := range sources {
+		if c, ok := s.(io.Closer); ok {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_ = c.Close()
+			}()
+		}
+	}
+	wg.Wait()
 }

@@ -21,13 +21,23 @@ type tplBinding struct {
 // leadingParamRe matches a url that starts with a {{param}} placeholder.
 var leadingParamRe = regexp.MustCompile(`^\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}`)
 
-// checkHostHeaders rejects a Host header in any template source: the
-// target host is the user's URL, a template may not redirect it.
+// checkHostHeaders rejects a Host header in any template source (login
+// headers included): the target host is the user's URL, a template may not
+// redirect it.
 func checkHostHeaders(t *template) error {
 	for _, ln := range sortedKeys(t.Sources) {
-		for _, h := range sortedKeys(t.Sources[ln].Headers) {
+		s := t.Sources[ln]
+		for _, h := range sortedKeys(s.Headers) {
 			if strings.EqualFold(h, "Host") {
 				return fmt.Errorf("sources.%s.headers.%s: templates may not set the Host header", ln, h)
+			}
+		}
+		if s.Login == nil {
+			continue
+		}
+		for _, h := range sortedKeys(s.Login.Headers) {
+			if strings.EqualFold(h, "Host") {
+				return fmt.Errorf("sources.%s.login.headers.%s: templates may not set the Host header", ln, h)
 			}
 		}
 	}
@@ -35,7 +45,8 @@ func checkHostHeaders(t *template) error {
 }
 
 // secretParamsIn returns the secret params a template source inserts
-// anywhere (url, token, header values, body, basic_auth), sorted.
+// anywhere (url, token, header values, body, basic_auth, login path, body
+// and header values), sorted.
 func secretParamsIn(t *template, s tplSource) []string {
 	texts := []string{s.URL, s.Token, s.Body}
 	for _, h := range sortedKeys(s.Headers) {
@@ -43,6 +54,12 @@ func secretParamsIn(t *template, s tplSource) []string {
 	}
 	if s.BasicAuth != nil {
 		texts = append(texts, s.BasicAuth.User, s.BasicAuth.Password)
+	}
+	if l := s.Login; l != nil {
+		texts = append(texts, l.Path, l.Body)
+		for _, h := range sortedKeys(l.Headers) {
+			texts = append(texts, l.Headers[h])
+		}
 	}
 	used := map[string]bool{}
 	for _, v := range texts {
@@ -163,5 +180,80 @@ func hashHTTP(h hash.Hash64, s tplSource) {
 func hashBasicAuth(h hash.Hash64, s tplSource) {
 	if s.BasicAuth != nil {
 		fmt.Fprintf(h, "|basic_user=%s|basic_password=%s", s.BasicAuth.User, s.BasicAuth.Password)
+	}
+}
+
+// checkLoginPathSecrets allows a secret param in a login path only after
+// the first "?": the path segment shows up in error messages and logs, the
+// query part is redacted.
+func checkLoginPathSecrets(t *template) error {
+	for _, ln := range sortedKeys(t.Sources) {
+		l := t.Sources[ln].Login
+		if l == nil {
+			continue
+		}
+		seg, _, _ := strings.Cut(l.Path, "?")
+		for _, m := range placeholderRe.FindAllStringSubmatch(seg, -1) {
+			if p, ok := t.Params[m[1]]; ok && p.Secret {
+				return fmt.Errorf("sources.%s.login.path: secret param %q is allowed only in the query part", ln, m[1])
+			}
+		}
+	}
+	return nil
+}
+
+// loginFields lists the strings of a template source's login block for
+// templateFields; only path, body and header values may take a secret param.
+func loginFields(pre string, l *rawLogin) []tplField {
+	if l == nil {
+		return nil
+	}
+	fields := []tplField{
+		{pre + "path", l.Path, true}, {pre + "method", l.Method, false}, {pre + "body", l.Body, true},
+		{pre + "session", l.Session, false}, {pre + "send_as.header", l.SendAs.Header, false},
+		{pre + "send_as.query", l.SendAs.Query, false}, {pre + "ttl", l.TTL, false},
+	}
+	for _, h := range sortedKeys(l.Headers) {
+		fields = append(fields, tplField{pre + "headers." + h, l.Headers[h], true})
+	}
+	if l.Logout != nil {
+		fields = append(fields, tplField{pre + "logout.path", l.Logout.Path, false},
+			tplField{pre + "logout.method", l.Logout.Method, false})
+	}
+	return fields
+}
+
+// substLogin applies sub to every string of a login block.
+func substLogin(l *rawLogin, sub func(string) string) *rawLogin {
+	if l == nil {
+		return nil
+	}
+	out := &rawLogin{Path: sub(l.Path), Method: sub(l.Method), Body: sub(l.Body), Session: sub(l.Session),
+		SendAs: LoginSendAs{Header: sub(l.SendAs.Header), Query: sub(l.SendAs.Query)}, TTL: sub(l.TTL)}
+	if l.Headers != nil {
+		out.Headers = make(map[string]string, len(l.Headers))
+		for h, v := range l.Headers {
+			out.Headers[h] = sub(v)
+		}
+	}
+	if l.Logout != nil {
+		out.Logout = &LoginLogout{Path: sub(l.Logout.Path), Method: sub(l.Logout.Method)}
+	}
+	return out
+}
+
+// hashLogin adds the login block, as written, to an implicit source's name
+// hash. Sources without login hash as before.
+func hashLogin(h hash.Hash64, l *rawLogin) {
+	if l == nil {
+		return
+	}
+	fmt.Fprintf(h, "|login=%s|%s|%s|%s|%s|%s|%s", l.Path, l.Method, l.Body, l.Session,
+		l.SendAs.Header, l.SendAs.Query, l.TTL)
+	for _, k := range sortedKeys(l.Headers) {
+		fmt.Fprintf(h, "|login_h=%s=%s", k, l.Headers[k])
+	}
+	if l.Logout != nil {
+		fmt.Fprintf(h, "|logout=%s|%s", l.Logout.Path, l.Logout.Method)
 	}
 }

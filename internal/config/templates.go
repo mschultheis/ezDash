@@ -42,6 +42,7 @@ type tplSource struct {
 	Token   string            `yaml:"token"`
 	// http only.
 	BasicAuth   *BasicAuth `yaml:"basic_auth"`
+	Login       *rawLogin  `yaml:"login"`
 	Method      string     `yaml:"method"`
 	Body        string     `yaml:"body"`
 	InsecureTLS bool       `yaml:"insecure_tls"`
@@ -135,12 +136,16 @@ func parseTemplate(data []byte) (*template, error) {
 	if err := checkHostHeaders(&t); err != nil {
 		return nil, err
 	}
+	if err := checkLoginPathSecrets(&t); err != nil {
+		return nil, err
+	}
 	return &t, nil
 }
 
 // tplField is one literal string of a template file, with its path for
-// error messages. inSource marks a source's url, token, header value or
-// body: the only places a secret param may be inserted.
+// error messages. inSource marks a source's url, token, header value, body,
+// basic_auth field or login path/body/header value: the only places a secret
+// param may be inserted.
 type tplField struct {
 	path     string
 	value    string
@@ -162,7 +167,7 @@ func checkTemplateText(t *template) error {
 		}
 		for _, m := range placeholderRe.FindAllStringSubmatch(f.value, -1) {
 			if p, ok := t.Params[m[1]]; ok && p.Secret {
-				return fmt.Errorf("%s: param %q is secret and may only be used in sources (token, headers, url, body)", f.path, m[1])
+				return fmt.Errorf("%s: param %q is secret and may only be used in sources (url, token, headers, body, basic_auth, login)", f.path, m[1])
 			}
 		}
 	}
@@ -212,6 +217,11 @@ func templateFields(t *template) []tplField {
 		}
 		add(pre+"method", s.Method, false)
 		add(pre+"body", s.Body, true)
+		if s.BasicAuth != nil {
+			add(pre+"basic_auth.user", s.BasicAuth.User, true)
+			add(pre+"basic_auth.password", s.BasicAuth.Password, true)
+		}
+		fields = append(fields, loginFields(pre+"login.", s.Login)...)
 	}
 	tt := t.Tile
 	for _, f := range []struct{ n, v string }{
@@ -295,6 +305,7 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 		if ts.BasicAuth != nil {
 			s.BasicAuth = &BasicAuth{User: sub(ts.BasicAuth.User), Password: sub(ts.BasicAuth.Password)}
 		}
+		s.Login = substLogin(ts.Login, sub)
 		if ts.Headers != nil {
 			s.Headers = make(map[string]string, len(ts.Headers))
 			for h, v := range ts.Headers {
@@ -472,6 +483,10 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	if err := checkBasicAuth(s.Type, s.BasicAuth, s.Headers, r); err != nil {
 		return SourceConfig{}, err
 	}
+	login, err := buildLogin(s.Type, s.Login, r)
+	if err != nil {
+		return SourceConfig{}, err
+	}
 	httpOpts, err := implicitHTTP(s, r)
 	if err != nil {
 		return SourceConfig{}, err
@@ -487,9 +502,10 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	}
 	hashHTTP(h, s)
 	hashBasicAuth(h, s)
+	hashLogin(h, s.Login)
 	name := fmt.Sprintf("tpl:%s:%s:%08x", tpl, local, h.Sum64()>>32)
 	return SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
-		HTTP: httpOpts, BasicAuth: s.BasicAuth}, nil
+		HTTP: httpOpts, BasicAuth: s.BasicAuth, Login: login}, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

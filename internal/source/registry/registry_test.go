@@ -1,7 +1,9 @@
 package registry
 
 import (
+	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/mschultheis/ezdash/internal/config"
@@ -57,4 +59,19 @@ func TestRegistryHTTPAndScript(t *testing.T) {
 	testutil.Require(t, isQ, "script must implement Querier")
 	_, isR = s.(source.Ranger)
 	testutil.Require(t, !isR, "script must not implement Ranger")
+}
+
+type closer struct{ closed *atomic.Int32 }
+
+func (closer) Instant(context.Context, string) ([]source.Sample, error) { return nil, nil }
+func (c closer) Close() error                                           { c.closed.Add(1); return nil }
+
+func TestCloseAll(t *testing.T) {
+	var n atomic.Int32
+	r := secrets.Resolver{Env: func(string) (string, bool) { return "", false }, Dir: "/x"}
+	p, err := New(config.SourceConfig{Name: "p", Type: "prometheus", URL: "http://h"}, r)
+	testutil.Require(t, err == nil, err)
+	CloseAll(map[string]source.Instant{"a": closer{closed: &n}, "b": closer{closed: &n}, "p": p})
+	testutil.Eq(t, n.Load(), int32(2))
+	CloseAll(nil)
 }

@@ -49,6 +49,7 @@ type rawSources struct {
 		Timeout     string            `yaml:"timeout"`
 		Token       string            `yaml:"token"`
 		BasicAuth   *BasicAuth        `yaml:"basic_auth"`
+		Login       *rawLogin         `yaml:"login"`
 		rawSourceM2 `yaml:",inline"`
 	} `yaml:"sources"`
 }
@@ -233,12 +234,16 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 		if err := checkBasicAuth(s.Type, s.BasicAuth, s.Headers, r); err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: %w", name, err)
 		}
+		login, err := buildLogin(s.Type, s.Login, r)
+		if err != nil {
+			return fmt.Errorf("sources.yaml: sources.%s: %w", name, err)
+		}
 		to, err := parseDur(s.Timeout, 10*time.Second)
 		if err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: timeout: %w", name, err)
 		}
 		sc := SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
-			BasicAuth: s.BasicAuth}
+			BasicAuth: s.BasicAuth, Login: login}
 		if err := checkSourceM2(dir, name, &sc, s.rawSourceM2, r); err != nil {
 			return err
 		}

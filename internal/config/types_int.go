@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
+	"github.com/mschultheis/ezdash/internal/jsonpath"
 	"github.com/mschultheis/ezdash/internal/secrets"
 )
 
@@ -80,6 +82,132 @@ func checkBasicAuth(typ string, ba *BasicAuth, headers map[string]string, r secr
 	}
 	if err := r.Check(ba.Password); err != nil {
 		return fmt.Errorf("basic_auth.password: %w", err)
+	}
+	return nil
+}
+
+// LoginOptions is the session login step of an http source: before the first
+// query (and when the session is missing, older than TTL or rejected) ezDash
+// sends a login request to Path on the source's own scheme and host and
+// sends the session id from the answer with every query. Path, Body and
+// Headers values are unexpanded; secret references may appear in them (in
+// Path only in the query part).
+type LoginOptions struct {
+	Path    string
+	Method  string // GET or POST
+	Body    string
+	Headers map[string]string
+	// Session is the jsonpath of the session id in the login answer.
+	Session string
+	SendAs  LoginSendAs
+	TTL     time.Duration // 0 = until rejected
+	Logout  *LoginLogout
+}
+
+// LoginSendAs is where queries carry the session id: exactly one of a
+// header or a query parameter.
+type LoginSendAs struct {
+	Header string `yaml:"header"`
+	Query  string `yaml:"query"`
+}
+
+// LoginLogout ends the session when the source is torn down.
+type LoginLogout struct {
+	Path   string `yaml:"path"`
+	Method string `yaml:"method"` // GET, POST or DELETE
+}
+
+// rawLogin is the login block as written in sources.yaml or a template.
+type rawLogin struct {
+	Path    string            `yaml:"path"`
+	Method  string            `yaml:"method"`
+	Body    string            `yaml:"body"`
+	Headers map[string]string `yaml:"headers"`
+	Session string            `yaml:"session"`
+	SendAs  LoginSendAs       `yaml:"send_as"`
+	TTL     string            `yaml:"ttl"`
+	Logout  *LoginLogout      `yaml:"logout"`
+}
+
+// buildLogin validates the login block of a source of type typ and returns
+// it with defaults applied (nil if l is nil).
+func buildLogin(typ string, l *rawLogin, r secrets.Resolver) (*LoginOptions, error) {
+	if l == nil {
+		return nil, nil
+	}
+	if typ != "http" {
+		return nil, fmt.Errorf("login: not allowed for type %s", typ)
+	}
+	if err := checkLoginPath("login.path", l.Path); err != nil {
+		return nil, err
+	}
+	if seg, _, _ := strings.Cut(l.Path, "?"); strings.Contains(seg, "${") {
+		return nil, errors.New("login.path: secret references are allowed only in the query part")
+	}
+	out := &LoginOptions{Path: l.Path, Method: l.Method, Body: l.Body, Headers: l.Headers,
+		Session: l.Session, SendAs: l.SendAs}
+	if out.Method == "" {
+		out.Method = "POST"
+	}
+	if out.Method != "GET" && out.Method != "POST" {
+		return nil, errors.New("login.method: must be GET or POST")
+	}
+	for _, f := range []struct{ name, v string }{{"login.path", l.Path}, {"login.body", l.Body}} {
+		if err := r.Check(f.v); err != nil {
+			return nil, fmt.Errorf("%s: %w", f.name, err)
+		}
+	}
+	for _, h := range sortedKeys(l.Headers) {
+		if err := r.Check(l.Headers[h]); err != nil {
+			return nil, fmt.Errorf("login.headers.%s: %w", h, err)
+		}
+	}
+	if l.Session == "" {
+		return nil, errors.New("login.session: required")
+	}
+	expr, err := jsonpath.Parse(l.Session)
+	if err != nil {
+		return nil, fmt.Errorf("login.session: %w", err)
+	}
+	if !expr.Single() {
+		return nil, errors.New("login.session: must select a single value")
+	}
+	if (l.SendAs.Header == "") == (l.SendAs.Query == "") {
+		return nil, errors.New("login.send_as: set exactly one of header or query")
+	}
+	if strings.Contains(l.SendAs.Header+l.SendAs.Query, "${") {
+		return nil, errors.New("login.send_as: secret references are not allowed")
+	}
+	if out.TTL, err = parseDur(l.TTL, 0); err != nil {
+		return nil, fmt.Errorf("login.ttl: %w", err)
+	}
+	if l.Logout != nil {
+		lo := *l.Logout
+		if err := checkLoginPath("login.logout.path", lo.Path); err != nil {
+			return nil, err
+		}
+		if strings.Contains(lo.Path, "${") {
+			return nil, errors.New("login.logout.path: secret references are not allowed")
+		}
+		if lo.Method == "" {
+			lo.Method = "POST"
+		}
+		if lo.Method != "GET" && lo.Method != "POST" && lo.Method != "DELETE" {
+			return nil, errors.New("login.logout.method: must be GET, POST or DELETE")
+		}
+		out.Logout = &lo
+	}
+	return out, nil
+}
+
+// checkLoginPath requires a path (not a URL) starting with a single "/", so
+// the request always goes to the source's own scheme and host.
+func checkLoginPath(field, p string) error {
+	switch {
+	case p == "":
+		return fmt.Errorf("%s: required", field)
+	case !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//"):
+		return fmt.Errorf("%s: must start with /", field)
 	}
 	return nil
 }
