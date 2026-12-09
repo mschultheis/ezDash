@@ -237,6 +237,8 @@ func templateFields(t *template) []tplField {
 	if tt.Check != nil {
 		add("tile.check.http", tt.Check.HTTP, false)
 		add("tile.check.tcp", tt.Check.TCP, false)
+		add("tile.check.docker", tt.Check.Docker, false)
+		add("tile.check.kubernetes", tt.Check.Kubernetes, false)
 	}
 	for _, l := range []struct {
 		n  string
@@ -349,7 +351,8 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 		check = t.Meta.Check
 	}
 	if check != nil {
-		out.Check = &Check{HTTP: sub(check.HTTP), TCP: sub(check.TCP)}
+		out.Check = &Check{HTTP: sub(check.HTTP), TCP: sub(check.TCP),
+			Docker: sub(check.Docker), Kubernetes: sub(check.Kubernetes)}
 	}
 	if len(t.Meta.Hints) > 0 {
 		out.Hints = make(map[string]string, len(t.Meta.Hints))

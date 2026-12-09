@@ -174,3 +174,45 @@ func TestErrors(t *testing.T) {
 		t.Errorf("too large: %v", err)
 	}
 }
+
+var _ discovery.HealthProvider = (*Provider)(nil)
+
+func TestHealthFromContainerList(t *testing.T) {
+	body := `[
+ {"Names":["/web"],"State":"running","Status":"Up 3 hours (healthy)"},
+ {"Names":["/db"],"State":"running","Status":"Up 2 hours (unhealthy)"},
+ {"Names":["/job"],"State":"exited","Status":"Exited (0) 1 hour ago","Labels":{"ezdash.enable":"true"}},
+ {"Names":["/new"],"State":"running","Status":"Up 5 seconds (health: starting)"},
+ {"Names":[],"State":"running","Status":"Up 1 minute"}
+]`
+	rec := &recorder{}
+	srv := httptest.NewServer(rec.handler(200, body))
+	t.Cleanup(srv.Close)
+	p, _ := New(config.DockerDiscovery{Endpoint: "tcp://" + strings.TrimPrefix(srv.URL, "http://")}, false)
+	got, err := p.Health(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"docker:web": "ok", "docker:db": "error", "docker:job": "error", "docker:new": "warn"}
+	if len(got) != len(want) {
+		t.Fatalf("health = %+v", got)
+	}
+	for k, st := range want {
+		if got[k].Status != st {
+			t.Errorf("%s = %+v, want %s", k, got[k], st)
+		}
+	}
+	if got["docker:db"].Detail != "docker: unhealthy" {
+		t.Errorf("detail = %q", got["docker:db"].Detail)
+	}
+	if len(rec.paths) != 1 || rec.paths[0] != "/containers/json?all=1" {
+		t.Errorf("requests = %v", rec.paths)
+	}
+
+	bad := httptest.NewServer((&recorder{}).handler(403, "forbidden"))
+	t.Cleanup(bad.Close)
+	p, _ = New(config.DockerDiscovery{Endpoint: "tcp://" + strings.TrimPrefix(bad.URL, "http://")}, false)
+	if _, err := p.Health(context.Background()); err == nil || !strings.Contains(hint(err), "CONTAINERS=1") {
+		t.Errorf("403: %v", err)
+	}
+}

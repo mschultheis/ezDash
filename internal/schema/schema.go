@@ -624,15 +624,7 @@ func templateMeta() obj {
 			"verified":        enum("Verification", []string{"live", "source", "docs"}),
 			"family":          str("Family"),
 			"backend":         enum("Backend", []string{"prometheus", "zabbix", "netdata", "influx"}),
-			"check": obj{
-				"type":                 "object",
-				"additionalProperties": false,
-				"x-ezdash-label":       "Check",
-				"properties": obj{
-					"http": str("HTTP URL"),
-					"tcp":  str("TCP (host:port)"),
-				},
-			},
+			"check":           checkSchema(false),
 			"hints": obj{
 				"type":                 "object",
 				"propertyNames":        obj{"pattern": "^(" + strings.Join(config.HintClasses, "|") + ")$"},

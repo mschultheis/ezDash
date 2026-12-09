@@ -62,15 +62,7 @@ func tileFields() []field {
 		{name: "size", schema: obj{"type": "string", "pattern": sizePattern, "x-ezdash-label": "Size"}},
 		{name: "interval", schema: duration("Interval")},
 		{name: "range", schema: duration("Range"), widgets: w("stat", "timeseries", "list")},
-		{name: "check", schema: obj{
-			"type":                 "object",
-			"additionalProperties": false,
-			"x-ezdash-label":       "Check",
-			"properties": obj{
-				"http": str("HTTP URL"),
-				"tcp":  str("TCP (host:port)"),
-			},
-		}},
+		{name: "check", schema: checkSchema(true)},
 		{name: "values", widgets: w("stat", "list"), schema: obj{
 			"type": "array", "maxItems": maxListValues, "items": binding(), "x-ezdash-label": "Values",
 		}},
@@ -167,6 +159,9 @@ func templateTile() obj {
 		}
 		s := f.schema
 		delete(s, "pattern")
+		if f.name == "check" {
+			s = checkSchema(false)
+		}
 		if f.widgets != nil {
 			s["x-ezdash-widgets"] = f.widgets
 		}
@@ -183,5 +178,30 @@ func templateTile() obj {
 		"additionalProperties": false,
 		"required":             []any{"widget"},
 		"properties":           props,
+	}
+}
+
+// checkSchema is a tile check: exactly one of http, tcp, docker (container
+// name) or kubernetes (<namespace>/<service>). Template checks may hold
+// {{param}} placeholders, so they get no patterns.
+func checkSchema(patterns bool) obj {
+	docker := str("Docker container")
+	kube := str("Kubernetes Service (namespace/name)")
+	if patterns {
+		docker["pattern"] = `^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`
+		kube["pattern"] = `^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?/[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"minProperties":        1,
+		"maxProperties":        1,
+		"x-ezdash-label":       "Check",
+		"properties": obj{
+			"http":       str("HTTP URL"),
+			"tcp":        str("TCP (host:port)"),
+			"docker":     docker,
+			"kubernetes": kube,
+		},
 	}
 }

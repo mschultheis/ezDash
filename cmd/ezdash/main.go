@@ -82,6 +82,7 @@ func run(log *slog.Logger) error {
 
 	resolver := secrets.FromEnv()
 	eng := engine.New(time.Now)
+	eng.SetHealth(startHealth(ctx, log, cfg))
 	var live liveSources
 	srcs := buildSources(log, cfg, resolver)
 	live.swap(srcs)

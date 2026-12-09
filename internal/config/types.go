@@ -85,4 +85,12 @@ type Binding struct {
 	Below                      bool
 }
 
-type Check struct{ HTTP, TCP string }
+// Check is a tile's status check; exactly one field is set. Docker is a
+// container name, Kubernetes "<namespace>/<service>": both read the health
+// the discovery providers poll (spec §6.6) instead of probing the service.
+type Check struct {
+	HTTP       string `yaml:"http"`
+	TCP        string `yaml:"tcp"`
+	Docker     string `yaml:"docker"`
+	Kubernetes string `yaml:"kubernetes"`
+}

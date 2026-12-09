@@ -55,6 +55,10 @@ func New(now func() time.Time) *Engine {
 	}
 }
 
+// SetHealth makes docker/kubernetes checks read h (the health caches of the
+// enabled discovery providers). Call it before Run.
+func (e *Engine) SetHealth(h check.Health) { e.runCheck = h.Run }
+
 // errSeen is the (class, message) of a tile's last logged error.
 type errSeen struct{ class, msg string }
 

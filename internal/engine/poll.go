@@ -154,6 +154,7 @@ func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, 
 	s.Stale = failed
 	s.Error = strings.Join(dedup(errs), "; ")
 	s.setClass(t, ei)
+	s.checkClass(t, chk)
 	s.Message = joinMessages(msgs)
 	if polledOK || (chk != nil && len(bindings(t)) == 0) {
 		s.Updated = nowMs
@@ -177,6 +178,20 @@ func (s *TileState) setClass(t config.Tile, ei errInfo) {
 	s.errSrc = ei
 	s.ErrorClass = ei.class
 	s.Hint = t.Hints[ei.class]
+}
+
+// checkClass reports a check that could not be answered (e.g. a disabled
+// discovery provider, an unknown container) as the tile's error when no
+// value failed; the check's own hint wins over the template's.
+func (s *TileState) checkClass(t config.Tile, chk *check.Result) {
+	if chk == nil || chk.Class == "" || s.Error != "" {
+		return
+	}
+	s.Error = chk.Detail
+	s.setClass(t, errInfo{class: chk.Class})
+	if chk.Hint != "" {
+		s.Hint = chk.Hint
+	}
 }
 
 // trackError logs one line per change of a tile's (class, message) and counts

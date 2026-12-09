@@ -83,5 +83,6 @@ nav:
       - Ping and DNS probes: integrations/nfsensei-probes.md
       - MikroTik via mktxp: integrations/mikrotik-mktxp.md
       - FRITZ!Box via fritz_exporter: integrations/fritzbox-exporter.md
+  - Discovery: discovery.md
   - Operations: operations.md
   - Development: development.md

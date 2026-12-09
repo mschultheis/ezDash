@@ -109,7 +109,7 @@ kiosks:                        # optional, see kiosk.md
 | --- | --- | --- |
 | `stat` | 1–3 numbers, optional sparkline | `values`, `sparkline`, `range` (sparkline window, default 1h) |
 | `timeseries` | a line graph | `series`, `range` (default 6h) |
-| `status` | up/down of a check | `check: { http: URL }` or `check: { tcp: host:port }` |
+| `status` | up/down of a check | `check:` with one of `http: URL`, `tcp: host:port`, `docker: <container>`, `kubernetes: <namespace>/<service>` |
 | `list` | one row per item, status dot, value, optional sparkline | `values` (up to 20), see [list](widgets/list.md) |
 | `link` | a shortcut, with a status dot when it has a `check` | `href`, optional `check` |
 
@@ -139,6 +139,18 @@ pages:
 
 A `status` tile does the same, but also shows "reachable · 12 ms" or the
 error in its body.
+
+A `check` sets exactly one of `http`, `tcp`, `docker` or `kubernetes`. With
+`docker: <container name>` or `kubernetes: <namespace>/<service>` the dot
+comes from the container's healthcheck or the Service's ready endpoints
+instead of a probe, which suits services without an API. These two need the
+matching discovery provider; see
+[Discovery: health from Docker and Kubernetes](discovery.md#health-from-docker-and-kubernetes).
+
+```yaml
+          - { title: Zigbee2MQTT, widget: link, href: https://z2m.home.example, check: { docker: zigbee2mqtt } }
+          - { title: Dozzle,      widget: link, href: https://logs.home.example, check: { kubernetes: tools/dozzle } }
+```
 
 ### Values and series
 

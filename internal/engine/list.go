@@ -75,6 +75,7 @@ func evaluateList(old *TileState, t config.Tile, results map[queryKey]*queryResu
 	s.Stale = failed
 	s.Error = strings.Join(dedup(errs), "; ")
 	s.setClass(t, ei)
+	s.checkClass(t, chk)
 	s.Message = joinMessages(msgs)
 	if polledOK {
 		s.Updated = nowMs

@@ -85,6 +85,8 @@ export interface CheckResult {
   up: boolean
   latencyMs: number
   detail?: string
+  /** set by docker/kubernetes checks (platform health); http/tcp: up decides */
+  status?: 'ok' | 'warn' | 'error' | 'unknown'
 }
 
 export interface TileState {

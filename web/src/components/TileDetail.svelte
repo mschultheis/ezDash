@@ -222,12 +222,12 @@
       {#if tile.description}
         <p class="muted desc">{tile.description}</p>
       {/if}
-      {#if tile.widget !== 'link'}
+      {#if tile.widget !== 'link' || tile.check}
         <p class="status">
           <span class="dot {status}" aria-hidden="true"></span>
           <span>{S.status[status]}</span>
           {#if age}<span class="muted">· {S5.updated} {age}</span>{/if}
-          {#if st?.check}
+          {#if st?.check && !st.check.status}
             <span class="muted">· {S5.latency} {Math.round(st.check.latencyMs)} ms</span>
           {/if}
         </p>

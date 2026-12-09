@@ -51,7 +51,8 @@ func TestFromLabelsAllKeys(t *testing.T) {
 		Ref: ingRef, ID: "jf", Page: "Media", Group: "Streaming", Order: -3,
 		Title: "Jellyfin", Icon: "jellyfin", Description: "Movies",
 		Href: "https://jellyfin.home.example", Size: "s", Template: "jellyfin",
-		Params: map[string]string{"url": "http://jellyfin.media.svc:8096", "key": "${EZDASH_SECRET_JELLYFIN_KEY}"},
+		Params:  map[string]string{"url": "http://jellyfin.media.svc:8096", "key": "${EZDASH_SECRET_JELLYFIN_KEY}"},
+		NoCheck: true,
 	})
 }
 
@@ -104,6 +105,7 @@ func TestFromLabelsCheck(t *testing.T) {
 		}
 		testutil.Require(t, err == nil && ok, c.check, ": ", err)
 		testutil.Eq(t, d.Check, c.want)
+		testutil.Eq(t, d.NoCheck, c.check == "none")
 	}
 }
 

@@ -274,9 +274,14 @@ type DiscoveredTile struct {
 	Check                                                           *Check
 	Params                                                          map[string]string
 	// HealthRef is the platform object the tile's health is read from
-	// (filled by the providers, used by the health checks).
+	// (filled by the providers): docker:<container> or
+	// k8s:<namespace>/<service>. Without an explicit Check it becomes the
+	// tile's check, ahead of a template's meta.check.
 	HealthRef string
-	Stale     bool
+	// NoCheck is set by an explicit check=none label: no check at all, not
+	// even platform health or meta.check.
+	NoCheck bool
+	Stale   bool
 }
 
 // DiscoveryIssue is an object a provider could not turn into a

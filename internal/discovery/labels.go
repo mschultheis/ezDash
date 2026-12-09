@@ -92,7 +92,7 @@ func FromLabels(prefix string, labels map[string]string, ref config.ObjectRef, d
 	if err != nil {
 		return d, false, fmt.Errorf("%scheck: %w", prefix, err)
 	}
-	d.Check = c
+	d.Check, d.NoCheck = c, check == "none"
 	return d, true, nil
 }
 
@@ -105,7 +105,9 @@ func DefaultID(ref config.ObjectRef) string {
 	return "k8s." + ref.Kind + "." + ref.Namespace + "." + ref.Name
 }
 
-// parseCheck turns a check label into a Check: "" and "none" give none,
+// parseCheck turns a check label into a Check: "" and "none" give none
+// (FromLabels records "none" as NoCheck, which also switches platform
+// health off),
 // "http" checks href, http(s)://... an explicit URL, tcp://host:port a TCP
 // connect.
 func parseCheck(v, href string) (*config.Check, error) {

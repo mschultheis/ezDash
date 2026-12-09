@@ -310,6 +310,11 @@ func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {
 	if err := checkHref(t.Href); err != nil {
 		return t, err
 	}
+	if t.Check != nil {
+		if err := checkCheck(*t.Check); err != nil {
+			return t, err
+		}
+	}
 	if r.IconColor != "" && r.IconColor != "mono" && r.IconColor != "brand" {
 		return t, errors.New("icon_color: must be mono or brand")
 	}

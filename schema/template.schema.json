@@ -45,10 +45,20 @@
         },
         "check": {
           "additionalProperties": false,
+          "maxProperties": 1,
+          "minProperties": 1,
           "properties": {
+            "docker": {
+              "type": "string",
+              "x-ezdash-label": "Docker container"
+            },
             "http": {
               "type": "string",
               "x-ezdash-label": "HTTP URL"
+            },
+            "kubernetes": {
+              "type": "string",
+              "x-ezdash-label": "Kubernetes Service (namespace/name)"
             },
             "tcp": {
               "type": "string",
@@ -311,10 +321,20 @@
       "properties": {
         "check": {
           "additionalProperties": false,
+          "maxProperties": 1,
+          "minProperties": 1,
           "properties": {
+            "docker": {
+              "type": "string",
+              "x-ezdash-label": "Docker container"
+            },
             "http": {
               "type": "string",
               "x-ezdash-label": "HTTP URL"
+            },
+            "kubernetes": {
+              "type": "string",
+              "x-ezdash-label": "Kubernetes Service (namespace/name)"
             },
             "tcp": {
               "type": "string",

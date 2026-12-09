@@ -1,7 +1,8 @@
 // Package docker lists the containers of a Docker host and turns labelled
 // ones into discovered tiles (spec §6.4). It speaks the Engine API over a
 // Unix socket or plain TCP (a socket proxy); there is no Docker SDK and the
-// only endpoint used is GET /containers/json.
+// only endpoint used is GET /containers/json, for both the tiles and their
+// health (spec §6.6).
 package docker
 
 import (
@@ -93,6 +94,35 @@ func (*Provider) Name() string { return config.ProviderDocker }
 type container struct {
 	Names  []string          `json:"Names"`
 	Labels map[string]string `json:"Labels"`
+	// State is running, exited, ...; Status the human text that carries
+	// the healthcheck result, e.g. "Up 3 hours (healthy)".
+	State  string `json:"State"`
+	Status string `json:"Status"`
+}
+
+// name is the container name without the leading slash ("" if unnamed).
+func (c container) name() string {
+	if len(c.Names) == 0 {
+		return ""
+	}
+	return strings.TrimPrefix(c.Names[0], "/")
+}
+
+// Health implements discovery.HealthProvider: the health of every
+// container, labelled or not, keyed docker:<container name>. It uses the
+// same list call as List, so a socket proxy with CONTAINERS=1 suffices.
+func (p *Provider) Health(ctx context.Context) (map[string]discovery.HealthStatus, error) {
+	cs, err := p.containers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]discovery.HealthStatus, len(cs))
+	for _, c := range cs {
+		if n := c.name(); n != "" {
+			out["docker:"+n] = discovery.ParseDockerStatus(c.State, c.Status)
+		}
+	}
+	return out, nil
 }
 
 // List implements discovery.Provider. A transport failure or non-200 answer
@@ -108,10 +138,9 @@ func (p *Provider) List(ctx context.Context) ([]config.DiscoveredTile, []config.
 	}
 	var all []named
 	for _, c := range cs {
-		if len(c.Names) == 0 {
-			continue
+		if n := c.name(); n != "" {
+			all = append(all, named{n, c})
 		}
-		all = append(all, named{strings.TrimPrefix(c.Names[0], "/"), c})
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].name < all[j].name })
 	var tiles []config.DiscoveredTile

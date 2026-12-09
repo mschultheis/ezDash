@@ -84,7 +84,9 @@ func metaFields(m tplMeta) []tplField {
 	if m.Check != nil {
 		fields = append(fields,
 			tplField{path: "meta.check.http", value: m.Check.HTTP},
-			tplField{path: "meta.check.tcp", value: m.Check.TCP})
+			tplField{path: "meta.check.tcp", value: m.Check.TCP},
+			tplField{path: "meta.check.docker", value: m.Check.Docker},
+			tplField{path: "meta.check.kubernetes", value: m.Check.Kubernetes})
 	}
 	for _, k := range sortedKeys(m.Hints) {
 		fields = append(fields, tplField{path: "meta.hints." + k, value: m.Hints[k]})

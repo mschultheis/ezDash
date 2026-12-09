@@ -357,7 +357,7 @@ func buildDiscovered(c *Config, dir string, r secrets.Resolver, d DiscoveredTile
 	}
 	plain := []string{d.ID, d.Page, d.Group, d.Title, d.Icon, d.Description, d.Href, d.Size, d.Template}
 	if d.Check != nil {
-		plain = append(plain, d.Check.HTTP, d.Check.TCP)
+		plain = append(plain, d.Check.HTTP, d.Check.TCP, d.Check.Docker, d.Check.Kubernetes)
 	}
 	for _, v := range plain {
 		if strings.Contains(v, "${") {
@@ -371,9 +371,17 @@ func buildDiscovered(c *Config, dir string, r secrets.Resolver, d DiscoveredTile
 
 	rt := rawTile{ID: d.ID, Title: d.Title, Icon: d.Icon, Href: d.Href, Size: d.Size,
 		Template: d.Template, Params: maps.Clone(d.Params)}
-	if d.Check != nil {
+	// Check precedence (spec §6.6): an explicit check label, then the
+	// platform health, then the template's meta.check (filled by the
+	// expansion only if rt.Check is nil).
+	switch {
+	case d.Check != nil:
 		ch := *d.Check
 		rt.Check = &ch
+	case !d.NoCheck && d.HealthRef != "":
+		if rt.Check, err = platformCheck(d.HealthRef); err != nil {
+			return Tile{}, err
+		}
 	}
 	if d.Template == "" {
 		rt.Widget = "link"
@@ -410,6 +418,9 @@ func buildDiscovered(c *Config, dir string, r secrets.Resolver, d DiscoveredTile
 	}
 	if err != nil {
 		return Tile{}, err
+	}
+	if d.NoCheck {
+		t.Check = nil
 	}
 	maps.Copy(c.Sources, own.Sources)
 	ref := d.Ref
@@ -476,6 +487,44 @@ func checkSourceRefs(s SourceConfig, allow map[string]SecretAllow) error {
 		if !hostAllowed(a.Hosts, u) {
 			return fmt.Errorf("secret %s may not be sent to %s (not in its discovery.secrets.allow hosts)", a.Secret, u.Host)
 		}
+	}
+	return nil
+}
+
+// platformCheck turns a provider's HealthRef into the tile's check.
+func platformCheck(ref string) (*Check, error) {
+	if name, ok := strings.CutPrefix(ref, "docker:"); ok {
+		return &Check{Docker: name}, nil
+	}
+	if svc, ok := strings.CutPrefix(ref, "k8s:"); ok {
+		return &Check{Kubernetes: svc}, nil
+	}
+	return nil, fmt.Errorf("unknown health reference %q", ref)
+}
+
+var (
+	// containerNameRe is Docker's container name rule.
+	containerNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
+	// kubeServiceRe is <namespace>/<service>, both DNS labels.
+	kubeServiceRe = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?/[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
+)
+
+// checkCheck validates a tile check: exactly one kind, and the syntax of
+// the docker and kubernetes references.
+func checkCheck(c Check) error {
+	n := 0
+	for _, v := range []string{c.HTTP, c.TCP, c.Docker, c.Kubernetes} {
+		if v != "" {
+			n++
+		}
+	}
+	switch {
+	case n != 1:
+		return errors.New("check: set exactly one of http, tcp, docker or kubernetes")
+	case c.Docker != "" && (len(c.Docker) > 255 || !containerNameRe.MatchString(c.Docker)):
+		return errors.New("check.docker: must be a container name")
+	case c.Kubernetes != "" && !kubeServiceRe.MatchString(c.Kubernetes):
+		return errors.New("check.kubernetes: must be <namespace>/<service>")
 	}
 	return nil
 }

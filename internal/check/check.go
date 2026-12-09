@@ -1,9 +1,12 @@
-// Package check performs HTTP and TCP reachability checks. Result details are
-// short fixed phrases and never contain the target URL (it may embed credentials).
+// Package check performs HTTP and TCP reachability checks and reads platform
+// health (Docker healthchecks, Kubernetes readiness) for docker/kubernetes
+// checks. Result details are short fixed phrases and never contain the
+// target URL (it may embed credentials).
 package check
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -19,10 +22,31 @@ type Result struct {
 	Up        bool   `json:"up"`
 	LatencyMs int64  `json:"latencyMs"`
 	Detail    string `json:"detail,omitempty"`
+	// Status is set by docker/kubernetes checks: ok, warn, error, or
+	// unknown while the provider has not answered yet. Empty for http/tcp,
+	// where Up decides.
+	Status string `json:"status,omitempty"`
+	// Class (a source.Class*) and Hint explain a check that could not be
+	// answered, e.g. a disabled discovery provider; the engine shows them
+	// as the tile's error class and hint.
+	Class string `json:"-"`
+	Hint  string `json:"-"`
 }
 
-// Run executes the configured check. HTTP wins if both are set.
+// Run executes the configured check without platform health: docker and
+// kubernetes checks report that their provider is not enabled.
 func Run(ctx context.Context, c config.Check, timeout time.Duration) Result {
+	return Health{}.Run(ctx, c, timeout)
+}
+
+// Run executes the configured check; docker and kubernetes checks read h.
+func (h Health) Run(ctx context.Context, c config.Check, timeout time.Duration) Result {
+	switch {
+	case c.Docker != "":
+		return h.platform(h.Docker, "docker", "docker:"+c.Docker, fmt.Sprintf("container %q not found", c.Docker))
+	case c.Kubernetes != "":
+		return h.platform(h.Kubernetes, "kubernetes", "k8s:"+c.Kubernetes, "service "+c.Kubernetes+" not found")
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	start := time.Now()

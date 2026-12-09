@@ -54,9 +54,14 @@ type client struct {
 	httpc *http.Client
 }
 
-// getList GETs path and decodes the list answer. A non-200 answer is a
-// *statusError, a transport failure a hinted error.
+// getList GETs path and decodes the list answer into objects.
 func (c *client) getList(ctx context.Context, path string) ([]object, error) {
+	return getItems[object](ctx, c, path)
+}
+
+// getItems GETs path and decodes the items of the list answer. A non-200
+// answer is a *statusError, a transport failure a hinted error.
+func getItems[T any](ctx context.Context, c *client, path string) ([]T, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 	if err != nil {
 		return nil, err
@@ -90,7 +95,7 @@ func (c *client) getList(ctx context.Context, path string) ([]object, error) {
 			hint: "limit discovery.kubernetes.namespaces or kinds"}
 	}
 	var list struct {
-		Items []object `json:"items"`
+		Items []T `json:"items"`
 	}
 	if err := json.Unmarshal(body, &list); err != nil {
 		return nil, fmt.Errorf("decode %s: %w", path, err)

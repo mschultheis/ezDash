@@ -88,10 +88,14 @@ func tileStatus(s *TileState) string {
 	for _, v := range s.Values {
 		st = worse(st, v.Status)
 	}
-	if s.Check != nil {
-		if s.Check.Up {
+	if c := s.Check; c != nil {
+		switch {
+		case c.Status == StatusUnknown: // platform health not polled yet
+		case c.Status != "":
+			st = worse(st, c.Status)
+		case c.Up:
 			st = worse(st, StatusOK)
-		} else {
+		default:
 			st = StatusError
 		}
 	}

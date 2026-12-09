@@ -32,7 +32,8 @@ type fakeAPI struct {
 func newFakeAPI(t *testing.T, token string) *fakeAPI {
 	t.Helper()
 	f := &fakeAPI{status: map[string]int{}}
-	files := map[string]string{"ingresses": "ingresses.json", "ingressroutes": "ingressroutes.json", "services": "services.json"}
+	files := map[string]string{"ingresses": "ingresses.json", "ingressroutes": "ingressroutes.json", "services": "services.json",
+		"endpointslices": "endpointslices.json"}
 	f.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.paths = append(f.paths, r.URL.Path)
@@ -353,5 +354,65 @@ func TestIssueKeyOnlyForLabelKeys(t *testing.T) {
 		if len(is.Key) > 64 || strings.Contains(is.Key, " ") {
 			t.Errorf("bad key %q", is.Key)
 		}
+	}
+}
+
+var _ discovery.HealthProvider = (*Provider)(nil)
+
+func TestEndpointSliceHealth(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	p := f.provider(func() string { return "tok" }, allKinds(), false)
+	got, err := p.Health(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]discovery.HealthStatus{
+		"k8s:media/jellyfin": {Status: discovery.StatusWarn, Detail: "kubernetes: 1/3 ready"},
+		"k8s:media/sonarr":   {Status: discovery.StatusError, Detail: "kubernetes: 0/2 ready"},
+		// Two slices (IPv4 + IPv6) of one service merge; the same pod
+		// counts once, a nil ready condition counts as ready, a
+		// terminating endpoint not at all.
+		"k8s:media/radarr": {Status: discovery.StatusOK, Detail: "kubernetes: 2/2 ready"},
+		"k8s:media/empty":  {Status: discovery.StatusError, Detail: "kubernetes: no endpoints"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("health = %+v", got)
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s = %+v, want %+v", k, got[k], w)
+		}
+	}
+	f.mu.Lock()
+	paths := f.paths
+	f.mu.Unlock()
+	if len(paths) != 1 || paths[0] != "/apis/discovery.k8s.io/v1/endpointslices" {
+		t.Errorf("paths = %v", paths)
+	}
+}
+
+func TestEndpointSliceHealthNamespaces(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	cfg := allKinds()
+	cfg.Namespaces = []string{"media", "tools"}
+	got, err := f.provider(func() string { return "tok" }, cfg, false).Health(context.Background())
+	if err != nil || len(got) != 4 {
+		t.Fatalf("health = %+v %v", got, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.paths) != 2 || f.paths[0] != "/apis/discovery.k8s.io/v1/namespaces/media/endpointslices" ||
+		f.paths[1] != "/apis/discovery.k8s.io/v1/namespaces/tools/endpointslices" {
+		t.Errorf("paths = %v", f.paths)
+	}
+}
+
+func TestEndpointSliceHealthForbidden(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	f.status["/apis/discovery.k8s.io/v1/endpointslices"] = http.StatusForbidden
+	_, err := f.provider(func() string { return "tok" }, allKinds(), false).Health(context.Background())
+	var h discovery.Hinter
+	if err == nil || !errors.As(err, &h) || !strings.Contains(h.Hint(), "endpointslices") {
+		t.Fatalf("err = %v", err)
 	}
 }
