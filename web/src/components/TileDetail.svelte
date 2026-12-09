@@ -14,6 +14,9 @@
   import { seriesColor } from '../lib/chart'
   import { RANGES, apiRange, defaultRange, hasGraph, type DetailRange } from '../lib/detail'
   import { errorHint } from '../lib/errors'
+  import { getTile, testTile, type TraceStep } from '../lib/editor'
+  import TestReport from './edit/TestReport.svelte'
+  import { SC } from '../lib/strings_catalog'
   import { formatValue } from '../lib/format'
   import { safeHref } from '../lib/href'
   import TileIcon from './TileIcon.svelte'
@@ -32,8 +35,28 @@
     autoClose?: number
     /** push a history entry so the back gesture closes (off in the kiosk) */
     useHistory?: boolean
+    /** editors: show "Test connection" */
+    canTest?: boolean
   }
-  let { tile, state: st, onclose, autoClose, useHistory = true }: Props = $props()
+  let { tile, state: st, onclose, autoClose, useHistory = true, canTest = false }: Props = $props()
+
+  let testing = $state(false)
+  let steps = $state<TraceStep[] | null>(null)
+  let testError = $state<string | null>(null)
+
+  /** Runs the queries of the tile as written in dashboard.yaml once. */
+  async function test() {
+    testing = true
+    testError = null
+    steps = null
+    try {
+      steps = (await testTile((await getTile(tile.id)).tile)).steps
+    } catch (e) {
+      testError = e instanceof Error && e.message ? e.message : SC.testFailed
+    } finally {
+      testing = false
+    }
+  }
 
   // The parent remounts the dialog per tile, so the graph decision is fixed.
   // svelte-ignore state_referenced_locally
@@ -183,6 +206,9 @@
       {#if link}
         <a class="btn open" href={link} target="_blank" rel="noopener">{S5.open}</a>
       {/if}
+      {#if canTest && tile.widget !== 'link'}
+        <button type="button" class="btn" disabled={testing} onclick={test}>{testing ? SC.testing : SC.report.button}</button>
+      {/if}
       <button type="button" class="btn x" aria-label={S4.close} bind:this={closeBtn} onclick={close}>×</button>
     </header>
 
@@ -201,6 +227,9 @@
         {#if st?.message}<p class="muted">{st.message}</p>{/if}
         {#if st?.check?.detail}<p class="muted">{st.check.detail}</p>{/if}
       {/if}
+
+      {#if testError}<p class="err" role="alert">{testError}</p>{/if}
+      {#if steps}<TestReport {steps} />{/if}
 
       {#if graph}
         <div class="ranges" role="group" aria-label={S5.range}>

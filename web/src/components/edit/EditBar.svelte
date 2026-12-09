@@ -3,6 +3,7 @@
   // disabled; locked (a tile editor or panel is open) disables all but "Fertig".
   import { S4 } from '../../lib/strings_m4'
   import { S5 } from '../../lib/strings_m5'
+  import { SC } from '../../lib/strings_catalog'
 
   interface Props {
     onadd: () => void
@@ -10,10 +11,11 @@
     onfiles?: () => void
     onhistory?: () => void
     onkiosk?: () => void
+    oncatalog?: () => void
     ondone: () => void
     locked?: boolean
   }
-  let { onadd, onsources, onfiles, onhistory, onkiosk, ondone, locked = false }: Props = $props()
+  let { onadd, onsources, onfiles, onhistory, onkiosk, oncatalog, ondone, locked = false }: Props = $props()
 </script>
 
 <div class="bar" role="toolbar" aria-label={S4.editBar}>
@@ -22,6 +24,7 @@
   <button type="button" disabled={locked || !onfiles} onclick={() => onfiles?.()}>{S4.files}</button>
   <button type="button" disabled={locked || !onhistory} onclick={() => onhistory?.()}>{S4.history}</button>
   <button type="button" disabled={locked || !onkiosk} onclick={() => onkiosk?.()}>{S5.kiosk}</button>
+  <button type="button" disabled={locked || !oncatalog} onclick={() => oncatalog?.()}>{SC.button}</button>
   <span class="grow"></span>
   <button type="button" class="done" onclick={ondone}>{S4.done}</button>
 </div>

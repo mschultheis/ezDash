@@ -3,7 +3,7 @@
 import type { ConflictError, EditFile } from './editor'
 import { S5 } from './strings_m5'
 
-export type Panel = 'sources' | 'files' | 'history' | 'kiosk'
+export type Panel = 'sources' | 'files' | 'history' | 'kiosk' | 'catalog'
 
 export const panels = $state<{
   open: Panel | null

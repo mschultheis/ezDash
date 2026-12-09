@@ -13,6 +13,7 @@
   import SourcesEditor from './components/edit/SourcesEditor.svelte'
   import FileEditor from './components/edit/FileEditor.svelte'
   import HistoryPanel from './components/edit/HistoryPanel.svelte'
+  import Catalog from './components/edit/Catalog.svelte'
   import KioskTokens from './components/edit/KioskTokens.svelte'
   import ConflictDialog from './components/edit/ConflictDialog.svelte'
   import { closeConflict, closePanel, confirmDone, openPanel, panels, resetPanels, showConflict, type Panel } from './lib/editpanels.svelte'
@@ -415,6 +416,7 @@
       onfiles={() => showPanel('files')}
       onhistory={() => showPanel('history')}
       onkiosk={me?.role === 'editor' ? () => showPanel('kiosk') : undefined}
+      oncatalog={me?.role === 'editor' ? () => showPanel('catalog') : undefined}
       ondone={() => {
         if (confirmDone()) editRequested = false
       }}
@@ -464,7 +466,12 @@
     {/key}
     {#if detailTile}
       {#key `${detailTile.id}|${detailTile.widget}|${detailTile.sparkline}|${detailTile.series.length}`}
-        <TileDetail tile={detailTile} state={states[detailTile.id]} onclose={() => (detailId = null)} />
+        <TileDetail
+          tile={detailTile}
+          state={states[detailTile.id]}
+          canTest={me?.role === 'editor'}
+          onclose={() => (detailId = null)}
+        />
       {/key}
     {/if}
   {:else if !dashboard && !loadError}
@@ -494,6 +501,8 @@
       <HistoryPanel file={panels.file} onwritten={load} onclose={closePanel} onconflict={onConflict} />
     {:else if panels.open === 'kiosk' && editing && me?.role === 'editor'}
       <KioskTokens kiosks={dashboard?.kiosks ?? {}} onclose={closePanel} />
+    {:else if panels.open === 'catalog' && editing && me?.role === 'editor' && dashboard}
+      <Catalog pages={dashboard.pages} {pageIdx} onwritten={load} onclose={closePanel} onconflict={onConflict} />
     {/if}
   {/key}
   {#if panels.conflict}
