@@ -29,6 +29,7 @@ type Engine struct {
 	order    []string               // tile IDs in config order
 	states   map[string]*TileState
 	lastSent map[string]time.Time // when the last event per tile was sent
+	errSeen  map[string]errSeen   // last logged error per tile
 	subs     map[int]chan TileState
 	nextSub  int
 	changed  chan struct{} // closed by Apply to restart the Run loops
@@ -48,10 +49,14 @@ func New(now func() time.Time) *Engine {
 		tiles:    map[string]config.Tile{},
 		states:   map[string]*TileState{},
 		lastSent: map[string]time.Time{},
+		errSeen:  map[string]errSeen{},
 		subs:     map[int]chan TileState{},
 		changed:  make(chan struct{}),
 	}
 }
+
+// errSeen is the (class, message) of a tile's last logged error.
+type errSeen struct{ class, msg string }
 
 // Apply swaps sources and tiles. States of tiles whose ID still exists are
 // kept, removed tiles drop their state, new tiles start as unknown. A running
@@ -88,6 +93,11 @@ func (e *Engine) Apply(c *config.Config, sources map[string]source.Instant) {
 			delete(e.lastSent, id)
 		}
 	}
+	for id := range e.errSeen {
+		if _, ok := states[id]; !ok {
+			delete(e.errSeen, id)
+		}
+	}
 	e.states = states
 	close(e.changed)
 	e.changed = make(chan struct{})
@@ -101,6 +111,7 @@ func rebase(old *TileState, t config.Tile) *TileState {
 	s := &TileState{ID: t.ID, Status: StatusUnknown, Values: []ValueState{}}
 	if old != nil {
 		s.Updated, s.Stale, s.Error, s.Check, s.Message = old.Updated, old.Stale, old.Error, old.Check, old.Message
+		s.ErrorClass, s.Hint, s.errSrc = old.ErrorClass, old.Hint, old.errSrc
 	}
 	for i, b := range bindings(t) {
 		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max, bind: i}

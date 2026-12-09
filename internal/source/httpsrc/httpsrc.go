@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
-	"github.com/mschultheis/ezdash/internal/netdesc"
 	"github.com/mschultheis/ezdash/internal/secrets"
+	"github.com/mschultheis/ezdash/internal/source"
 )
 
 const defaultTimeout = 10 * time.Second
@@ -149,14 +149,16 @@ func (c *Client) Do(ctx context.Context, method string, u *url.URL, body []byte,
 // to show to viewers. The full redacted error is logged server-side whenever
 // the short phrase changes, not on every poll.
 func (c *Client) transportErr(err error) error {
-	short := c.Kind + ": " + netdesc.Describe(err)
+	e := source.ClassifyTransport(err)
+	e.Msg = c.Kind + ": " + e.Msg
+	short := e.Msg
 	c.logMu.Lock()
 	if short != c.lastLog {
 		c.lastLog = short
 		slog.Warn("source request failed", "source", c.Name, "err", c.Redact(err).Error())
 	}
 	c.logMu.Unlock()
-	return errors.New(short)
+	return e
 }
 
 // transportOK re-arms transportErr logging after a successful request.

@@ -56,6 +56,7 @@ enforces NetworkPolicy.
 | --- | --- | --- |
 | `ezdash_source_query_duration_seconds` | histogram | `source`, `kind` |
 | `ezdash_source_query_errors_total` | counter | `source`, `kind` |
+| `ezdash_source_errors_total` | counter | `class` |
 | `ezdash_script_run_duration_seconds` | histogram | `source` |
 | `ezdash_script_runs_total` | counter | `source`, `result` (`ok`, `error`, `timeout`) |
 | `ezdash_login_failures_total` | counter | `reason` (`invalid_credentials`, `kiosk_invalid`, `rate_limited`) |

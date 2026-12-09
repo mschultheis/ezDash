@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/mschultheis/ezdash/internal/config"
@@ -58,4 +61,38 @@ func TestApplyDropsRemovedSources(t *testing.T) {
 	testutil.Require(t, !bytes.Contains(buf.Bytes(), []byte(`source="dropb"`)), "dropb still exposed")
 	testutil.Require(t, bytes.Contains(buf.Bytes(), []byte(`source="keepa"`)), "keepa dropped")
 
+}
+
+func TestTileStateErrorClassAndHint(t *testing.T) {
+	src := newFake()
+	src.fail(fmt.Errorf("wrapped: %w", &source.Error{Class: source.ClassForbidden, Msg: "HTTP 403: token lacks permission", Path: "/api/x"}))
+	tile := stat("a", "vmcls", "q")
+	tile.Hints = map[string]string{"forbidden": "needs read"}
+	e, _ := newEngine(t, cfg(tile), map[string]source.Instant{"vmcls": src})
+
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	before := metrics.Value("ezdash_source_errors_total", "forbidden")
+	e.tick(context.Background(), iv)
+	st := byID(t, e, "a")
+	testutil.Eq(t, st.ErrorClass, "forbidden")
+	testutil.Eq(t, st.Hint, "needs read")
+	testutil.Eq(t, metrics.Value("ezdash_source_errors_total", "forbidden"), before+1)
+
+	e.tick(context.Background(), iv) // same error: no new count, no new log line
+	testutil.Eq(t, metrics.Value("ezdash_source_errors_total", "forbidden"), before+1)
+	testutil.Eq(t, strings.Count(buf.String(), "source error"), 1)
+	testutil.Require(t, strings.Contains(buf.String(), "class=forbidden") && strings.Contains(buf.String(), "path=/api/x"), buf.String())
+
+	src.fail(nil)
+	src.set("q", 1)
+	e.tick(context.Background(), iv)
+	st = byID(t, e, "a")
+	testutil.Eq(t, st.ErrorClass, "")
+	testutil.Eq(t, st.Hint, "")
+	testutil.Eq(t, st.Error, "")
+	testutil.Require(t, strings.Contains(buf.String(), "source recovered"), buf.String())
 }

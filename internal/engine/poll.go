@@ -2,13 +2,16 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/check"
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/metrics"
 	"github.com/mschultheis/ezdash/internal/source"
 )
 
@@ -90,6 +93,7 @@ func (e *Engine) tick(parent context.Context, iv time.Duration) {
 			continue // removed or moved by a concurrent Apply
 		}
 		if s := evaluate(e.states[t.ID], cur, results, checks[i], nowMs); s != nil {
+			e.trackError(cur, s)
 			e.publish(s, iv)
 		}
 	}
@@ -111,6 +115,7 @@ func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, 
 		s.Updated = old.Updated
 	}
 	var errs, msgs []string
+	var ei errInfo
 	failed, polledOK := false, false
 	for i, b := range bindings(t) {
 		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max, bind: i}
@@ -122,6 +127,7 @@ func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, 
 		case r.err != nil:
 			failed = true
 			errs = append(errs, r.err.Error())
+			ei = firstClass(ei, r.err, b.Source)
 			if old != nil && i < len(old.Values) {
 				v.Value, v.Text = old.Values[i].Value, old.Values[i].Text
 			}
@@ -147,12 +153,53 @@ func evaluate(old *TileState, t config.Tile, results map[queryKey]*queryResult, 
 	}
 	s.Stale = failed
 	s.Error = strings.Join(dedup(errs), "; ")
+	s.setClass(t, ei)
 	s.Message = joinMessages(msgs)
 	if polledOK || (chk != nil && len(bindings(t)) == 0) {
 		s.Updated = nowMs
 	}
 	s.Status = tileStatus(s)
 	return s
+}
+
+// firstClass keeps the first classified error (errors.As finds a
+// *source.Error wrapped by the engine or a source).
+func firstClass(cur errInfo, err error, src string) errInfo {
+	var se *source.Error
+	if cur.class != "" || !errors.As(err, &se) || se.Class == "" {
+		return cur
+	}
+	return errInfo{class: se.Class, path: se.Path, source: src}
+}
+
+// setClass records the error class of s and the tile's hint for it.
+func (s *TileState) setClass(t config.Tile, ei errInfo) {
+	s.errSrc = ei
+	s.ErrorClass = ei.class
+	s.Hint = t.Hints[ei.class]
+}
+
+// trackError logs one line per change of a tile's (class, message) and counts
+// each transition into an error class once. Caller holds mu.
+func (e *Engine) trackError(t config.Tile, s *TileState) {
+	if s.Error == "" {
+		if _, was := e.errSeen[t.ID]; was {
+			delete(e.errSeen, t.ID)
+			slog.Info("source recovered", "tile", t.ID)
+		}
+		return
+	}
+	prev, was := e.errSeen[t.ID]
+	cur := errSeen{class: s.ErrorClass, msg: s.Error}
+	if was && prev == cur {
+		return
+	}
+	e.errSeen[t.ID] = cur
+	if s.ErrorClass != "" && prev.class != s.ErrorClass {
+		metrics.SourceErrors.Inc(s.ErrorClass)
+	}
+	slog.Warn("source error", "tile", t.ID, "template", t.Template, "source", s.errSrc.source,
+		"class", s.ErrorClass, "path", s.errSrc.path, "hint", s.Hint, "error", s.Error)
 }
 
 func dedup(in []string) []string {

@@ -92,6 +92,10 @@ export interface TileState {
   updated: number
   stale: boolean
   error?: string
+  /** error class id (unreachable, tls, auth, ...) of the first failing value */
+  error_class?: string
+  /** tile-specific hint; empty: show the translated default for error_class */
+  hint?: string
   /** source note, e.g. "+3 rows hidden" */
   message?: string
   values: ValueState[]

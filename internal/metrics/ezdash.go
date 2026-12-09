@@ -14,6 +14,8 @@ var (
 		"Duration of source queries.", DurationBuckets, "source", "kind")
 	SourceQueryErrors = Default.Counter("ezdash_source_query_errors_total",
 		"Failed source queries.", "source", "kind")
+	SourceErrors = Default.Counter("ezdash_source_errors_total",
+		"Tiles entering a source error class (counted per transition, not per poll).", "class")
 	ScriptRunDuration = Default.Histogram("ezdash_script_run_duration_seconds",
 		"Duration of script runs.", DurationBuckets, "source")
 	ScriptRuns = Default.Counter("ezdash_script_runs_total",

@@ -16,14 +16,20 @@ const (
 // TileState is the live state of one tile. Updated is Unix milliseconds of the
 // last successful poll; it stays unchanged while a source fails (Stale=true).
 type TileState struct {
-	ID      string        `json:"id"`
-	Status  string        `json:"status"`
-	Updated int64         `json:"updated"`
-	Stale   bool          `json:"stale"`
-	Error   string        `json:"error,omitempty"`
-	Message string        `json:"message,omitempty"`
-	Values  []ValueState  `json:"values"`
-	Check   *check.Result `json:"check,omitempty"`
+	ID      string `json:"id"`
+	Status  string `json:"status"`
+	Updated int64  `json:"updated"`
+	Stale   bool   `json:"stale"`
+	Error   string `json:"error,omitempty"`
+	// ErrorClass is the source.Class* of the first failing value; Hint is the
+	// tile's hint for that class (empty: the UI shows its default hint).
+	ErrorClass string        `json:"error_class,omitempty"`
+	Hint       string        `json:"hint,omitempty"`
+	Message    string        `json:"message,omitempty"`
+	Values     []ValueState  `json:"values"`
+	Check      *check.Result `json:"check,omitempty"`
+
+	errSrc errInfo // log context of ErrorClass
 }
 
 // ValueState is one displayed value of a tile. A nil Value means no data.
@@ -37,6 +43,9 @@ type ValueState struct {
 	Text     string   `json:"text,omitempty"`
 	bind     int      // index of the binding the value came from
 }
+
+// errInfo describes the first classified value error of a tile.
+type errInfo struct{ class, path, source string }
 
 var rank = map[string]int{StatusUnknown: 0, StatusOK: 1, StatusWarn: 2, StatusError: 3}
 
@@ -94,7 +103,7 @@ func tileStatus(s *TileState) string {
 
 // equalState compares two states ignoring Updated.
 func equalState(a, b TileState) bool {
-	if a.ID != b.ID || a.Status != b.Status || a.Stale != b.Stale || a.Error != b.Error || a.Message != b.Message {
+	if a.ID != b.ID || a.Status != b.Status || a.Stale != b.Stale || a.Error != b.Error || a.ErrorClass != b.ErrorClass || a.Hint != b.Hint || a.Message != b.Message {
 		return false
 	}
 	if (a.Check == nil) != (b.Check == nil) || (a.Check != nil && *a.Check != *b.Check) {

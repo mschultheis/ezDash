@@ -7,7 +7,33 @@ Each one needs a base `url` and a secret (`${EZDASH_SECRET_<NAME>}` or
 All templates here use an `http` source, so the secret is only ever sent to
 the host of the `url` you give (see
 [Where secrets may go](../widget-templates.md#where-secrets-may-go)). Error texts
-show `HTTP <code>` only, never the token.
+never contain the token, the host or the query string.
+
+## Error classes and hints
+
+Every source error of an `http` source is classified. The tile shows the short
+message; the tile detail adds a hint. A template can replace the hint per class
+in `meta.hints`; otherwise the default below is shown (translated). The state
+API carries `error_class` and `hint`.
+
+| Class | Example message | Default hint |
+| --- | --- | --- |
+| `unreachable` | `connection refused`, `dns lookup failed`, `timeout` | check the `url` param and that ezDash's network can reach it |
+| `tls` | `certificate not trusted` | use the service's proper certificate, or a `sources.yaml` source with `insecure_tls` |
+| `redirect` | `HTTP 302: redirected (not followed)` | the URL is probably incomplete or uses http instead of https |
+| `auth` | `HTTP 401: token rejected` | check the secret; see the token setup |
+| `forbidden` | `HTTP 403: token lacks permission` | the token lacks a permission |
+| `login` | `login failed: HTTP 401` | check user and password; the login path may differ |
+| `not_found` | `HTTP 404 on /api/v1/applications` | the service version may not have this endpoint |
+| `format` | `answer is not JSON (looks like an HTML page)` | the URL points to a web UI or login page, not the API |
+| `no_value` | `$.items[*] matched nothing` | the service may have changed its API, or the object does not exist |
+| `server` | `HTTP 500` | the service itself reports an error; see its logs |
+
+Paths in messages are the query path only. Logs get one `source error` line
+(`tile`, `template`, `source`, `class`, `path`, `hint`) per change of a tile's
+error and a `source recovered` line when it clears. The metric
+`ezdash_source_errors_total{class}` counts each transition of a tile into an
+error class once, not every poll.
 
 ## Available integrations
 

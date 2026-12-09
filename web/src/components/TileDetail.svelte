@@ -13,6 +13,7 @@
   import Stat from './blocks/Stat.svelte'
   import { seriesColor } from '../lib/chart'
   import { RANGES, apiRange, defaultRange, hasGraph, type DetailRange } from '../lib/detail'
+  import { errorHint } from '../lib/errors'
   import { formatValue } from '../lib/format'
   import { safeHref } from '../lib/href'
   import TileIcon from './TileIcon.svelte'
@@ -61,6 +62,7 @@
   const link = $derived(safeHref(tile.href))
   const values = $derived(st?.values ?? [])
   const clock = useNow(15000)
+  const errHint = $derived(st?.error ? errorHint(st) : '')
   const age = $derived(st && st.updated > 0 ? ago(clock.now - st.updated) : null)
 
   let closeBtn: HTMLButtonElement
@@ -195,6 +197,7 @@
           {/if}
         </p>
         {#if st?.error}<p class="err" role="alert">{st.error}</p>{/if}
+        {#if errHint}<p class="muted">{errHint}</p>{/if}
         {#if st?.message}<p class="muted">{st.message}</p>{/if}
         {#if st?.check?.detail}<p class="muted">{st.check.detail}</p>{/if}
       {/if}

@@ -22,7 +22,6 @@ import (
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/jsonpath"
-	"github.com/mschultheis/ezdash/internal/netdesc"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
 )
@@ -132,14 +131,15 @@ func (c *Client) redact(s string) string { return secrets.Redact(s, c.secrets...
 // request URL) into a short generic phrase that is safe to show to viewers.
 // The full redacted error is logged whenever the short phrase changes.
 func (c *Client) transportErr(err error) error {
-	short := "http: " + netdesc.Describe(err)
+	e := source.ClassifyTransport(err)
+	short := e.Msg
 	c.logMu.Lock()
 	if short != c.lastLog {
 		c.lastLog = short
 		slog.Warn("source request failed", "source", c.name, "err", c.redact(err.Error()))
 	}
 	c.logMu.Unlock()
-	return errors.New(short)
+	return e
 }
 
 func (c *Client) transportOK() {
@@ -152,8 +152,8 @@ func (c *Client) transportOK() {
 // "" for the base URL).
 func (c *Client) fetch(ctx context.Context, key string) (any, error) {
 	u := *c.base
+	rel, rawQuery, _ := strings.Cut(key, "?") // rel: query-free path for errors
 	if key != "" {
-		rel, rawQuery, _ := strings.Cut(key, "?")
 		// rel is taken as an already-escaped path: %2F stays %2F.
 		relPath, err := url.PathUnescape(rel)
 		if err != nil {
@@ -195,20 +195,25 @@ func (c *Client) fetch(ctx context.Context, key string) (any, error) {
 	}
 	c.transportOK()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+		return nil, source.ClassifyStatus(resp.StatusCode, rel)
 	}
 	if len(data) > maxBody {
-		return nil, errors.New("http: response too large")
+		return nil, &source.Error{Class: source.ClassFormat, Msg: "http: response too large", Path: rel}
 	}
 	var doc any
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&doc); err != nil {
-		return nil, errors.New("http: invalid JSON response")
+		return nil, withPath(source.FormatError(data), rel)
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return nil, errors.New("http: invalid JSON response")
+		return nil, withPath(source.FormatError(data), rel)
 	}
 	return doc, nil
+}
+
+func withPath(e *source.Error, path string) *source.Error {
+	e.Path = path
+	return e
 }
 
 // splitQuery separates the optional leading "/path?query" from the expression.
@@ -268,6 +273,9 @@ func (c *Client) Query(ctx context.Context, query string) (source.Result, error)
 	matches, err := expr.Eval(doc)
 	if err != nil {
 		return source.Result{}, err
+	}
+	if len(matches) == 0 {
+		return source.Result{}, source.NoValue(c.redact(exprText), path)
 	}
 	res := source.Result{Samples: make([]source.Sample, 0, len(matches))}
 	texts := make([]string, len(matches))
