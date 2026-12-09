@@ -202,40 +202,68 @@ func TestLoginRetryOnceThenError(t *testing.T) {
 	testutil.Eq(t, logins, 2)
 }
 
-func TestLoginForbiddenRetries(t *testing.T) {
+// A 403 is a per-query error: no re-login, the session is kept.
+func TestLoginForbiddenKeepsSession(t *testing.T) {
 	f := &fakeAuth{}
-	c, _ := loginClient(t, f, piholeLogin())
-	_, err := c.Query(context.Background(), "/api/ok $.n")
-	testutil.Require(t, err == nil, err)
-	first := true
+	lo := piholeLogin()
+	lo.Logout = &config.LoginLogout{Path: "/api/auth", Method: "DELETE"}
+	c, _ := loginClient(t, f, lo)
+	f.queryAnswer = func(w http.ResponseWriter) bool { w.WriteHeader(http.StatusForbidden); return true }
+	for i := 0; i < 2; i++ { // two polls
+		_, err := c.Query(context.Background(), fmt.Sprintf("/api/x%d $.n", i))
+		se := classOf(t, err)
+		testutil.Eq(t, se.Class, source.ClassForbidden)
+		testutil.Eq(t, se.Msg, "HTTP 403: token lacks permission")
+	}
+	c.logouts.Wait()
+	logins, queries := f.counts()
+	testutil.Eq(t, logins, 1)
+	testutil.Eq(t, queries, 2)
 	f.mu.Lock()
+	defer f.mu.Unlock()
+	testutil.Eq(t, len(f.logouts), 0)
+	testutil.Eq(t, f.sid, "SID-1-xyz")
+}
+
+// A permanently forbidden query B does not disturb query A of the same
+// source.
+func TestLoginForbiddenQueryDoesNotAffectOthers(t *testing.T) {
+	f := &fakeAuth{}
 	f.queryAnswer = func(w http.ResponseWriter) bool {
-		if first {
-			first = false
+		if f.queries%2 == 0 { // every B request (A and B alternate)
 			w.WriteHeader(http.StatusForbidden)
 			return true
 		}
 		return false
 	}
-	f.mu.Unlock()
-	_, err = c.Query(context.Background(), "/api/x $.n")
-	testutil.Require(t, err == nil, err)
+	lo := piholeLogin()
+	lo.Logout = &config.LoginLogout{Path: "/api/auth", Method: "DELETE"}
+	c, clk := loginClient(t, f, lo)
+	for i := 0; i < 3; i++ {
+		_, err := c.Query(context.Background(), fmt.Sprintf("/api/a%d $.n", i))
+		testutil.Require(t, err == nil, err)
+		_, err = c.Query(context.Background(), fmt.Sprintf("/api/b%d $.n", i))
+		testutil.Eq(t, classOf(t, err).Class, source.ClassForbidden)
+		clk.Add(30 * time.Second)
+	}
+	c.logouts.Wait()
 	logins, queries := f.counts()
-	testutil.Eq(t, logins, 2)
-	testutil.Eq(t, queries, 3)
+	testutil.Eq(t, logins, 1)
+	testutil.Eq(t, queries, 6)
+	testutil.Eq(t, len(f.logouts), 0)
 }
 
 // A session that is rejected before any query worked is not replaced on
 // every poll (Pi-hole session seats): no re-login, backoff, and every
 // session obtained is logged out.
 func TestLoginRejectedFreshSession(t *testing.T) {
-	f := &fakeAuth{queryAnswer: func(w http.ResponseWriter) bool { w.WriteHeader(http.StatusForbidden); return true }}
+	f := &fakeAuth{queryAnswer: func(w http.ResponseWriter) bool { w.WriteHeader(http.StatusUnauthorized); return true }}
 	lo := piholeLogin()
 	lo.Logout = &config.LoginLogout{Path: "/api/auth", Method: "DELETE"}
 	c, clk := loginClient(t, f, lo)
 	for i := 0; i < 3; i++ {
 		_, err := c.Query(context.Background(), fmt.Sprintf("/api/p%d $.n", i))
-		testutil.Eq(t, classOf(t, err).Class, source.ClassForbidden)
+		testutil.Eq(t, classOf(t, err).Class, source.ClassAuth)
 		clk.Add(30 * time.Second)
 	}
 	c.logouts.Wait()

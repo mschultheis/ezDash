@@ -152,9 +152,10 @@ func (c *Client) setSession(req *http.Request, sid string) {
 	}
 }
 
-// fetchWithLogin runs fetchOnce with a session. A query answered with 401 or
-// 403 with a session that has worked before (it expired) drops it and is
-// retried once after one re-login. A session rejected before any query was
+// fetchWithLogin runs fetchOnce with a session. A query answered with 401
+// with a session that has worked before (it expired) drops it and is
+// retried once after one re-login. A 403 is a per-query error (that
+// endpoint is forbidden); the session is kept. A session rejected before any query was
 // accepted with it is not retried: the account, not the session, is the
 // problem, and logging in on every poll would only use up session seats.
 func (c *Client) fetchWithLogin(ctx context.Context, key string) (any, error) {
@@ -182,10 +183,10 @@ func (c *Client) fetchWithLogin(ctx context.Context, key string) (any, error) {
 	return doc, err
 }
 
-// rejected reports whether err is a 401 or 403 answer.
+// rejected reports whether err is a 401 answer: the session is not valid.
 func rejected(err error) bool {
 	var se *source.Error
-	return errors.As(err, &se) && (se.Class == source.ClassAuth || se.Class == source.ClassForbidden)
+	return errors.As(err, &se) && se.Class == source.ClassAuth
 }
 
 // ensureSession returns a valid session id, logging in if there is none or
@@ -253,7 +254,7 @@ func (c *Client) acceptSession(id string, err error) {
 	c.sess.mu.Unlock()
 }
 
-// rejectSession handles a 401/403 (err) answered to session id. If id is
+// rejectSession handles a 401 (err) answered to session id. If id is
 // still current it is dropped and logged out. It returns true if id had
 // never been accepted: then no re-login follows, and err is returned to
 // callers until the login backoff ends. Only the first of several
