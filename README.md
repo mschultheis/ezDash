@@ -18,6 +18,7 @@
   <a href="https://mschultheis.github.io/ezDash/"><img src="https://img.shields.io/badge/docs-online-4f46e5?logo=materialformkdocs&amp;logoColor=white" alt="Documentation"></a>
   <br>
   <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/mschultheis/ezDash?logo=go&amp;logoColor=white" alt="Go version"></a>
+  <a href="https://codecov.io/gh/mschultheis/ezDash"><img src="https://codecov.io/gh/mschultheis/ezDash/branch/main/graph/badge.svg" alt="Coverage"></a>
   <a href="https://github.com/mschultheis/ezDash/actions/workflows/lint.yml"><img src="https://github.com/mschultheis/ezDash/actions/workflows/lint.yml/badge.svg?branch=main" alt="golangci-lint"></a>
   <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&amp;logoColor=white" alt="Svelte 5"></a>
   <a href="https://www.conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?logo=conventionalcommits&amp;logoColor=white" alt="Conventional Commits"></a>
