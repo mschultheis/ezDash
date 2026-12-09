@@ -20,6 +20,7 @@ type Settings struct {
 	History         History
 	Search          Search
 	Metrics         Metrics
+	Language        string // "" = auto (browser language), otherwise a UI locale
 }
 
 type SourceConfig struct {

@@ -14,7 +14,7 @@ kiosks:
 pages:
   - name: Home
     groups:
-      - name: Übersicht
+      - name: Overview
         tiles:
           - id: wan
             title: WAN · nfSensei
@@ -83,7 +83,7 @@ pages:
             mobile: { size: m }
             keywords: [alertmanager, firing]
             values:
-              - label: krit.
+              - label: crit.
                 source: vm
                 query: 'count(ALERTS{alertstate="firing",severity="critical"}) or vector(0) # fake 0 0.5'
                 decimals: 0
@@ -124,7 +124,7 @@ pages:
             size: m
             sparkline: true
             values:
-              - label: Anfragen
+              - label: Queries
                 source: vm
                 query: 'sum(rate(technitium_queries_total[5m])) * 60 # fake 410 120'
                 unit: q/min
@@ -137,17 +137,17 @@ pages:
             size: 3x2
             sparkline: true
             values:
-              - label: Strom
+              - label: Power
                 source: vm
                 query: 'ha_power_w{entity="house"} # fake 420 160'
                 unit: W
                 decimals: 0
-              - label: Innen
+              - label: Indoor
                 source: vm
                 query: 'ha_temperature_c{entity="living"} # fake 21.4 0.8'
                 unit: °C
                 decimals: 1
-              - label: Lichter an
+              - label: Lights on
                 source: vm
                 query: 'count(ha_light_on == 1) # fake 3 2'
                 decimals: 0
@@ -170,7 +170,7 @@ pages:
                 decimals: 0
 
           - id: fakeprom-health
-            title: Fake-Prometheus
+            title: Prometheus
             icon: P
             widget: status
             size: s
@@ -207,7 +207,7 @@ pages:
                 query: '/status $.version'
 
           - id: services
-            title: Dienste
+            title: Services
             icon: ☰
             widget: list
             size: 3x2
@@ -249,7 +249,7 @@ pages:
             href: https://github.com/mschultheis/ezDash
             mobile: { hide: true }
 
-  - name: Netz
+  - name: Network
     groups:
       - name: WAN
         show_title: true
@@ -270,7 +270,7 @@ pages:
                 query: 'rate(wan_tx_bits_total[5m]) # fake 25e6 12e6'
                 unit: bit/s
 
-  - name: Quellen
+  - name: Sources
     groups:
       - name: Zabbix
         show_title: true
@@ -295,7 +295,7 @@ pages:
                 decimals: 0
 
           - id: zbx-net
-            title: Netz · Zabbix
+            title: Network · Zabbix
             icon: Z
             widget: timeseries
             size: l
@@ -324,7 +324,7 @@ pages:
                 decimals: 0
 
           - id: nd-net
-            title: Netz · Netdata (kbit/s)
+            title: Network · Netdata (kbit/s)
             icon: N
             widget: timeseries
             size: l
@@ -334,7 +334,7 @@ pages:
                 source: nd
                 query: 'abs(net.eth0)'
 
-      - name: Vorlagen
+      - name: Templates
         show_title: true
         tiles:
           - template: netdata-host

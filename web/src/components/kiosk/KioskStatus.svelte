@@ -2,6 +2,7 @@
   // Kiosk status bar (28 px): clock, overall status, screen dots, offline and
   // config-error markers.
   import { useNow } from '../../lib/reactive.svelte'
+  import { uiLocale } from '../../lib/locale'
   import { S } from '../../lib/strings'
   import { S5 } from '../../lib/strings_m5'
   import type { Conn, TileState } from '../../lib/types'
@@ -21,7 +22,7 @@
   let { title, states, conn, offline, screens, active, paused, configError }: Props = $props()
 
   const clock = useNow(1000)
-  const fmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const fmt = new Intl.DateTimeFormat(uiLocale(), { hour: '2-digit', minute: '2-digit', hour12: false })
   const time = $derived(fmt.format(clock.now))
 
   const summary = $derived.by(() => {

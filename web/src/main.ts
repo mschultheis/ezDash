@@ -1,3 +1,5 @@
+// i18n first: it registers the locale strategies before any text is rendered.
+import { applyDocumentLanguage } from './lib/i18n'
 import 'uplot/dist/uPlot.min.css'
 import './app.css'
 import { mount } from 'svelte'
@@ -5,6 +7,8 @@ import App from './App.svelte'
 import Kiosk from './Kiosk.svelte'
 import { registerSW } from './lib/pwa'
 import { reloadTheme, syncThemeMeta, themeParam } from './lib/theme'
+
+applyDocumentLanguage()
 
 // ?theme=<name> overrides the configured theme; otherwise the static <link> stays.
 if (themeParam(location.search)) reloadTheme()

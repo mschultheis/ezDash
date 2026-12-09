@@ -4,3 +4,5 @@ web/dist/*
 node_modules/
 /ezdash
 examples/dev/.data/
+/web/src/paraglide/
+/web/project.inlang/cache/

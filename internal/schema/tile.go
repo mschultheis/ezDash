@@ -24,15 +24,15 @@ func binding() obj {
 		"additionalProperties": false,
 		"required":             []any{"source", "query"},
 		"properties": obj{
-			"label":    str("Beschriftung"),
-			"source":   str("Quelle"),
-			"query":    str("Abfrage"),
-			"unit":     str("Einheit"),
-			"decimals": obj{"type": "integer", "x-ezdash-label": "Nachkommastellen"},
-			"warn":     num("Warnschwelle"),
-			"crit":     num("Kritische Schwelle"),
+			"label":    str("Label"),
+			"source":   str("Source"),
+			"query":    str("Query"),
+			"unit":     str("Unit"),
+			"decimals": obj{"type": "integer", "x-ezdash-label": "Decimals"},
+			"warn":     num("Warning threshold"),
+			"crit":     num("Critical threshold"),
 			"max":      num("Maximum"),
-			"below":    obj{"type": "boolean", "x-ezdash-label": "Unterschreiten warnt"},
+			"below":    obj{"type": "boolean", "x-ezdash-label": "Warn when below"},
 		},
 	}
 }
@@ -46,48 +46,48 @@ func binding() obj {
 func tileFields() []field {
 	return []field{
 		{name: "id", schema: str("ID")},
-		{name: "template", schema: obj{"type": "string", "pattern": templateNamePattern, "x-ezdash-label": "Vorlage"}},
+		{name: "template", schema: obj{"type": "string", "pattern": templateNamePattern, "x-ezdash-label": "Template"}},
 		// Param values are strings to the loader; YAML numbers and booleans
 		// are decoded as their text.
 		{name: "params", schema: obj{
 			"type":                 "object",
 			"additionalProperties": obj{"type": []any{"string", "number", "boolean"}},
-			"x-ezdash-label":       "Vorlagen-Parameter",
+			"x-ezdash-label":       "Template parameters",
 		}},
-		{name: "title", schema: str("Titel")},
+		{name: "title", schema: str("Title")},
 		{name: "icon", schema: str("Icon")},
 		{name: "href", schema: obj{"type": "string", "pattern": hrefPattern, "x-ezdash-label": "Link"}},
-		{name: "widget", schema: obj{"type": "string", "enum": w(Widgets...), "x-ezdash-label": "Widget-Typ"}},
-		{name: "size", schema: obj{"type": "string", "pattern": sizePattern, "x-ezdash-label": "Größe"}},
-		{name: "interval", schema: duration("Intervall")},
-		{name: "range", schema: duration("Zeitraum"), widgets: w("stat", "timeseries", "list")},
+		{name: "widget", schema: obj{"type": "string", "enum": w(Widgets...), "x-ezdash-label": "Widget type"}},
+		{name: "size", schema: obj{"type": "string", "pattern": sizePattern, "x-ezdash-label": "Size"}},
+		{name: "interval", schema: duration("Interval")},
+		{name: "range", schema: duration("Range"), widgets: w("stat", "timeseries", "list")},
 		{name: "check", schema: obj{
 			"type":                 "object",
 			"additionalProperties": false,
-			"x-ezdash-label":       "Prüfung",
+			"x-ezdash-label":       "Check",
 			"properties": obj{
-				"http": str("HTTP-URL"),
-				"tcp":  str("TCP (Host:Port)"),
+				"http": str("HTTP URL"),
+				"tcp":  str("TCP (host:port)"),
 			},
 		}},
 		{name: "values", widgets: w("stat", "list"), schema: obj{
-			"type": "array", "maxItems": maxListValues, "items": binding(), "x-ezdash-label": "Werte",
+			"type": "array", "maxItems": maxListValues, "items": binding(), "x-ezdash-label": "Values",
 		}},
 		{name: "sparkline", widgets: w("stat", "list"), schema: obj{"type": "boolean", "x-ezdash-label": "Sparkline"}},
 		{name: "mobile", schema: obj{
 			"type":                 "object",
 			"additionalProperties": false,
-			"x-ezdash-label":       "Smartphone",
+			"x-ezdash-label":       "Phone",
 			"properties": obj{
-				"size": obj{"type": "string", "pattern": mobileSizePattern, "x-ezdash-label": "Größe"},
-				"hide": obj{"type": "boolean", "x-ezdash-label": "Ausblenden"},
+				"size": obj{"type": "string", "pattern": mobileSizePattern, "x-ezdash-label": "Size"},
+				"hide": obj{"type": "boolean", "x-ezdash-label": "Hide"},
 			},
 		}},
 		{name: "keywords", schema: obj{
-			"type": "array", "maxItems": maxKeywords, "items": obj{"type": "string"}, "x-ezdash-label": "Suchbegriffe",
+			"type": "array", "maxItems": maxKeywords, "items": obj{"type": "string"}, "x-ezdash-label": "Keywords",
 		}},
 		{name: "series", widgets: w("timeseries"), schema: obj{
-			"type": "array", "items": binding(), "x-ezdash-label": "Reihen",
+			"type": "array", "items": binding(), "x-ezdash-label": "Rows",
 		}},
 	}
 }
@@ -174,7 +174,7 @@ func templateTile() obj {
 	// Template bindings also take when: (dropped if it expands to empty).
 	for _, n := range []string{"values", "series"} {
 		b := binding()
-		b["properties"].(obj)["when"] = str("Nur wenn (Platzhalter nicht leer)")
+		b["properties"].(obj)["when"] = str("Only if (placeholder not empty)")
 		props[n].(obj)["items"] = b
 	}
 	return obj{

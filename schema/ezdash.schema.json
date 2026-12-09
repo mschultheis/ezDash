@@ -14,56 +14,56 @@
                 "type": "string"
               },
               "type": "array",
-              "x-ezdash-label": "Gruppen"
+              "x-ezdash-label": "Groups"
             },
             "users": {
               "items": {
                 "type": "string"
               },
               "type": "array",
-              "x-ezdash-label": "Benutzer"
+              "x-ezdash-label": "Users"
             }
           },
           "type": "object",
-          "x-ezdash-label": "Bearbeiter"
+          "x-ezdash-label": "Editors"
         },
         "login": {
           "additionalProperties": false,
           "properties": {
             "password_hash": {
               "type": "string",
-              "x-ezdash-label": "Passwort-Hash (Secret-Verweis)",
+              "x-ezdash-label": "Password hash (secret reference)",
               "x-ezdash-secret": true
             },
             "session": {
               "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
               "type": "string",
-              "x-ezdash-label": "Sitzungsdauer"
+              "x-ezdash-label": "Session length"
             },
             "username": {
               "type": "string",
-              "x-ezdash-label": "Benutzername"
+              "x-ezdash-label": "User name"
             }
           },
           "required": [
             "password_hash"
           ],
           "type": "object",
-          "x-ezdash-label": "Eingebaute Anmeldung"
+          "x-ezdash-label": "Built-in login"
         },
         "mode": {
           "enum": [
             "none"
           ],
           "type": "string",
-          "x-ezdash-label": "Modus"
+          "x-ezdash-label": "Mode"
         },
         "proxy": {
           "additionalProperties": false,
           "properties": {
             "groups_header": {
               "type": "string",
-              "x-ezdash-label": "Gruppen-Header"
+              "x-ezdash-label": "Groups header"
             },
             "trusted": {
               "items": {
@@ -71,79 +71,88 @@
               },
               "minItems": 1,
               "type": "array",
-              "x-ezdash-label": "Vertrauenswürdige Netze (CIDR)"
+              "x-ezdash-label": "Trusted networks (CIDR)"
             },
             "user_header": {
               "type": "string",
-              "x-ezdash-label": "Benutzer-Header"
+              "x-ezdash-label": "User header"
             }
           },
           "required": [
             "trusted"
           ],
           "type": "object",
-          "x-ezdash-label": "Proxy-Anmeldung"
+          "x-ezdash-label": "Proxy sign-in"
         },
         "public_view": {
           "type": "boolean",
-          "x-ezdash-label": "Öffentliche Ansicht"
+          "x-ezdash-label": "Public view"
         },
         "trusted_proxies": {
           "items": {
             "type": "string"
           },
           "type": "array",
-          "x-ezdash-label": "Weiterleitende Proxys (CIDR, X-Forwarded-For)"
+          "x-ezdash-label": "Forwarding proxies (CIDR, X-Forwarded-For)"
         }
       },
       "type": "object",
-      "x-ezdash-label": "Anmeldung"
+      "x-ezdash-label": "Sign-in"
     },
     "default_interval": {
       "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
       "type": "string",
-      "x-ezdash-label": "Standard-Intervall"
+      "x-ezdash-label": "Default interval"
     },
     "history": {
       "additionalProperties": false,
       "properties": {
         "enabled": {
           "type": "boolean",
-          "x-ezdash-label": "Verlauf speichern"
+          "x-ezdash-label": "Record history"
         },
         "raw": {
           "pattern": "^([0-9]+d|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$",
           "type": "string",
-          "x-ezdash-label": "Rohdaten"
+          "x-ezdash-label": "Raw data"
         },
         "resolution": {
           "pattern": "^([0-9]+d|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$",
           "type": "string",
-          "x-ezdash-label": "Auflösung"
+          "x-ezdash-label": "Resolution"
         },
         "retention": {
           "pattern": "^([0-9]+d|([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+)$",
           "type": "string",
-          "x-ezdash-label": "Aufbewahrung"
+          "x-ezdash-label": "Retention"
         }
       },
       "type": "object",
-      "x-ezdash-label": "Verlauf"
+      "x-ezdash-label": "History"
+    },
+    "language": {
+      "enum": [
+        "auto",
+        "en",
+        "de"
+      ],
+      "type": "string",
+      "x-ezdash-label": "Language"
     },
     "metrics": {
       "additionalProperties": false,
       "properties": {
         "enabled": {
           "type": "boolean",
-          "x-ezdash-label": "Metrik-Endpunkt aktiv"
+          "x-ezdash-label": "Metrics endpoint enabled"
         },
         "public": {
           "type": "boolean",
-          "x-ezdash-label": "Ohne Anmeldung abrufbar"
+          "x-ezdash-label": "Readable without sign-in"
         }
       },
       "type": "object",
-      "x-ezdash-label": "Metriken"
+      "x-ezdash-label": "Metrics"
     },
     "search": {
       "additionalProperties": false,
@@ -151,11 +160,11 @@
         "url": {
           "pattern": "^[hH][tT][tT][pP][sS]?://[^\\s/?#]+\\S*$",
           "type": "string",
-          "x-ezdash-label": "Such-URL (mit {q})"
+          "x-ezdash-label": "Search URL (with {q})"
         }
       },
       "type": "object",
-      "x-ezdash-label": "Websuche"
+      "x-ezdash-label": "Web search"
     },
     "theme": {
       "oneOf": [
@@ -167,11 +176,11 @@
           "properties": {
             "dark": {
               "type": "string",
-              "x-ezdash-label": "Dunkles Theme"
+              "x-ezdash-label": "Dark theme"
             },
             "light": {
               "type": "string",
-              "x-ezdash-label": "Helles Theme"
+              "x-ezdash-label": "Light theme"
             }
           },
           "required": [
@@ -185,7 +194,7 @@
     },
     "title": {
       "type": "string",
-      "x-ezdash-label": "Titel"
+      "x-ezdash-label": "Title"
     }
   },
   "title": "ezDash settings",

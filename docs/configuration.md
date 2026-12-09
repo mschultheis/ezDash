@@ -27,6 +27,7 @@ Fully commented examples of all three files are in
 title: Home              # header and browser tab; default "Home"
 theme: graphite          # graphite (dark), daylight (light), or {dark: ..., light: ...}
 default_interval: 30s    # tile refresh when a tile sets no interval
+language: auto           # UI language: auto (browser), en or de; see below
 auth: { ... }            # sign-in, roles, proxies: see auth-and-editor.md
 history: { ... }         # on-disk history: see history.md
 search:
@@ -35,6 +36,23 @@ metrics:
   enabled: true          # /metrics: see operations.md
   public: false
 ```
+
+### Language
+
+The UI is available in English and German. The language is chosen in this
+order:
+
+1. `?lang=en` or `?lang=de` in the address. The browser remembers the choice;
+   `?lang=auto` forgets it.
+2. `language:` in `ezdash.yaml`, if set to `en` or `de`.
+3. The browser's preferred languages.
+4. English.
+
+Numbers and dates follow the UI language. If the browser's own region matches
+the language (for example `en-GB`), its formats are used.
+
+Only the UI is translated. Your own page, group, tile and value names appear
+exactly as you write them.
 
 Durations use Go syntax: `10s`, `5m`, `6h`. History settings also accept
 days, such as `7d`.

@@ -123,7 +123,7 @@ func Source(typ string) (map[string]any, bool) {
 // source builds the schema of one source type: type, the given properties
 // and the required ones besides type.
 func source(typ string, props obj, required ...string) obj {
-	props["type"] = obj{"type": "string", "enum": []any{typ}, "x-ezdash-label": "Typ"}
+	props["type"] = obj{"type": "string", "enum": []any{typ}, "x-ezdash-label": "Type"}
 	req := []any{"type"}
 	for _, r := range required {
 		req = append(req, r)
@@ -141,7 +141,7 @@ func headers() obj {
 		"type":                 "object",
 		"additionalProperties": obj{"type": "string"},
 		"x-ezdash-secret-keys": SecretKeys,
-		"x-ezdash-label":       "Header",
+		"x-ezdash-label":       "Headers",
 	}
 }
 
@@ -158,9 +158,9 @@ func httpSource() obj {
 		"url":          str("URL"),
 		"headers":      headers(),
 		"timeout":      duration("Timeout"),
-		"method":       obj{"type": "string", "enum": []any{"GET", "POST"}, "x-ezdash-label": "Methode"},
+		"method":       obj{"type": "string", "enum": []any{"GET", "POST"}, "x-ezdash-label": "Method"},
 		"body":         str("Body"),
-		"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "TLS-Zertifikat nicht prüfen"},
+		"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification"},
 	}, "url")
 }
 
@@ -168,13 +168,13 @@ func httpSource() obj {
 // they are only configured by hand.
 func scriptSource() obj {
 	s := source("script", obj{
-		"command": str("Skript (in scripts/)"),
-		"args":    strList("Argumente"),
+		"command": str("Script (in scripts/)"),
+		"args":    strList("Arguments"),
 		"env": obj{
 			"type":                 "object",
 			"propertyNames":        obj{"pattern": envNamePattern},
 			"additionalProperties": obj{"type": "string"},
-			"x-ezdash-label":       "Umgebungsvariablen",
+			"x-ezdash-label":       "Environment variables",
 		},
 		"timeout": duration("Timeout"),
 	}, "command")
@@ -192,7 +192,7 @@ func tokenSource(typ string, tokenRequired bool) obj {
 		"url":     str("URL"),
 		"headers": headers(),
 		"timeout": duration("Timeout"),
-		"token":   obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": "API-Token (Secret-Verweis)"},
+		"token":   obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": "API token (secret reference)"},
 	}, req...)
 }
 
@@ -216,7 +216,7 @@ func ezdashFile() obj {
 		"type":                 "object",
 		"additionalProperties": false,
 		"properties": obj{
-			"title": str("Titel"),
+			"title": str("Title"),
 			"theme": obj{
 				"x-ezdash-label": "Theme",
 				"oneOf": []any{
@@ -226,83 +226,84 @@ func ezdashFile() obj {
 						"additionalProperties": false,
 						"required":             []any{"dark", "light"},
 						"properties": obj{
-							"dark":  str("Dunkles Theme"),
-							"light": str("Helles Theme"),
+							"dark":  str("Dark theme"),
+							"light": str("Light theme"),
 						},
 					},
 				},
 			},
-			"default_interval": duration("Standard-Intervall"),
+			"default_interval": duration("Default interval"),
+			"language":         obj{"type": "string", "enum": []any{"auto", "en", "de"}, "x-ezdash-label": "Language"},
 			"search": obj{
 				"type":                 "object",
 				"additionalProperties": false,
-				"x-ezdash-label":       "Websuche",
+				"x-ezdash-label":       "Web search",
 				"properties": obj{
-					"url": obj{"type": "string", "pattern": hrefPattern, "x-ezdash-label": "Such-URL (mit {q})"},
+					"url": obj{"type": "string", "pattern": hrefPattern, "x-ezdash-label": "Search URL (with {q})"},
 				},
 			},
 			"auth": obj{
 				"type":                 "object",
 				"additionalProperties": false,
-				"x-ezdash-label":       "Anmeldung",
+				"x-ezdash-label":       "Sign-in",
 				"properties": obj{
-					"mode": obj{"type": "string", "enum": []any{"none"}, "x-ezdash-label": "Modus"},
+					"mode": obj{"type": "string", "enum": []any{"none"}, "x-ezdash-label": "Mode"},
 					"trusted_proxies": obj{"type": "array", "items": obj{"type": "string"},
-						"x-ezdash-label": "Weiterleitende Proxys (CIDR, X-Forwarded-For)"},
+						"x-ezdash-label": "Forwarding proxies (CIDR, X-Forwarded-For)"},
 					"proxy": obj{
 						"type":                 "object",
 						"additionalProperties": false,
 						"required":             []any{"trusted"},
-						"x-ezdash-label":       "Proxy-Anmeldung",
+						"x-ezdash-label":       "Proxy sign-in",
 						"properties": obj{
 							"trusted": obj{"type": "array", "minItems": 1, "items": obj{"type": "string"},
-								"x-ezdash-label": "Vertrauenswürdige Netze (CIDR)"},
-							"user_header":   str("Benutzer-Header"),
-							"groups_header": str("Gruppen-Header"),
+								"x-ezdash-label": "Trusted networks (CIDR)"},
+							"user_header":   str("User header"),
+							"groups_header": str("Groups header"),
 						},
 					},
 					"login": obj{
 						"type":                 "object",
 						"additionalProperties": false,
 						"required":             []any{"password_hash"},
-						"x-ezdash-label":       "Eingebaute Anmeldung",
+						"x-ezdash-label":       "Built-in login",
 						"properties": obj{
-							"username": str("Benutzername"),
+							"username": str("User name"),
 							"password_hash": obj{"type": "string", "x-ezdash-secret": true,
-								"x-ezdash-label": "Passwort-Hash (Secret-Verweis)"},
-							"session": duration("Sitzungsdauer"),
+								"x-ezdash-label": "Password hash (secret reference)"},
+							"session": duration("Session length"),
 						},
 					},
 					"editors": obj{
 						"type":                 "object",
 						"additionalProperties": false,
-						"x-ezdash-label":       "Bearbeiter",
+						"x-ezdash-label":       "Editors",
 						"properties": obj{
-							"users":  strList("Benutzer"),
-							"groups": strList("Gruppen"),
+							"users":  strList("Users"),
+							"groups": strList("Groups"),
 						},
 					},
-					"public_view": obj{"type": "boolean", "x-ezdash-label": "Öffentliche Ansicht"},
+					"public_view": obj{"type": "boolean", "x-ezdash-label": "Public view"},
 				},
 			},
 			"history": obj{
 				"type":                 "object",
 				"additionalProperties": false,
-				"x-ezdash-label":       "Verlauf",
+				"x-ezdash-label":       "History",
 				"properties": obj{
-					"enabled":    obj{"type": "boolean", "x-ezdash-label": "Verlauf speichern"},
-					"retention":  longDuration("Aufbewahrung"),
-					"raw":        longDuration("Rohdaten"),
-					"resolution": longDuration("Auflösung"),
+					"enabled":    obj{"type": "boolean", "x-ezdash-label": "Record history"},
+					"retention":  longDuration("Retention"),
+					"raw":        longDuration("Raw data"),
+					"resolution": longDuration("Resolution"),
 				},
 			},
 			"metrics": obj{
 				"type":                 "object",
 				"additionalProperties": false,
-				"x-ezdash-label":       "Metriken",
+				"x-ezdash-label":       "Metrics",
 				"properties": obj{
-					"enabled": obj{"type": "boolean", "x-ezdash-label": "Metrik-Endpunkt aktiv"},
-					"public":  obj{"type": "boolean", "x-ezdash-label": "Ohne Anmeldung abrufbar"},
+					"enabled": obj{"type": "boolean", "x-ezdash-label": "Metrics endpoint enabled"},
+					"public":  obj{"type": "boolean", "x-ezdash-label": "Readable without sign-in"},
 				},
 			},
 		},
@@ -340,7 +341,7 @@ func dashboardFile() obj {
 				"type":                 "object",
 				"propertyNames":        obj{"pattern": kioskNamePattern},
 				"additionalProperties": obj{"$ref": "#/$defs/kiosk"},
-				"x-ezdash-label":       "Kiosk-Profile",
+				"x-ezdash-label":       "Kiosk profiles",
 			},
 		},
 		"$defs": obj{
@@ -357,7 +358,7 @@ func dashboardFile() obj {
 				"additionalProperties": false,
 				"properties": obj{
 					"name":       str("Name"),
-					"show_title": obj{"type": "boolean", "x-ezdash-label": "Titel anzeigen"},
+					"show_title": obj{"type": "boolean", "x-ezdash-label": "Show title"},
 					"tiles":      obj{"type": "array", "items": obj{"$ref": "#/$defs/tile"}},
 				},
 			},
@@ -366,11 +367,11 @@ func dashboardFile() obj {
 				"type":                 "object",
 				"additionalProperties": false,
 				"properties": obj{
-					"pages":          strList("Seiten"),
-					"interval":       duration("Seitenwechsel"),
-					"pause":          duration("Pause nach Antippen"),
-					"detail_timeout": duration("Detailansicht schließt nach"),
-					"rows":           obj{"type": "integer", "minimum": 0, "maximum": 12, "x-ezdash-label": "Zeilen"},
+					"pages":          strList("Pages"),
+					"interval":       duration("Page change"),
+					"pause":          duration("Pause after tap"),
+					"detail_timeout": duration("Detail view closes after"),
+					"rows":           obj{"type": "integer", "minimum": 0, "maximum": 12, "x-ezdash-label": "Lines"},
 				},
 			},
 		},
@@ -399,25 +400,25 @@ func templateFile() obj {
 		"additionalProperties": false,
 		"required":             []any{"type", "url"},
 		"properties": obj{
-			"type":    obj{"type": "string", "enum": templateSourceTypes(), "x-ezdash-label": "Typ"},
+			"type":    obj{"type": "string", "enum": templateSourceTypes(), "x-ezdash-label": "Type"},
 			"url":     str("URL"),
 			"headers": headers(),
 			"timeout": str("Timeout"),
-			"token":   obj{"type": "string", "x-ezdash-label": "API-Token"},
+			"token":   obj{"type": "string", "x-ezdash-label": "API token"},
 			// http only (the loader rejects them for other types).
-			"method":       str("Methode"),
+			"method":       str("Method"),
 			"body":         str("Body"),
-			"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "TLS-Zertifikat nicht prüfen"},
+			"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification"},
 		},
 	}
 	param := obj{
 		"type":                 "object",
 		"additionalProperties": false,
 		"properties": obj{
-			"required":    obj{"type": "boolean", "x-ezdash-label": "Pflicht"},
-			"secret":      obj{"type": "boolean", "x-ezdash-label": "Secret (nur Verweise)"},
-			"default":     str("Standardwert"),
-			"description": str("Beschreibung"),
+			"required":    obj{"type": "boolean", "x-ezdash-label": "Required"},
+			"secret":      obj{"type": "boolean", "x-ezdash-label": "Secret (references only)"},
+			"default":     str("Default value"),
+			"description": str("Description"),
 		},
 	}
 	return obj{
@@ -426,8 +427,8 @@ func templateFile() obj {
 		"additionalProperties": false,
 		"required":             []any{"ezdash_template", "tile"},
 		"properties": obj{
-			"ezdash_template": obj{"type": "integer", "enum": []any{1}, "x-ezdash-label": "Formatversion"},
-			"description":     str("Beschreibung"),
+			"ezdash_template": obj{"type": "integer", "enum": []any{1}, "x-ezdash-label": "Format version"},
+			"description":     str("Description"),
 			"params": obj{
 				"type":                 "object",
 				"propertyNames":        obj{"pattern": paramNamePattern},

@@ -9,7 +9,7 @@
         },
         "show_title": {
           "type": "boolean",
-          "x-ezdash-label": "Titel anzeigen"
+          "x-ezdash-label": "Show title"
         },
         "tiles": {
           "items": {
@@ -26,30 +26,30 @@
         "detail_timeout": {
           "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
           "type": "string",
-          "x-ezdash-label": "Detailansicht schließt nach"
+          "x-ezdash-label": "Detail view closes after"
         },
         "interval": {
           "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
           "type": "string",
-          "x-ezdash-label": "Seitenwechsel"
+          "x-ezdash-label": "Page change"
         },
         "pages": {
           "items": {
             "type": "string"
           },
           "type": "array",
-          "x-ezdash-label": "Seiten"
+          "x-ezdash-label": "Pages"
         },
         "pause": {
           "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
           "type": "string",
-          "x-ezdash-label": "Pause nach Antippen"
+          "x-ezdash-label": "Pause after tap"
         },
         "rows": {
           "maximum": 12,
           "minimum": 0,
           "type": "integer",
-          "x-ezdash-label": "Zeilen"
+          "x-ezdash-label": "Lines"
         }
       },
       "type": "object"
@@ -125,15 +125,15 @@
           "properties": {
             "http": {
               "type": "string",
-              "x-ezdash-label": "HTTP-URL"
+              "x-ezdash-label": "HTTP URL"
             },
             "tcp": {
               "type": "string",
-              "x-ezdash-label": "TCP (Host:Port)"
+              "x-ezdash-label": "TCP (host:port)"
             }
           },
           "type": "object",
-          "x-ezdash-label": "Prüfung"
+          "x-ezdash-label": "Check"
         },
         "href": {
           "pattern": "^[hH][tT][tT][pP][sS]?://[^\\s/?#]+\\S*$",
@@ -151,7 +151,7 @@
         "interval": {
           "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
           "type": "string",
-          "x-ezdash-label": "Intervall"
+          "x-ezdash-label": "Interval"
         },
         "keywords": {
           "items": {
@@ -159,23 +159,23 @@
           },
           "maxItems": 10,
           "type": "array",
-          "x-ezdash-label": "Suchbegriffe"
+          "x-ezdash-label": "Keywords"
         },
         "mobile": {
           "additionalProperties": false,
           "properties": {
             "hide": {
               "type": "boolean",
-              "x-ezdash-label": "Ausblenden"
+              "x-ezdash-label": "Hide"
             },
             "size": {
               "pattern": "^(s|m|l|[1-6]x[1-4])$",
               "type": "string",
-              "x-ezdash-label": "Größe"
+              "x-ezdash-label": "Size"
             }
           },
           "type": "object",
-          "x-ezdash-label": "Smartphone"
+          "x-ezdash-label": "Phone"
         },
         "params": {
           "additionalProperties": {
@@ -186,12 +186,12 @@
             ]
           },
           "type": "object",
-          "x-ezdash-label": "Vorlagen-Parameter"
+          "x-ezdash-label": "Template parameters"
         },
         "range": {
           "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
           "type": "string",
-          "x-ezdash-label": "Zeitraum",
+          "x-ezdash-label": "Range",
           "x-ezdash-widgets": [
             "stat",
             "timeseries",
@@ -204,19 +204,19 @@
             "properties": {
               "below": {
                 "type": "boolean",
-                "x-ezdash-label": "Unterschreiten warnt"
+                "x-ezdash-label": "Warn when below"
               },
               "crit": {
                 "type": "number",
-                "x-ezdash-label": "Kritische Schwelle"
+                "x-ezdash-label": "Critical threshold"
               },
               "decimals": {
                 "type": "integer",
-                "x-ezdash-label": "Nachkommastellen"
+                "x-ezdash-label": "Decimals"
               },
               "label": {
                 "type": "string",
-                "x-ezdash-label": "Beschriftung"
+                "x-ezdash-label": "Label"
               },
               "max": {
                 "type": "number",
@@ -224,19 +224,19 @@
               },
               "query": {
                 "type": "string",
-                "x-ezdash-label": "Abfrage"
+                "x-ezdash-label": "Query"
               },
               "source": {
                 "type": "string",
-                "x-ezdash-label": "Quelle"
+                "x-ezdash-label": "Source"
               },
               "unit": {
                 "type": "string",
-                "x-ezdash-label": "Einheit"
+                "x-ezdash-label": "Unit"
               },
               "warn": {
                 "type": "number",
-                "x-ezdash-label": "Warnschwelle"
+                "x-ezdash-label": "Warning threshold"
               }
             },
             "required": [
@@ -246,7 +246,7 @@
             "type": "object"
           },
           "type": "array",
-          "x-ezdash-label": "Reihen",
+          "x-ezdash-label": "Rows",
           "x-ezdash-widgets": [
             "timeseries"
           ]
@@ -254,7 +254,7 @@
         "size": {
           "pattern": "^(s|m|l|xl|[1-8]x[1-6])$",
           "type": "string",
-          "x-ezdash-label": "Größe"
+          "x-ezdash-label": "Size"
         },
         "sparkline": {
           "type": "boolean",
@@ -267,11 +267,11 @@
         "template": {
           "pattern": "^[a-z0-9][a-z0-9-]*$",
           "type": "string",
-          "x-ezdash-label": "Vorlage"
+          "x-ezdash-label": "Template"
         },
         "title": {
           "type": "string",
-          "x-ezdash-label": "Titel"
+          "x-ezdash-label": "Title"
         },
         "values": {
           "items": {
@@ -279,19 +279,19 @@
             "properties": {
               "below": {
                 "type": "boolean",
-                "x-ezdash-label": "Unterschreiten warnt"
+                "x-ezdash-label": "Warn when below"
               },
               "crit": {
                 "type": "number",
-                "x-ezdash-label": "Kritische Schwelle"
+                "x-ezdash-label": "Critical threshold"
               },
               "decimals": {
                 "type": "integer",
-                "x-ezdash-label": "Nachkommastellen"
+                "x-ezdash-label": "Decimals"
               },
               "label": {
                 "type": "string",
-                "x-ezdash-label": "Beschriftung"
+                "x-ezdash-label": "Label"
               },
               "max": {
                 "type": "number",
@@ -299,19 +299,19 @@
               },
               "query": {
                 "type": "string",
-                "x-ezdash-label": "Abfrage"
+                "x-ezdash-label": "Query"
               },
               "source": {
                 "type": "string",
-                "x-ezdash-label": "Quelle"
+                "x-ezdash-label": "Source"
               },
               "unit": {
                 "type": "string",
-                "x-ezdash-label": "Einheit"
+                "x-ezdash-label": "Unit"
               },
               "warn": {
                 "type": "number",
-                "x-ezdash-label": "Warnschwelle"
+                "x-ezdash-label": "Warning threshold"
               }
             },
             "required": [
@@ -322,7 +322,7 @@
           },
           "maxItems": 20,
           "type": "array",
-          "x-ezdash-label": "Werte",
+          "x-ezdash-label": "Values",
           "x-ezdash-widgets": [
             "stat",
             "list"
@@ -337,7 +337,7 @@
             "list"
           ],
           "type": "string",
-          "x-ezdash-label": "Widget-Typ"
+          "x-ezdash-label": "Widget type"
         }
       },
       "type": "object"
@@ -355,7 +355,7 @@
         "pattern": "^[a-z0-9-]{1,32}$"
       },
       "type": "object",
-      "x-ezdash-label": "Kiosk-Profile"
+      "x-ezdash-label": "Kiosk profiles"
     },
     "pages": {
       "items": {
