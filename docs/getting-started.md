@@ -6,7 +6,7 @@ the container image `ghcr.io/mschultheis/ezdash` (amd64 and arm64).
 | Tag | Content |
 | --- | --- |
 | `latest` | the newest release |
-| `0.2.1`, `0.2` | a release, or the newest patch of a minor version |
+| `0.2.2`, `0.2` | a release, or the newest patch of a minor version |
 | `edge` | the newest commit on `main` |
 | `sha-<commit>` | one commit on `main` |
 
