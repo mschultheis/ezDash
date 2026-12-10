@@ -50,6 +50,6 @@ test('pinTarget names the page and group the tile is in', () => {
 test('issueText names the object, or provider and kind for kind-level issues', () => {
   expect(issueText('docker', { ref: { provider: 'docker', kind: 'container', namespace: '', name: 'bad' }, object: 'container bad', key: 'ezdash.order', error: 'not an integer' }))
     .toBe('container bad: ezdash.order: not an integer')
-  expect(issueText('kubernetes', { ref: { provider: 'kubernetes', kind: 'ingressroute', namespace: '', name: '' }, object: 'ingressroute ', error: 'HTTP 403' }))
+  expect(issueText('kubernetes', { ref: { provider: 'kubernetes', kind: 'ingressroute', namespace: '', name: '' }, object: 'ingressroute (all)', error: 'HTTP 403' }))
     .toBe('kubernetes ingressroute: HTTP 403')
 })

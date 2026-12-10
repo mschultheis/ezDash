@@ -104,6 +104,18 @@ func FromLabels(prefix string, labels map[string]string, ref config.ObjectRef, d
 	return d, true, nil
 }
 
+// LabelIssue turns a FromLabels error into an issue. An error of the form
+// "<key>: <text>" puts the key into Key and only the text into Error, so
+// logs and the editor do not repeat the key.
+func LabelIssue(ref config.ObjectRef, err error) config.DiscoveryIssue {
+	msg := err.Error()
+	key, rest, found := strings.Cut(msg, ": ")
+	if !found || len(key) > 64 || strings.ContainsAny(key, " \t") {
+		return config.DiscoveryIssue{Ref: ref, Error: msg} // not a label key
+	}
+	return config.DiscoveryIssue{Ref: ref, Key: key, Error: rest}
+}
+
 // DefaultID is the tile id of an object without an id label:
 // k8s.<kind>.<namespace>.<name> or docker.<container name>.
 func DefaultID(ref config.ObjectRef) string {

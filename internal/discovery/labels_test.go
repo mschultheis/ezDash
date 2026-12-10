@@ -1,6 +1,7 @@
 package discovery
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -143,6 +144,21 @@ func TestFromLabelsDefaultIDs(t *testing.T) {
 func TestObjectRefString(t *testing.T) {
 	testutil.Eq(t, ingRef.String(), "ingress media/jellyfin")
 	testutil.Eq(t, ctrRef.String(), "container jellyfin")
+	// m8: kind-level refs (no object name)
+	testutil.Eq(t, config.ObjectRef{Provider: config.ProviderKubernetes, Kind: "ingressroute"}.String(), "ingressroute (all)")
+	testutil.Eq(t, config.ObjectRef{Provider: config.ProviderKubernetes, Kind: "ingress", Namespace: "tools"}.String(), "ingress tools/(all)")
+}
+
+// m8: the label key is reported once, in Key, not again in the error text.
+func TestLabelIssue(t *testing.T) {
+	_, _, err := FromLabels(KubePrefix, map[string]string{"ezdash.io/enable": "true", "ezdash.io/order": "x"}, ingRef, "", false)
+	testutil.Eq(t, LabelIssue(ingRef, err), config.DiscoveryIssue{Ref: ingRef, Key: "ezdash.io/order", Error: "must be an integer"})
+	_, _, err = FromLabels(DockerPrefix, map[string]string{"ezdash.enable": "true", "ezdash.check": "ftp://x"}, ctrRef, "", false)
+	testutil.Eq(t, LabelIssue(ctrRef, err), config.DiscoveryIssue{Ref: ctrRef, Key: "ezdash.check",
+		Error: "must be http, none, http(s)://... or tcp://host:port"})
+	// not a key: the whole text stays
+	testutil.Eq(t, LabelIssue(ctrRef, errors.New("something went wrong")),
+		config.DiscoveryIssue{Ref: ctrRef, Error: "something went wrong"})
 }
 
 func TestHomepageCompatKubernetes(t *testing.T) {

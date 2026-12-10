@@ -342,14 +342,14 @@ Secrets are never logged.
 | `discovery provider failed ... error="kubernetes discovery: HTTP 401 (token rejected)"` | The API server rejects the service account token. Check `automountServiceAccountToken` and the pod's ServiceAccount. |
 | `discovery provider failed ... error="kubernetes discovery: API server answered HTTP 503"` | The API server is overloaded or restarting (also `429`, other `5xx`). The last good tiles stay; it recovers on its own. |
 | `discovery provider failed ... error="kubernetes discovery: response too large"` | Too many objects in one answer. Limit `kubernetes.namespaces` or `kinds`. |
-| `discovery skipped object provider=kubernetes ... error="kind ingressroute: CRD not installed"` | The Traefik CRDs are missing. Harmless; remove `ingressroute` from `kubernetes.kinds` to silence it. |
+| `discovery skipped object provider=kubernetes object="ingressroute (all)" error="kind ingressroute: CRD not installed"` | The Traefik CRDs are missing. Harmless; remove `ingressroute` from `kubernetes.kinds` to silence it. |
 | `... error="kind ingress: forbidden (apply deploy/kubernetes/discovery-rbac.yaml)"` | The service account may not `list` that kind. Apply the RBAC file, or the namespaced Roles for every namespace in `kubernetes.namespaces`. |
 | `discovery provider failed ... error="docker discovery: cannot reach unix:///var/run/docker.sock ..."` | The socket is not mounted, or the proxy address is wrong (`tcp://` endpoints: check the host name and port). Hint `permission denied`: the ezDash user may not read the socket. Use a socket proxy. |
 | `... error="docker discovery: ... answered HTTP 403"` | The socket proxy denies the container list. Set `CONTAINERS=1` on it. |
 | `... error="docker discovery: response too large"` | Very many containers on that host. Put a filtering proxy in front. |
-| `discovery skipped object provider=docker object="container web" key=ezdash.order error="ezdash.order: must be an integer"` | The label value is invalid. Fix it on the container. |
-| `... error="ezdash.titel: unknown key"` | A misspelled key. The valid keys are in the table above. |
-| `... error="ezdash.check: must be http, none, http(s)://... or tcp://host:port"` | Fix the check value. `http` also needs an href. |
+| `discovery skipped object provider=docker object="container web" key=ezdash.order error="must be an integer"` | The label value is invalid. Fix it on the container. |
+| `... key=ezdash.titel error="unknown key"` | A misspelled key. The valid keys are in the table above. |
+| `... key=ezdash.check error="must be http, none, http(s)://... or tcp://host:port"` | Fix the check value. `http` also needs an href. |
 | `discovery: container web: skipped: duplicate id "x" (used by ...)` | Two objects claim the same id. Set a unique `ezdash.id` on one. |
 | `discovery: ingress media/x: skipped: namespace "x" is not in discovery.kubernetes.namespaces` | The object lives outside the configured namespaces. |
 | `discovery: ingress media/x: skipped: param "api_key": secret EZDASH_SECRET_X is not in discovery.secrets.allow` | List the secret under `discovery.secrets.allow` with the hosts it may go to. |

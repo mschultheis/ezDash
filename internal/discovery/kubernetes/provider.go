@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-	"strings"
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/discovery"
@@ -181,12 +180,8 @@ func (p *Provider) tile(k kindSpec, o object) (config.DiscoveredTile, *config.Di
 	}
 	t, ok, err := discovery.FromLabels(discovery.KubePrefix, m.Annotations, ref, href, p.compat)
 	if err != nil {
-		msg := err.Error()
-		key, _, _ := strings.Cut(msg, ":")
-		if len(key) > 64 || strings.ContainsAny(key, " \t") || key == msg {
-			key = "" // not a label key: the error text says it all
-		}
-		return t, &config.DiscoveryIssue{Ref: ref, Key: key, Error: msg}, false
+		is := discovery.LabelIssue(ref, err)
+		return t, &is, false
 	}
 	if !ok {
 		return t, nil, false

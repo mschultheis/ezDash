@@ -257,12 +257,18 @@ type ObjectRef struct {
 }
 
 // String is "<kind> <namespace>/<name>", or "<kind> <name>" without a
-// namespace (e.g. "ingress media/jellyfin", "container jellyfin").
+// namespace (e.g. "ingress media/jellyfin", "container jellyfin"). A
+// kind-level ref (no name) reads "ingressroute (all)" or "ingress
+// tools/(all)".
 func (r ObjectRef) String() string {
-	if r.Namespace == "" {
-		return r.Kind + " " + r.Name
+	name := r.Name
+	if name == "" {
+		name = "(all)"
 	}
-	return r.Kind + " " + r.Namespace + "/" + r.Name
+	if r.Namespace == "" {
+		return r.Kind + " " + name
+	}
+	return r.Kind + " " + r.Namespace + "/" + name
 }
 
 // DiscoveredTile is the flat tile record a discovery provider produces from

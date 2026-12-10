@@ -149,12 +149,7 @@ func (p *Provider) List(ctx context.Context) ([]config.DiscoveredTile, []config.
 		ref := config.ObjectRef{Provider: config.ProviderDocker, Kind: "container", Name: n.name}
 		t, ok, err := discovery.FromLabels(discovery.DockerPrefix, n.c.Labels, ref, "", p.compat)
 		if err != nil {
-			msg := err.Error()
-			key, _, _ := strings.Cut(msg, ":")
-			if len(key) > 64 || strings.ContainsAny(key, " \t") || key == msg {
-				key = ""
-			}
-			issues = append(issues, config.DiscoveryIssue{Ref: ref, Key: key, Error: msg})
+			issues = append(issues, discovery.LabelIssue(ref, err))
 			continue
 		}
 		if !ok {
