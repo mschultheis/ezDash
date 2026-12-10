@@ -5,7 +5,8 @@ meta:
   category: network
   icon: unifi
   docs: https://developer.ui.com/
-  verified: docs
+  service_version: "10.6"
+  verified: live
   href: "{{url}}"
   hints:
     not_found: "UniFi OS consoles need the /proxy/network suffix on the url; check the site param."

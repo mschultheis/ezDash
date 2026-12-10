@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: zabbix
   docs: https://www.zabbix.com/documentation/current/en/manual/api
-  verified: docs
+  service_version: "7.0"
+  verified: live
   family: host
   backend: zabbix
   href: "{{url}}"
@@ -16,6 +17,7 @@ params:
   url:   { required: true, description: "Zabbix base URL, e.g. https://zabbix.example.com" }
   token: { required: true, secret: true, description: "API token as a secret reference" }
   host:  { required: true, description: "technical host name in Zabbix" }
+  memory_key: { default: "vm.memory.utilization", description: "RAM item key: vm.memory.utilization (official Linux template) or vm.memory.util (agent key)" }
   title: { default: "{{host}}", description: tile title }
 sources:
   zbx: { type: zabbix, url: "{{url}}", token: "{{token}}" }
@@ -26,5 +28,5 @@ tile:
   sparkline: true
   values:
     - { label: CPU, source: zbx, query: "{{host}}:system.cpu.util", unit: "%", decimals: 0 }
-    - { label: RAM, source: zbx, query: "{{host}}:vm.memory.utilization", unit: "%", decimals: 0 }
+    - { label: RAM, source: zbx, query: "{{host}}:{{memory_key}}", unit: "%", decimals: 0 }
     - { label: Load, source: zbx, query: "{{host}}:system.cpu.load[all,avg1]", decimals: 2 }

@@ -14,9 +14,7 @@ Family `interfaces`, backend `zabbix`. Link state, traffic and input errors of o
   - `<host>:net.if.in["<interface>",errors]`
 - Sparkline: the tile has `sparkline: true`, so the same queries run as range
   queries for the graph (no separate `series`).
-- Verification: `docs`. Item keys come from the Zabbix "Linux by Zabbix agent" template; the link state key is the least certain one. Checked 2026-12-10. The tests serve fixtures and
-  compare the exact queries sent, including one range query; no live server was
-  queried.
+- Verification: `live` (`meta.verified`), against Zabbix 7.0.32, Linux agents, 2026-12-10.
 
 ```yaml
 - template: interfaces-zabbix

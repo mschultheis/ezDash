@@ -5,7 +5,8 @@ meta:
   category: home
   icon: home-assistant
   docs: https://developers.home-assistant.io/docs/api/rest/
-  verified: docs
+  service_version: "2026.12"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "Create a long-lived access token on your profile page (Security) and use it as the token."

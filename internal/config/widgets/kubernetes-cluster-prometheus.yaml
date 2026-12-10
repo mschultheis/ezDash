@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: kubernetes
   docs: https://github.com/kubernetes/kube-state-metrics/tree/main/docs
-  verified: docs
+  service_version: "2.19"
+  verified: live
   family: kubernetes-cluster
   backend: prometheus
   hints:

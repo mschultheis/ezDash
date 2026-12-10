@@ -5,7 +5,8 @@ meta:
   category: network
   icon: mikrotik
   docs: https://github.com/akpw/mktxp
-  verified: docs
+  service_version: "2.1"
+  verified: live
   hints:
     no_value: "No mktxp_* series with this routerboard_name: check the router param and that mktxp is scraped."
 params:
