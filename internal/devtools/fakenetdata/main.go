@@ -34,6 +34,9 @@ var charts = map[string]chart{
 	"net.eth0":    {dims: []dim{{"received", 30000, 20000, false}, {"sent", 8000, 5000, true}}},
 }
 
+// maxPoints caps the rows of one data response (Netdata does the same).
+const maxPoints int64 = 11000
+
 func (d dim) at(chartID string, t float64) float64 {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(chartID + "/" + d.name))
@@ -142,13 +145,16 @@ func handleData(w http.ResponseWriter, r *http.Request) {
 		text(w, http.StatusBadRequest, "invalid after/before/points")
 		return
 	}
-	if points > 11000 {
-		points = 11000
+	if points > maxPoints {
+		points = maxPoints
 	}
 	step := (before - after) / points
 	if step < 1 {
 		step = 1
 		points = before - after
+	}
+	if points > maxPoints {
+		points = maxPoints
 	}
 	opts := "," + q.Get("options") + ","
 	abs, pct := strings.Contains(opts, ",abs,"), strings.Contains(opts, ",percentage,")
