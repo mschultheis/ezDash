@@ -1,0 +1,50 @@
+ezdash_template: 1
+description: CPU, RAM and load of a host monitored by Telegraf (inputs.cpu, mem, system), from InfluxDB via InfluxQL
+meta:
+  name: Host (InfluxDB)
+  category: infrastructure
+  icon: influxdb
+  docs: https://github.com/influxdata/telegraf/tree/master/plugins/inputs/system
+  verified: docs
+  family: host
+  backend: influx
+  hints:
+    auth: "InfluxDB wants a token (v2/v3) or credentials: set the token param, or use a sources.yaml influxdb source with basic_auth."
+    no_value: "No cpu, mem or system points for this host: check the host param (the host tag), the database param (default telegraf) and that Telegraf runs inputs.cpu, inputs.mem and inputs.system."
+params:
+  url:      { required: true, description: "InfluxDB base URL, e.g. http://influxdb.home.example:8086" }
+  token:    { secret: true, default: "", description: "optional token as a secret reference (Authorization: Token)" }
+  host:     { required: true, description: "value of the host tag Telegraf writes, e.g. nas01" }
+  database: { default: telegraf, description: "InfluxDB database (v2: a bucket with a DBRP mapping)" }
+  title:    { default: "{{host}}", description: tile title }
+sources:
+  influx: { type: influxdb, url: "{{url}}", token: "{{token}}", database: "{{database}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  size: l
+  sparkline: true
+  values:
+    - label: CPU
+      source: influx
+      unit: "%"
+      decimals: 0
+      query: >-
+        SELECT 100 - mean("usage_idle") FROM "cpu"
+        WHERE "cpu" = 'cpu-total' AND "host" = '{{host}}' AND $timeFilter
+        GROUP BY time($interval)
+    - label: RAM
+      source: influx
+      unit: "%"
+      decimals: 0
+      query: >-
+        SELECT mean("used_percent") FROM "mem"
+        WHERE "host" = '{{host}}' AND $timeFilter
+        GROUP BY time($interval)
+    - label: Load
+      source: influx
+      decimals: 2
+      query: >-
+        SELECT mean("load1") FROM "system"
+        WHERE "host" = '{{host}}' AND $timeFilter
+        GROUP BY time($interval)

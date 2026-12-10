@@ -10,6 +10,7 @@
   import { ago, S } from '../lib/strings'
   import { S5 } from '../lib/strings_m5'
   import { openDetailFromTap } from '../lib/detail'
+  import { SD } from '../lib/discovery'
   import type { TileDef, TileState } from '../lib/types'
 
   interface Props {
@@ -27,8 +28,13 @@
     onopen?: () => void
     /** kiosk: larger figures (--ez-stat-scale) */
     variant?: 'normal' | 'kiosk'
+    /** edit mode, discovered tile: shows the source-object marker and a Pin button */
+    onpin?: () => void
+    /** Pin shown but disabled (a sheet is open or a pin is running) */
+    pinDisabled?: boolean
   }
-  let { tile, state, now, overlay, layout, phone = false, onopen, variant = 'normal' }: Props = $props()
+  let { tile, state, now, overlay, layout, phone = false, onopen, variant = 'normal', onpin, pinDisabled = false }: Props =
+    $props()
 
   function onclick(e: MouseEvent) {
     if (!onopen || !(e.target instanceof Element) || !openDetailFromTap(e.target)) return
@@ -72,6 +78,7 @@
   <TileHeader
     title={tile.title}
     icon={tile.icon}
+    iconColor={tile.icon_color}
     href={tile.href}
     status={state?.status ?? 'unknown'}
     {age}
@@ -96,6 +103,22 @@
   </div>
   {#if offPhone}<span class="off-hint">{S5.hiddenOnPhone}</span>{/if}
   {@render overlay?.()}
+  {#if tile.discovered && onpin}
+    <div class="disc">
+      <button
+        type="button"
+        class="pin"
+        disabled={pinDisabled}
+        title={SD.pinTitle(tile.title)}
+        aria-label={SD.pinTitle(tile.title)}
+        onclick={(e) => {
+          e.stopPropagation()
+          onpin()
+        }}>{SD.pin}</button
+      >
+      <span class="marker" title={SD.marker(tile.discovered)}>{SD.marker(tile.discovered)}</span>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -157,6 +180,52 @@
   }
   .off-phone {
     opacity: 0.5;
+  }
+  /* Edit mode, discovered tile: not editable in place, only pinnable. */
+  .disc {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: 1px dashed var(--ez-accent);
+    border-radius: var(--ez-radius);
+    pointer-events: none;
+  }
+  .disc .pin {
+    pointer-events: auto;
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font: inherit;
+    font-size: 11px;
+    color: var(--ez-text);
+    background: var(--ez-tile);
+    border: 1px solid var(--ez-line);
+    border-radius: var(--ez-radius);
+    min-height: 28px;
+    padding: 0 8px;
+    cursor: pointer;
+  }
+  .disc .pin:disabled {
+    color: var(--ez-muted);
+    cursor: default;
+  }
+  .disc .marker {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: 2px;
+    font-size: 11px;
+    color: var(--ez-muted);
+    background: var(--ez-tile);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (pointer: coarse) {
+    .disc .pin {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
   .off-hint {
     position: absolute;

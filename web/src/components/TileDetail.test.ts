@@ -72,6 +72,27 @@ test('renders a modal dialog with open link, values and check latency', () => {
   unmount(app)
 })
 
+test('a link tile with platform health shows its status detail, not a latency', () => {
+  const { app, dialog } = open({
+    tile: { ...tile, widget: 'link', check: true },
+    state: {
+      ...state,
+      status: 'error',
+      values: [],
+      check: { up: false, latencyMs: 0, status: 'error', detail: 'docker: unhealthy (since 3 min)' },
+    },
+  })
+  expect(dialog.textContent).toContain('docker: unhealthy (since 3 min)')
+  expect(dialog.textContent).not.toContain(S5.latency)
+  unmount(app)
+})
+
+test('shows the description of a discovered tile', () => {
+  const { app, dialog } = open({ tile: { ...tile, description: 'Movies and shows' } })
+  expect(dialog.querySelector('.desc')?.textContent).toBe('Movies and shows')
+  unmount(app)
+})
+
 test('Esc closes', () => {
   const { app, onclose } = open()
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))

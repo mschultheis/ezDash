@@ -597,3 +597,35 @@ pages:
                 query: 'sum(container_memory_working_set_bytes{namespace="forgejo-runner",container!=""})'
                 unit: bbytes
                 decimals: 0
+
+      # ------------------------------------------------------------------
+      # Further integrations (docs/integrations/index.md). The URLs are
+      # documentation addresses; replace them and set the secrets.
+      # ------------------------------------------------------------------
+      - name: More integrations
+        show_title: true
+        tiles:
+          - id: traefik
+            template: traefik
+            params:
+              url: http://traefik.traefik.svc:8080
+              title: Traefik
+
+          - id: proxmox
+            template: proxmox
+            params:
+              url: https://pve.home.example:8006
+              token_id: monitor@pve!ezdash
+              token_secret: ${EZDASH_SECRET_PVE_TOKEN}
+
+          - id: jellyfin
+            template: jellyfin
+            params:
+              url: http://jellyfin.media.svc:8096
+              api_key: ${EZDASH_SECRET_JELLYFIN_KEY}
+
+          - id: uptime-kuma
+            template: uptime-kuma
+            params:
+              url: http://kuma.tools.svc:3001
+              api_key: ${EZDASH_SECRET_KUMA_KEY}

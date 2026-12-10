@@ -1,5 +1,15 @@
 ezdash_template: 1
 description: Application sync and health counts of an Argo CD server
+meta:
+  name: Argo CD
+  category: infrastructure
+  icon: argo-cd
+  docs: https://argo-cd.readthedocs.io/en/stable/developer-guide/api-docs/
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "Create a token for a local account with the policy applications, get (argocd account generate-token)."
+    forbidden: "The account needs applications, get, */*, allow."
 params:
   url:   { required: true, description: "Argo CD base URL, e.g. https://argocd.example.com" }
   token: { required: true, secret: true, description: "API token (read-only account with applications, get) as a secret reference" }

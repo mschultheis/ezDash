@@ -41,9 +41,14 @@ type tplSource struct {
 	Timeout string            `yaml:"timeout"`
 	Token   string            `yaml:"token"`
 	// http only.
-	Method      string `yaml:"method"`
-	Body        string `yaml:"body"`
-	InsecureTLS bool   `yaml:"insecure_tls"`
+	BasicAuth   *BasicAuth `yaml:"basic_auth"`
+	Login       *rawLogin  `yaml:"login"`
+	Method      string     `yaml:"method"`
+	Body        string     `yaml:"body"`
+	InsecureTLS bool       `yaml:"insecure_tls"`
+	Format      string     `yaml:"format"`
+	// influxdb only.
+	Database string `yaml:"database"`
 }
 
 // tplTile is rawTile without id, template and params.
@@ -68,6 +73,7 @@ type template struct {
 	Description string               `yaml:"description"`
 	Params      map[string]tplParam  `yaml:"params"`
 	Sources     map[string]tplSource `yaml:"sources"`
+	Meta        tplMeta              `yaml:"meta"`
 	Tile        tplTile              `yaml:"tile"`
 }
 
@@ -124,18 +130,25 @@ func parseTemplate(data []byte) (*template, error) {
 			return nil, fmt.Errorf("params.%s: required and default are mutually exclusive", n)
 		}
 	}
+	if err := checkMeta(t.Meta); err != nil {
+		return nil, err
+	}
 	if err := checkTemplateText(&t); err != nil {
 		return nil, err
 	}
 	if err := checkHostHeaders(&t); err != nil {
 		return nil, err
 	}
+	if err := checkLoginPathSecrets(&t); err != nil {
+		return nil, err
+	}
 	return &t, nil
 }
 
 // tplField is one literal string of a template file, with its path for
-// error messages. inSource marks a source's url, token, header value or
-// body: the only places a secret param may be inserted.
+// error messages. inSource marks a source's url, token, header value, body,
+// basic_auth field or login path/body/header value: the only places a secret
+// param may be inserted.
 type tplField struct {
 	path     string
 	value    string
@@ -157,7 +170,7 @@ func checkTemplateText(t *template) error {
 		}
 		for _, m := range placeholderRe.FindAllStringSubmatch(f.value, -1) {
 			if p, ok := t.Params[m[1]]; ok && p.Secret {
-				return fmt.Errorf("%s: param %q is secret and may only be used in sources (token, headers, url, body)", f.path, m[1])
+				return fmt.Errorf("%s: param %q is secret and may only be used in sources (url, token, headers, body, basic_auth, login)", f.path, m[1])
 			}
 		}
 	}
@@ -206,7 +219,13 @@ func templateFields(t *template) []tplField {
 			add(pre+"headers."+h, s.Headers[h], true)
 		}
 		add(pre+"method", s.Method, false)
+		add(pre+"database", s.Database, false)
 		add(pre+"body", s.Body, true)
+		if s.BasicAuth != nil {
+			add(pre+"basic_auth.user", s.BasicAuth.User, true)
+			add(pre+"basic_auth.password", s.BasicAuth.Password, true)
+		}
+		fields = append(fields, loginFields(pre+"login.", s.Login)...)
 	}
 	tt := t.Tile
 	for _, f := range []struct{ n, v string }{
@@ -218,6 +237,8 @@ func templateFields(t *template) []tplField {
 	if tt.Check != nil {
 		add("tile.check.http", tt.Check.HTTP, false)
 		add("tile.check.tcp", tt.Check.TCP, false)
+		add("tile.check.docker", tt.Check.Docker, false)
+		add("tile.check.kubernetes", tt.Check.Kubernetes, false)
 	}
 	for _, l := range []struct {
 		n  string
@@ -232,7 +253,7 @@ func templateFields(t *template) []tplField {
 			add(pre+"when", b.When, false)
 		}
 	}
-	return fields
+	return append(fields, metaFields(t.Meta)...)
 }
 
 // expandTemplate turns a tile that uses `template:` into an ordinary rawTile
@@ -286,10 +307,18 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	for _, ln := range sortedKeys(t.Sources) {
 		ts := t.Sources[ln]
 		s := tplSource{Type: sub(ts.Type), URL: sub(ts.URL), Timeout: sub(ts.Timeout), Token: sub(ts.Token),
-			Method: sub(ts.Method), Body: sub(ts.Body), InsecureTLS: ts.InsecureTLS}
+			Method: sub(ts.Method), Body: sub(ts.Body), Format: sub(ts.Format), InsecureTLS: ts.InsecureTLS,
+			Database: sub(ts.Database)}
+		if ts.BasicAuth != nil {
+			s.BasicAuth = &BasicAuth{User: sub(ts.BasicAuth.User), Password: sub(ts.BasicAuth.Password)}
+		}
+		s.Login = substLogin(ts.Login, sub, vals)
 		if ts.Headers != nil {
 			s.Headers = make(map[string]string, len(ts.Headers))
 			for h, v := range ts.Headers {
+				if emptyParamRef(v, vals) {
+					continue
+				}
 				s.Headers[h] = sub(v)
 			}
 		}
@@ -315,9 +344,24 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 	out := rawTile{ID: rt.ID, Title: sub(tt.Title), Icon: sub(tt.Icon), Href: sub(tt.Href),
 		Widget: tt.Widget, Size: sub(tt.Size), Sparkline: tt.Sparkline,
 		Range: sub(tt.Range), Interval: sub(tt.Interval),
-		Mobile: rt.Mobile, Keywords: rt.Keywords}
-	if tt.Check != nil {
-		out.Check = &Check{HTTP: sub(tt.Check.HTTP), TCP: sub(tt.Check.TCP)}
+		Mobile: rt.Mobile, Keywords: rt.Keywords, Template: name, IconColor: rt.IconColor}
+	// meta.href and meta.check only fill what the tile leaves empty.
+	if out.Href == "" {
+		out.Href = sub(t.Meta.Href)
+	}
+	check := tt.Check
+	if check == nil {
+		check = t.Meta.Check
+	}
+	if check != nil {
+		out.Check = &Check{HTTP: sub(check.HTTP), TCP: sub(check.TCP),
+			Docker: sub(check.Docker), Kubernetes: sub(check.Kubernetes)}
+	}
+	if len(t.Meta.Hints) > 0 {
+		out.Hints = make(map[string]string, len(t.Meta.Hints))
+		for k, v := range t.Meta.Hints {
+			out.Hints[k] = sub(v)
+		}
 	}
 	bind := func(in []tplBinding) []rawBinding {
 		var res []rawBinding
@@ -403,6 +447,18 @@ func paramValues(t *template, given map[string]string, r secrets.Resolver) (map[
 	return vals, nil
 }
 
+// emptyParamRef reports whether s references a param whose value is empty.
+// A header that does so is left out of the source, so an unset optional
+// secret does not send a bare "Authorization:" or "Bearer " header.
+func emptyParamRef(s string, vals map[string]string) bool {
+	for _, m := range placeholderRe.FindAllStringSubmatch(s, -1) {
+		if v, ok := vals[m[1]]; ok && v == "" {
+			return true
+		}
+	}
+	return false
+}
+
 // substitute replaces every {{name}} in s in a single pass; inserted values
 // are not scanned again.
 func substitute(s string, vals map[string]string) (string, error) {
@@ -447,6 +503,16 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	if err := checkToken(s.Token, r); err != nil {
 		return SourceConfig{}, fmt.Errorf("token: %w", err)
 	}
+	if err := checkBasicAuth(s.Type, s.BasicAuth, s.Headers, r); err != nil {
+		return SourceConfig{}, err
+	}
+	login, err := buildLogin(s.Type, s.Login, r)
+	if err != nil {
+		return SourceConfig{}, err
+	}
+	if err := checkDatabase(s.Type, s.Database); err != nil {
+		return SourceConfig{}, err
+	}
 	httpOpts, err := implicitHTTP(s, r)
 	if err != nil {
 		return SourceConfig{}, err
@@ -461,9 +527,14 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 		fmt.Fprintf(h, "|%s=%s", k, s.Headers[k])
 	}
 	hashHTTP(h, s)
+	hashBasicAuth(h, s)
+	if s.Database != "" {
+		fmt.Fprintf(h, "|database=%s", s.Database)
+	}
+	hashLogin(h, s.Login)
 	name := fmt.Sprintf("tpl:%s:%s:%08x", tpl, local, h.Sum64()>>32)
 	return SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
-		HTTP: httpOpts}, nil
+		HTTP: httpOpts, BasicAuth: s.BasicAuth, Login: login, Database: s.Database}, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

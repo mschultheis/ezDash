@@ -69,3 +69,24 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "ezdash.dataClaimName" -}}
 {{- .Values.persistence.data.existingClaim | default (printf "%s-data" (include "ezdash.fullname" .)) }}
 {{- end }}
+
+{{/* The token is mounted when asked for or when Kubernetes discovery needs it. */}}
+{{- define "ezdash.automountToken" -}}
+{{- or .Values.serviceAccount.automountServiceAccountToken .Values.discovery.kubernetes.enabled -}}
+{{- end }}
+
+{{/* Read-only discovery rules, identical to deploy/kubernetes/discovery-rbac.yaml. */}}
+{{- define "ezdash.discoveryRules" -}}
+- apiGroups: [networking.k8s.io]
+  resources: [ingresses]
+  verbs: [get, list]
+- apiGroups: [traefik.io]
+  resources: [ingressroutes]
+  verbs: [get, list]
+- apiGroups: [""]
+  resources: [services]
+  verbs: [get, list]
+- apiGroups: [discovery.k8s.io]
+  resources: [endpointslices]
+  verbs: [get, list]
+{{- end }}

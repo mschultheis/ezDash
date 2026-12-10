@@ -1,0 +1,4 @@
+discovery:
+  kubernetes:
+    enabled: true
+    namespaces: [media, monitoring]

@@ -1,0 +1,27 @@
+ezdash_template: 1
+description: Version and liveness of a Vaultwarden server, from its unauthenticated endpoints (no admin token)
+meta:
+  name: Vaultwarden
+  category: security
+  icon: vaultwarden
+  docs: https://github.com/dani-garcia/vaultwarden/wiki
+  verified: source
+  href: "{{url}}"
+  check: { http: "{{url}}/alive" }
+  hints:
+    not_found: "This is not Vaultwarden, or it is an old version without /api/version: check the URL (include a sub path if it runs below one)."
+    format: "The URL points to something that is not Vaultwarden (a login page or proxy error page)."
+params:
+  url:   { required: true, description: "Vaultwarden base URL, e.g. https://vault.home.example" }
+  title: { default: "Vaultwarden", description: tile title }
+sources:
+  vw:
+    type: http
+    url: "{{url}}"
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x1
+  values:
+    - { label: Version, source: vw, query: "/api/version $" }
+    - { label: Server time, source: vw, query: "/alive $" }

@@ -1,0 +1,33 @@
+ezdash_template: 1
+description: Nodes ready, running and failing pods, CPU and RAM of a Kubernetes cluster, from kube-state-metrics and node_exporter in Prometheus
+meta:
+  name: Kubernetes cluster (Prometheus)
+  category: infrastructure
+  icon: kubernetes
+  docs: https://github.com/kubernetes/kube-state-metrics/tree/main/docs
+  verified: docs
+  family: kubernetes-cluster
+  backend: prometheus
+  hints:
+    auth: "The Prometheus-compatible server wants a bearer token: set the token param."
+    no_value: "The metrics are missing: the server needs kube-state-metrics (kube_node_*, kube_pod_*) and node_exporter (node_cpu_*, node_memory_*)."
+params:
+  url:   { required: true, description: "Prometheus-compatible base URL, e.g. http://vmsingle.monitoring.svc:8428" }
+  token: { secret: true, default: "", description: "optional bearer token as a secret reference" }
+  title: { default: "Kubernetes", description: tile title }
+sources:
+  prom:
+    type: prometheus
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  sparkline: true
+  values:
+    - { label: Nodes ready, source: prom, query: 'sum(kube_node_status_condition{condition="Ready",status="true"})', decimals: 0 }
+    - { label: Pods running, source: prom, query: 'sum(kube_pod_status_phase{phase="Running"})', decimals: 0 }
+    - { label: Pods failed, source: prom, query: 'sum(kube_pod_status_phase{phase=~"Failed|Unknown"}) or vector(0)', decimals: 0, crit: 0 }
+    - { label: CPU, source: prom, query: '100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))', unit: "%", decimals: 0, warn: 80, crit: 90, max: 100 }
+    - { label: RAM, source: prom, query: '100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))', unit: "%", decimals: 0, warn: 85, crit: 95, max: 100 }

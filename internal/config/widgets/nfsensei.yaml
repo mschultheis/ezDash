@@ -1,5 +1,14 @@
 ezdash_template: 1
 description: Version, CPU, RAM and gateway status of an nfSensei firewall via its REST API (field names unverified)
+meta:
+  name: nfSensei REST
+  category: network
+  icon: ""
+  docs: https://mschultheis.github.io/ezDash/integrations/nfsensei/
+  verified: docs
+  href: "{{url}}"
+  hints:
+    not_found: "The field names are unverified guesses: override the *_query params."
 params:
   url:           { required: true, description: "nfSensei base URL, e.g. https://192.0.2.1" }
   key:           { required: true, secret: true, description: "API key (Settings, API Keys) as a secret reference" }

@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public body: unknown,
+    /** Retry-After of the answer in seconds (429) */
+    public retryAfter?: number,
   ) {
     super(
       body && typeof (body as { error?: unknown }).error === 'string'
@@ -163,7 +165,8 @@ export async function apiSend<T>(method: string, url: string, body?: unknown, re
       await getMe()
       return apiSend<T>(method, url, body, true)
     }
-    throw new ApiError(res.status, b)
+    const ra = Number(res.headers.get('Retry-After'))
+    throw new ApiError(res.status, b, Number.isFinite(ra) && ra > 0 ? ra : undefined)
   }
   if (res.status === 204) return undefined as T
   return (await readBody(res)) as T

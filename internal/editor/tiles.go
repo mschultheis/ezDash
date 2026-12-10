@@ -278,6 +278,87 @@ func InsertTile(doc []byte, at Pos, tile map[string]any) ([]byte, error) {
 	return p.finish(out)
 }
 
+// AppendTileNamed appends tile to the end of the group named group on the
+// page named page ("" = the first page). A missing page is added at the end
+// of pages and a missing group at the end of the page (with show_title),
+// the placement rule of discovered tiles (spec §6.2): pinning a discovered
+// tile puts it where discovery placed it.
+func AppendTileNamed(doc []byte, page, group string, tile map[string]any) ([]byte, error) {
+	if group == "" {
+		return nil, fmt.Errorf("group name required: %w", ErrPosition)
+	}
+	p, err := parseDoc(doc)
+	if err != nil {
+		return nil, err
+	}
+	pages := seqOf(p.top, "pages")
+	pi := -1
+	if pages != nil {
+		for i, pg := range pages.Content {
+			if page == "" || nameOf(pg) == page {
+				pi = i
+				break
+			}
+		}
+	}
+	if pi >= 0 {
+		if groups := seqOf(pages.Content[pi], "groups"); groups != nil {
+			for gi, g := range groups.Content {
+				if nameOf(g) == group {
+					return InsertTile(doc, Pos{pi, gi, -1}, tile)
+				}
+			}
+		}
+	}
+	// A new group (and page): structural change, the document is
+	// re-encoded (comments are kept by the encoder).
+	if p.top == nil || p.commentsOnly {
+		return nil, fmt.Errorf("dashboard.yaml has no pages: %w", ErrPosition)
+	}
+	g := toNode(map[string]any{"name": group, "show_title": true, "tiles": []any{normalizeMap(tile)}})
+	switch {
+	case pi >= 0:
+		pg := pages.Content[pi]
+		if groups := seqOf(pg, "groups"); groups != nil {
+			groups.Content = append(groups.Content, g)
+			groups.Style &^= yaml.FlowStyle
+		} else {
+			setKey(pg, "groups", &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{g}})
+		}
+	default:
+		if page == "" {
+			page = "Discovered"
+		}
+		pg := toNode(map[string]any{"name": page})
+		pg.Content = append(pg.Content, scalarNode("groups"),
+			&yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{g}})
+		if pages != nil {
+			pages.Content = append(pages.Content, pg)
+			pages.Style &^= yaml.FlowStyle
+		} else {
+			setKey(p.top, "pages", &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{pg}})
+		}
+	}
+	return p.finish(nil)
+}
+
+// nameOf is the scalar name: of a page or group mapping.
+func nameOf(m *yaml.Node) string {
+	if _, v, _ := mapLookup(m, "name"); v != nil && v.Kind == yaml.ScalarNode {
+		return v.Value
+	}
+	return ""
+}
+
+// setKey sets key of mapping m to v, replacing a value of another kind.
+func setKey(m *yaml.Node, key string, v *yaml.Node) {
+	if _, _, i := mapLookup(m, key); i >= 0 {
+		m.Content[i+1] = v
+		return
+	}
+	m.Content = append(m.Content, scalarNode(key), v)
+}
+
 // DeleteTile removes the tile with id together with its own comments.
 func DeleteTile(doc []byte, id string) ([]byte, error) {
 	p, r, err := findForEdit(doc, id)

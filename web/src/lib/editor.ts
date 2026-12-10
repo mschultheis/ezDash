@@ -95,9 +95,35 @@ export const getTile = (id: string) => call<TileDoc>('GET', `${E}/tiles/${enc(id
 /** tile is the full tile object: missing keys are removed from the YAML. */
 export const putTile = (id: string, tile: TileObj, version: string) => call<Written>('PUT', `${E}/tiles/${enc(id)}`, { tile, version }, [D, version])
 export const createTile = (pos: Pos, tile: TileObj, version: string) => call<Written>('POST', `${E}/tiles`, { pos, tile, version }, [D, version])
+/** Appends to the end of the named group, adding group and page if missing (Pin). */
+export const appendTile = (at: { page: string; group: string }, tile: TileObj, version: string) =>
+  call<Written>('POST', `${E}/tiles`, { at, tile, version }, [D, version])
 /** pos.index is relative to the list after removing the tile. */
 export const moveTile = (id: string, pos: Pos, version: string) => call<Written>('POST', `${E}/tiles/${enc(id)}/move`, { pos, version }, [D, version])
 export const deleteTile = (id: string, version: string) => call<Written>('DELETE', `${E}/tiles/${enc(id)}?version=${enc(version)}`, undefined, [D, version])
+
+/** One step of a test run (server: source.TraceStep); every string is secret-free. */
+export interface TraceStep {
+  kind: 'login' | 'request' | 'value'
+  method?: string
+  path?: string
+  status?: number
+  duration_ms: number
+  content_type?: string
+  label?: string
+  result?: string
+  error_class?: string
+  error?: string
+  body?: string
+}
+
+/**
+ * Runs the queries of a tile once without saving it. A 400 (the tile does
+ * not load) or 429 (rate limit, retryAfter set) rejects with an ApiError whose message is the
+ * server's text.
+ */
+/** The integration's own hints by error class come with the steps. */
+export const testTile = (tile: TileObj) => call<{ steps: TraceStep[]; hints?: Record<string, string> }>('POST', `${E}/test`, { tile })
 
 export const listSources = () => call<{ names: string[]; version: string }>('GET', `${E}/sources`)
 export const getSource = (name: string) => call<{ source: TileObj; version: string }>('GET', `${E}/sources/${enc(name)}`)

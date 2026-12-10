@@ -11,17 +11,19 @@ open when you need it.
 - [Authentication and editor](auth-and-editor.md): proxy headers, built-in login, roles, editing, rollback, JSON schema
 - [Mobile, search and offline](mobile.md): compact phone view, `mobile:` per tile, `keywords:`, PWA
 - [Kiosk](kiosk.md): rack and wall displays, profiles, kiosk tokens, touch operation
-- [Theming](theming.md): built-in themes, theme files, `custom.css`
+- [Theming](theming.md): built-in themes, theme files, `custom.css`, icons
 
 ## Data
 
 - Sources: [Prometheus / VictoriaMetrics](sources/prometheus.md),
   [Zabbix](sources/zabbix.md), [Netdata](sources/netdata.md),
+  [InfluxDB](sources/influxdb.md),
   [HTTP / JSON](sources/http.md), [Script](sources/script.md)
 - [JSONPath subset](sources/jsonpath.md) used by the `http` source
 - [`list` widget](widgets/list.md)
 - [Widget templates](widget-templates.md): reusable tiles with parameters
-- [Integrations](integrations/index.md): built-in templates for Argo CD, Home Assistant, UniFi, Longhorn and more
+- [Integrations](integrations/index.md): ready-made tiles for Proxmox, Jellyfin, Pi-hole, Argo CD, Home Assistant, UniFi and more; [write your own](integrations/custom.md)
+- [Discovery](discovery.md): tiles from Docker labels and Kubernetes annotations, with container and Service health
 - [History](history.md): the on-disk time-series store behind graphs
 
 ## Running and developing

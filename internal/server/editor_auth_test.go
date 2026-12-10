@@ -35,6 +35,8 @@ var editorRoutes = [][3]string{
 	{"GET", "/api/editor/history/dashboard.yaml", ""},
 	{"GET", "/api/editor/history/dashboard.yaml/20260101T000000.000000000Z-0000000000000000", ""},
 	{"POST", "/api/editor/history/dashboard.yaml/20260101T000000.000000000Z-0000000000000000/restore", `{"version":"x"}`},
+	{"GET", "/api/editor/integrations", ""},
+	{"POST", "/api/editor/test", `{"tile":{"widget":"link","title":"x","href":"https://home.example"}}`},
 	{"GET", "/api/editor/unknown", ""},
 }
 
@@ -189,4 +191,43 @@ func TestEditorFileNameTraversal(t *testing.T) {
 		w := serve(h, "GET", p, c, "")
 		testutil.Require(t, w.Code == 404 || w.Code == 301 || w.Code == 307, p, " -> ", w.Code)
 	}
+}
+
+func TestTestEndpointViewerForbidden(t *testing.T) {
+	h, _ := newEditorServer(t, loginAuth(false))
+	for _, target := range []string{"/api/editor/test", "/api/editor/integrations"} {
+		method, body := "POST", `{"tile":{"widget":"link","title":"x","href":"https://home.example"}}`
+		if target == "/api/editor/integrations" {
+			method, body = "GET", ""
+		}
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		r.RemoteAddr = "10.1.1.1:1"
+		r.Header.Set("Remote-User", "bob") // a viewer, not an editor
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		testutil.Eq(t, w.Code, http.StatusForbidden)
+		testutil.Require(t, !strings.Contains(w.Body.String(), "steps"), w.Body.String())
+	}
+
+	// The editor gets the steps (a link tile has no values: no steps).
+	c := loginCookie(t, h)
+	w := serve(h, "POST", "/api/editor/test", c, `{"tile":{"widget":"link","title":"x","href":"https://home.example"}}`,
+		"X-CSRF-Token", csrfToken(t, h, c))
+	testutil.Eq(t, w.Code, 200)
+	testutil.Eq(t, strings.TrimSpace(w.Body.String()), `{"steps":[]}`)
+}
+
+func TestTestEndpointKioskForbidden(t *testing.T) {
+	h, _, _ := kioskServer(t, loginAuth(false), nil)
+	ed := loginCookie(t, h)
+	ct := createToken(t, h, ed, csrfToken(t, h, ed), `{"name":"Rack","profile":"rack"}`)
+	w := serve(h, "POST", "/api/kiosk/session", nil, `{"token":"`+ct.Token+`"}`)
+	testutil.Eq(t, w.Code, 204)
+	kc := kioskCookieFrom(t, w)
+	testutil.Eq(t, serve(h, "GET", "/api/editor/integrations", kc, "").Code, http.StatusForbidden)
+	w = serve(h, "POST", "/api/editor/test", kc, `{"tile":{"widget":"link","title":"x","href":"https://home.example"}}`,
+		"X-CSRF-Token", csrfToken(t, h, kc))
+	testutil.Eq(t, w.Code, http.StatusForbidden)
+	testutil.Require(t, !strings.Contains(w.Body.String(), "steps"), w.Body.String())
 }

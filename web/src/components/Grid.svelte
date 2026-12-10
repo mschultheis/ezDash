@@ -20,11 +20,27 @@
     ondetail?: (id: string) => void
     onmove?: (id: string, from: Pos, to: Pos) => void
     onresize?: (id: string, w: number, h: number) => void
+    /** edit mode: pin a discovered tile into dashboard.yaml */
+    onpin?: (id: string) => void
+    /** a pin is running: Pin buttons disabled */
+    pinning?: boolean
     /** render phone-hidden tiles normally (search results) */
     showHidden?: boolean
   }
-  let { page, states, editing = false, pageIndex = 0, locked = false, onopen, ondetail, onmove, onresize, showHidden = false }: Props =
-    $props()
+  let {
+    page,
+    states,
+    editing = false,
+    pageIndex = 0,
+    locked = false,
+    onopen,
+    ondetail,
+    onmove,
+    onresize,
+    onpin,
+    pinning = false,
+    showHidden = false,
+  }: Props = $props()
 
   // Stale ages ("vor X min") re-render every 15 s.
   const clock = useNow(15000)
@@ -137,9 +153,12 @@
           layout={ml}
           {phone}
           onopen={!editing && ondetail ? () => ondetail(t.id) : undefined}
+          onpin={editing && t.discovered && onpin ? () => onpin(t.id) : undefined}
+          pinDisabled={locked || pinning}
         >
           {#snippet overlay()}
-            {#if editing && t.id !== NEW_TILE_ID}
+            <!-- Discovered tiles cannot be edited, moved or resized in place (Pin instead). -->
+            {#if editing && t.id !== NEW_TILE_ID && !t.discovered}
               <EditOverlay
                 title={t.title}
                 pos={`${gi}:${ti}`}

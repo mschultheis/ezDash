@@ -72,6 +72,7 @@ nav:
       - History: history.md
   - Integrations:
       - integrations/index.md
+      - Write your own: integrations/custom.md
       - Argo CD: integrations/argocd.md
       - Grafana alerts: integrations/grafana-alerts.md
       - Home Assistant: integrations/home-assistant.md
@@ -83,5 +84,41 @@ nav:
       - Ping and DNS probes: integrations/nfsensei-probes.md
       - MikroTik via mktxp: integrations/mikrotik-mktxp.md
       - FRITZ!Box via fritz_exporter: integrations/fritzbox-exporter.md
+      - Proxmox VE: integrations/proxmox.md
+      - Traefik: integrations/traefik.md
+      - OPNsense: integrations/opnsense.md
+      - Synology DSM: integrations/synology.md
+      - Pi-hole: integrations/pihole.md
+      - AdGuard Home: integrations/adguard.md
+      - Jellyfin: integrations/jellyfin.md
+      - Plex: integrations/plex.md
+      - Uptime Kuma: integrations/uptime-kuma.md
+      - Portainer: integrations/portainer.md
+      - Nextcloud: integrations/nextcloud.md
+      - Immich: integrations/immich.md
+      - Sonarr: integrations/sonarr.md
+      - Radarr: integrations/radarr.md
+      - Paperless-ngx: integrations/paperless.md
+      - TrueNAS: integrations/truenas.md
+      - MikroTik RouterOS: integrations/mikrotik-routeros.md
+      - Vaultwarden: integrations/vaultwarden.md
+      - OpenDTU: integrations/opendtu.md
+      - Dell iDRAC: integrations/idrac.md
+      - InfluxDB health: integrations/influxdb-health.md
+      - Zigbee2MQTT: integrations/zigbee2mqtt.md
+      - Dozzle: integrations/dozzle.md
+      - Cockpit: integrations/cockpit.md
+      - Kubernetes cluster (Prometheus): integrations/kubernetes-cluster-prometheus.md
+      - Kubernetes cluster (InfluxDB): integrations/kubernetes-cluster-influx.md
+      - Host (Zabbix): integrations/zabbix-host.md
+      - Host (Netdata): integrations/netdata-host.md
+      - Host (Prometheus): integrations/host-prometheus.md
+      - Host (InfluxDB): integrations/host-influx.md
+      - Docker containers (Prometheus): integrations/docker-containers-prometheus.md
+      - Docker containers (InfluxDB): integrations/docker-containers-influx.md
+      - Network interface (Prometheus): integrations/interfaces-prometheus.md
+      - Network interface (Zabbix): integrations/interfaces-zabbix.md
+      - Network interface (InfluxDB): integrations/interfaces-influx.md
+  - Discovery: discovery.md
   - Operations: operations.md
   - Development: development.md

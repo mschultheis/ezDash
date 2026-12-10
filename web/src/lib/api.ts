@@ -1,4 +1,5 @@
 import { handleAuthLost } from './auth'
+import { iconPrefs } from './iconprefs.svelte'
 import { offline } from './offline.svelte'
 import { isOfflineResponse } from './pwa'
 import type { Dashboard, RangeResult, TileState } from './types'
@@ -26,7 +27,11 @@ async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
   return (await res.json()) as T
 }
 
-export const getDashboard = (): Promise<Dashboard> => getJSON('/api/dashboard')
+export const getDashboard = async (): Promise<Dashboard> => {
+  const d = await getJSON<Dashboard>('/api/dashboard')
+  iconPrefs.style = d.icon_style === 'brand' ? 'brand' : 'mono'
+  return d
+}
 
 export const getState = (): Promise<TileState[]> => getJSON('/api/state')
 

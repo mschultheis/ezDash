@@ -1,0 +1,30 @@
+ezdash_template: 1
+description: Photos, videos and storage usage of an Immich server from its server statistics
+meta:
+  name: Immich
+  category: media
+  icon: immich
+  docs: https://api.immich.app/endpoints/server/getServerStatistics
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "The API key was rejected or lacks rights: create it as an administrator (Account Settings > API Keys) with the server.statistics permission."
+    forbidden: "Server statistics are admin-only: use an API key owned by an administrator."
+    not_found: "Check the base URL (no /api suffix) and that Immich is v1.118 or newer; older versions used /api/server-info/statistics."
+params:
+  url:     { required: true, description: "Immich base URL without /api, e.g. http://immich.home.example:2283" }
+  api_key: { required: true, secret: true, description: "Immich API key of an administrator as a secret reference" }
+  title:   { default: "Immich", description: tile title }
+sources:
+  immich:
+    type: http
+    url: "{{url}}"
+    headers: { x-api-key: "{{api_key}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Photos, source: immich, query: "/api/server/statistics $.photos", decimals: 0 }
+    - { label: Videos, source: immich, query: "/api/server/statistics $.videos", decimals: 0 }
+    - { label: Storage used, source: immich, query: "/api/server/statistics $.usage", unit: bbytes, decimals: 1 }

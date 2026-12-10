@@ -6,6 +6,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/check"
@@ -20,8 +21,10 @@ const subBuffer = 64
 // Engine holds the tile configuration, the sources and the live tile states.
 // All fields below mu are protected by it.
 type Engine struct {
-	now      func() time.Time
+	now func() time.Time
+	// runCheck runs checks until SetHealth is called (tests replace it).
 	runCheck func(context.Context, config.Check, time.Duration) check.Result
+	health   atomic.Pointer[check.Health] // set by SetHealth
 
 	mu       sync.Mutex
 	sources  map[string]source.Instant
@@ -29,6 +32,7 @@ type Engine struct {
 	order    []string               // tile IDs in config order
 	states   map[string]*TileState
 	lastSent map[string]time.Time // when the last event per tile was sent
+	errSeen  map[string]errSeen   // last logged error per tile
 	subs     map[int]chan TileState
 	nextSub  int
 	changed  chan struct{} // closed by Apply to restart the Run loops
@@ -48,10 +52,27 @@ func New(now func() time.Time) *Engine {
 		tiles:    map[string]config.Tile{},
 		states:   map[string]*TileState{},
 		lastSent: map[string]time.Time{},
+		errSeen:  map[string]errSeen{},
 		subs:     map[int]chan TileState{},
 		changed:  make(chan struct{}),
 	}
 }
+
+// SetHealth makes docker/kubernetes checks read h (the health caches of the
+// enabled discovery providers). It may be called at any time; checks
+// started afterwards use h.
+func (e *Engine) SetHealth(h check.Health) { e.health.Store(&h) }
+
+// check runs c with the health set by SetHealth, or runCheck before that.
+func (e *Engine) check(ctx context.Context, c config.Check, timeout time.Duration) check.Result {
+	if h := e.health.Load(); h != nil {
+		return h.Run(ctx, c, timeout)
+	}
+	return e.runCheck(ctx, c, timeout)
+}
+
+// errSeen is the (class, message) of a tile's last logged error.
+type errSeen struct{ class, msg string }
 
 // Apply swaps sources and tiles. States of tiles whose ID still exists are
 // kept, removed tiles drop their state, new tiles start as unknown. A running
@@ -88,6 +109,11 @@ func (e *Engine) Apply(c *config.Config, sources map[string]source.Instant) {
 			delete(e.lastSent, id)
 		}
 	}
+	for id := range e.errSeen {
+		if _, ok := states[id]; !ok {
+			delete(e.errSeen, id)
+		}
+	}
 	e.states = states
 	close(e.changed)
 	e.changed = make(chan struct{})
@@ -101,6 +127,7 @@ func rebase(old *TileState, t config.Tile) *TileState {
 	s := &TileState{ID: t.ID, Status: StatusUnknown, Values: []ValueState{}}
 	if old != nil {
 		s.Updated, s.Stale, s.Error, s.Check, s.Message = old.Updated, old.Stale, old.Error, old.Check, old.Message
+		s.ErrorClass, s.Hint, s.errSrc = old.ErrorClass, old.Hint, old.errSrc
 	}
 	for i, b := range bindings(t) {
 		v := ValueState{Label: b.Label, Unit: b.Unit, Decimals: b.Decimals, Max: b.Max, bind: i}

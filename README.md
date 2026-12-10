@@ -99,9 +99,14 @@ by the fake sources that `just dev` starts.
 - **Live updates** over Server-Sent Events, plus a built-in **history store**
   so graphs survive restarts and sources without their own history still
   get graphs.
-- **Widget templates:** reusable tiles with parameters. Ready-made ones exist
-  for Argo CD, Home Assistant, Longhorn, UniFi, MikroTik, FRITZ!Box, Grafana
-  alerts, Technitium, Tailscale, Netdata hosts, Zabbix hosts and more.
+- **Integrations:** reusable tiles with parameters. Ready-made ones exist
+  for Proxmox, Jellyfin, Pi-hole, Argo CD, Home Assistant, UniFi, Traefik,
+  Longhorn, MikroTik and many more (see the
+  [catalog](docs/integrations/index.md)), with a catalog and a connection
+  test in the editor.
+- **Discovery:** tiles from Docker labels and Kubernetes annotations
+  (Ingress, Traefik IngressRoute, Service), with the container's or
+  Service's own health as status. See [Discovery](docs/discovery.md).
 - **Authentication:** trusted reverse-proxy headers (oauth2-proxy, Authelia,
   Authentik), a built-in login, or deliberately none (`auth: { mode: none }`).
   Viewers and editors are separate roles.
@@ -179,8 +184,8 @@ Then work through these steps and ask me whenever a choice is mine:
    `docker ps` or `kubectl get ingress -A` first, but only with my OK.
 3. Ask which style I want:
    - lean: per service a tile with name, link and health dot only:
-     { title: Grafana, widget: link, size: s, href: https://grafana.lan,
-       check: { http: https://grafana.lan/api/health } }
+     { title: Grafana, widget: link, size: s, href: https://grafana.home.example,
+       check: { http: https://grafana.home.example/api/health } }
    - detailed: numbers and graphs from Prometheus/VictoriaMetrics, Zabbix,
      Netdata or JSON APIs. Use the ready-made widget templates from
      integrations/index.md for known apps (Argo CD, Home Assistant, UniFi, ...).
@@ -272,6 +277,8 @@ All documentation lives in [`docs/`](docs/README.md) and is published at
 | Config files, tiles, widgets, secrets | [Configuration](docs/configuration.md) |
 | Data sources | [Prometheus](docs/sources/prometheus.md), [Zabbix](docs/sources/zabbix.md), [Netdata](docs/sources/netdata.md), [HTTP](docs/sources/http.md), [Script](docs/sources/script.md), [JSONPath](docs/sources/jsonpath.md) |
 | Reusable tiles | [Widget templates](docs/widget-templates.md), [Integrations](docs/integrations/index.md) |
+| Write, use and contribute an integration | [Write your own integration](docs/integrations/custom.md) |
+| Tiles from Docker labels and Kubernetes annotations | [Discovery](docs/discovery.md) |
 | Sign-in, roles, editor, rollback | [Authentication and editor](docs/auth-and-editor.md) |
 | Phone, kiosk, look | [Mobile](docs/mobile.md), [Kiosk](docs/kiosk.md), [Theming](docs/theming.md) |
 | History store | [History](docs/history.md) |

@@ -219,3 +219,33 @@ test('canOpenTile: never while an editor is open, never the new-tile preview', (
   expect(canOpenTile(NEW_TILE_ID, false)).toBe(false)
   expect(canOpenTile(NEW_TILE_ID, true)).toBe(false)
 })
+
+test('testTile posts the tile and rejects with the server message on 400', async () => {
+  const f = vi
+    .fn()
+    .mockResolvedValueOnce(json(200, { steps: [{ kind: 'request', duration_ms: 3 }] }))
+    .mockResolvedValueOnce(json(400, { error: 'param url: required' }))
+  vi.stubGlobal('fetch', f)
+  const { testTile } = await import('./editor')
+  expect((await testTile({ template: 'x' })).steps).toHaveLength(1)
+  expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ tile: { template: 'x' } })
+  const err = await testTile({ template: 'x' }).catch((e) => e)
+  expect(err).toBeInstanceOf(ApiError)
+  expect(err.message).toBe('param url: required')
+})
+
+test('testTile 429 carries Retry-After', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'too many tests' }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '42' },
+      }),
+    ),
+  )
+  const { testTile } = await import('./editor')
+  const err = await testTile({ template: 'x' }).catch((e) => e)
+  expect(err).toBeInstanceOf(ApiError)
+  expect(err.retryAfter).toBe(42)
+})

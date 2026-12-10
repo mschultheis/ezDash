@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/auth"
+	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/schema"
 	"github.com/mschultheis/ezdash/internal/secrets"
+	"github.com/mschultheis/ezdash/internal/source"
 )
 
 // sourceNameRe is the pattern for names of newly created sources. Existing
@@ -24,8 +26,10 @@ const Prefix = "/api/editor/"
 
 // api serves the editor endpoints over one Store.
 type api struct {
-	st  *Store
-	log *slog.Logger
+	st      *Store
+	log     *slog.Logger
+	build   func(config.SourceConfig) (source.Instant, error) // sources for Test connection
+	limiter *rateLimiter                                      // Test connection, per session
 }
 
 // NewHandler returns the editor API under Prefix. Unclassified internal
@@ -40,7 +44,7 @@ func NewHandler(st *Store, log *slog.Logger, wrap func(http.Handler) http.Handle
 	if log == nil {
 		log = slog.Default()
 	}
-	a := &api{st: st, log: log}
+	a := &api{st: st, log: log, build: defaultBuild(st.r), limiter: newRateLimiter(testRateLimit, testRateWindow)}
 	m := http.NewServeMux()
 	route := func(pattern string, f http.HandlerFunc) { m.Handle(pattern, wrap(noStore(f))) }
 
@@ -60,6 +64,11 @@ func NewHandler(st *Store, log *slog.Logger, wrap func(http.Handler) http.Handle
 	route("GET /api/editor/sources/{name}", a.getSource)
 	route("PUT /api/editor/sources/{name}", a.putSource)
 	route("DELETE /api/editor/sources/{name}", a.deleteSource)
+
+	route("GET /api/editor/discovery", a.getDiscovery)
+
+	route("GET /api/editor/integrations", a.listIntegrations)
+	route("POST /api/editor/test", a.testTile)
 
 	route("GET /api/editor/history/{name}", a.listHistory)
 	route("GET /api/editor/history/{name}/{id}", a.getHistory)
@@ -283,6 +292,10 @@ func (a *api) putTile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if a.st.discoveredID(id) {
+		writeError(w, http.StatusConflict, errDiscoveredTile)
+		return
+	}
 	a.edit(w, r, dashboardFile, body.Version, http.StatusOK, func(doc []byte) ([]byte, error) {
 		return PutTile(doc, id, body.Tile)
 	})
@@ -290,20 +303,28 @@ func (a *api) putTile(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) createTile(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Pos     *posJSON       `json:"pos"`
+		Pos *posJSON `json:"pos"`
+		// At appends to the end of a group by name, creating the group
+		// and page if needed (pinning a discovered tile).
+		At *struct {
+			Page  string `json:"page"`
+			Group string `json:"group"`
+		} `json:"at"`
 		Tile    map[string]any `json:"tile"`
 		Version string         `json:"version"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	if body.Tile == nil || body.Pos == nil {
-		writeError(w, http.StatusBadRequest, "tile or pos missing")
+	if body.Tile == nil || (body.Pos == nil) == (body.At == nil) {
+		writeError(w, http.StatusBadRequest, "tile missing, or not exactly one of pos and at")
 		return
 	}
-	at := Pos{body.Pos.Page, body.Pos.Group, body.Pos.Index}
 	a.edit(w, r, dashboardFile, body.Version, http.StatusCreated, func(doc []byte) ([]byte, error) {
-		return InsertTile(doc, at, body.Tile)
+		if body.At != nil {
+			return AppendTileNamed(doc, body.At.Page, body.At.Group, body.Tile)
+		}
+		return InsertTile(doc, Pos{body.Pos.Page, body.Pos.Group, body.Pos.Index}, body.Tile)
 	})
 }
 
@@ -313,6 +334,10 @@ func (a *api) deleteTile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if a.st.discoveredID(id) {
+		writeError(w, http.StatusConflict, errDiscoveredTile)
+		return
+	}
 	a.edit(w, r, dashboardFile, version, http.StatusOK, func(doc []byte) ([]byte, error) {
 		return DeleteTile(doc, id)
 	})

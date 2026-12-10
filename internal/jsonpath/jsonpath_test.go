@@ -198,3 +198,24 @@ func TestMinMaxUnaffectedByOverflow(t *testing.T) {
 		testutil.Eq(t, got, []Match{{1e308, L()}})
 	}
 }
+
+func TestSingle(t *testing.T) {
+	for expr, want := range map[string]bool{
+		"$.a":                  true,
+		"$.a.b[0]":             true,
+		`$["a"].b`:             true,
+		"$.items[*]":           false,
+		"$.items[*].x":         false,
+		"$.items[?(@.x == 1)]": false,
+		"$.items[*] | count":   false,
+		"$.a | sum":            false,
+	} {
+		e, err := Parse(expr)
+		if err != nil {
+			t.Fatalf("%s: %v", expr, err)
+		}
+		if e.Single() != want {
+			t.Errorf("Single(%q) = %v, want %v", expr, e.Single(), want)
+		}
+	}
+}

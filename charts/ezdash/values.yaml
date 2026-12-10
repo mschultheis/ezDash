@@ -123,12 +123,34 @@ env: []
 #    value: Europe/Berlin
 envFrom: []
 
+# -- Discovery ---------------------------------------------------------------
+# The chart only provides what ezDash needs to read the cluster: read-only RBAC
+# and the mounted ServiceAccount token. The behaviour itself is configured in
+# ezdash.yaml (config.files), so also set `discovery.kubernetes.enabled: true`
+# there (and the same `namespaces` list, if you use one).
+discovery:
+  kubernetes:
+    # Create read-only RBAC (get, list on ingresses, Traefik ingressroutes,
+    # services, endpointslices; no secrets, no watch) and mount the
+    # ServiceAccount token.
+    enabled: false
+    # Create the Role/ClusterRole and bindings. Disable to bring your own.
+    rbac:
+      create: true
+    # Limit discovery to these namespaces: one Role and RoleBinding per
+    # namespace (each must exist) instead of a ClusterRole. Empty: cluster-wide.
+    namespaces: []
+    #  - media
+    #  - monitoring
+
 # -- Pod ----------------------------------------------------------------------
 serviceAccount:
   create: true
   name: ""
   annotations: {}
-  # ezDash does not talk to the Kubernetes API.
+  # ezDash only needs the token for Kubernetes discovery: it is mounted
+  # automatically when discovery.kubernetes.enabled is true. Set this to
+  # true to mount it regardless.
   automountServiceAccountToken: false
 
 podAnnotations: {}
@@ -246,4 +268,5 @@ networkPolicy:
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: monitoring
-  # Egress is not restricted: ezDash queries the sources you configure.
+  # Egress is not restricted: ezDash queries the sources you configure (and
+  # the Kubernetes API when discovery is on), so no egress rule is needed.

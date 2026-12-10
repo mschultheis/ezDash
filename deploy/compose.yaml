@@ -27,7 +27,25 @@ services:
       # path inside the container, e.g. ./secrets/vm_token as
       # ${file:/secrets/vm_token}
       # - ./secrets:/secrets:ro
+    # Docker discovery (labels on other containers become tiles): enable it in
+    # ezdash.yaml with
+    #   discovery: { docker: { enabled: true, endpoint: "tcp://socket-proxy:2375" } }
+    # and start the socket-proxy service below. Mounting the Docker socket into
+    # ezDash directly is root-equivalent on the host; prefer the proxy.
+    # depends_on: [socket-proxy]
     restart: unless-stopped
+
+  # Read-only view of the container list for ezDash discovery. Only
+  # CONTAINERS=1 is enabled; everything else the proxy denies. Not published
+  # on the host: only containers on this compose network can reach it.
+  # socket-proxy:
+  #   image: tecnativa/docker-socket-proxy:latest  # pin a version or digest
+  #   environment:
+  #     CONTAINERS: 1
+  #     POST: 0
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock:ro
+  #   restart: unless-stopped
 
 volumes:
   ezdash-config:

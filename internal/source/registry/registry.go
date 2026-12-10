@@ -3,11 +3,14 @@ package registry
 
 import (
 	"fmt"
+	"io"
+	"sync"
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
 	"github.com/mschultheis/ezdash/internal/source/httpjson"
+	"github.com/mschultheis/ezdash/internal/source/influxdb"
 	"github.com/mschultheis/ezdash/internal/source/netdata"
 	"github.com/mschultheis/ezdash/internal/source/prometheus"
 	"github.com/mschultheis/ezdash/internal/source/script"
@@ -47,7 +50,30 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (source.Instant, error) {
 			return nil, err // avoid a typed-nil interface
 		}
 		return c, nil
+	case "influxdb":
+		c, err := influxdb.New(cfg, r)
+		if err != nil {
+			return nil, err // avoid a typed-nil interface
+		}
+		return c, nil
 	default:
 		return nil, fmt.Errorf("source %q: unknown type %q", cfg.Name, cfg.Type)
 	}
+}
+
+// CloseAll closes every source that implements io.Closer (e.g. an http
+// source with a login ends its session), concurrently, and waits for all.
+// Sources are closed when they are replaced on reload or at shutdown.
+func CloseAll(sources map[string]source.Instant) {
+	var wg sync.WaitGroup
+	for _, s := range sources {
+		if c, ok := s.(io.Closer); ok {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_ = c.Close()
+			}()
+		}
+	}
+	wg.Wait()
 }

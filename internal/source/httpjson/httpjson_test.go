@@ -3,6 +3,8 @@ package httpjson
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -73,9 +75,9 @@ func TestQueryValueAndText(t *testing.T) {
 	testutil.Require(t, err == nil && len(res.Samples) == 1, err)
 	testutil.Eq(t, res.Samples[0].Value == nil, true)
 
-	res, err = c.Query(ctx, "$.missing")
-	testutil.Require(t, err == nil, err)
-	testutil.Eq(t, len(res.Samples), 0)
+	_, err = c.Query(ctx, "$.missing")
+	var se *source.Error
+	testutil.Require(t, errors.As(err, &se) && se.Class == source.ClassNoValue, err)
 
 	s, err := c.Instant(ctx, "$.cpu")
 	testutil.Require(t, err == nil && len(s) == 1, err)
@@ -163,7 +165,7 @@ func TestNoRedirect(t *testing.T) {
 	c := newClient(t, config.SourceConfig{Name: "h", URL: srv.URL}, nil)
 	_, err := c.Query(context.Background(), "$.x")
 	testutil.Require(t, err != nil, "error expected")
-	testutil.Eq(t, err.Error(), "HTTP 302")
+	testutil.Eq(t, err.Error(), "HTTP 302: redirected (not followed)")
 	testutil.Eq(t, hit.Load(), false)
 }
 
@@ -181,7 +183,7 @@ func TestErrorsHideBodyAndSecrets(t *testing.T) {
 	c = newClient(t, config.SourceConfig{Name: "h", URL: srv.URL + "/?k=${EZDASH_SECRET_K}"}, map[string]string{"EZDASH_SECRET_K": "abc"})
 	_, err = c.Query(context.Background(), "$.x")
 	testutil.Require(t, err != nil, "error expected")
-	testutil.Require(t, strings.HasPrefix(err.Error(), "http: "), err)
+	testutil.Require(t, errors.As(err, new(*source.Error)) && err.Error() == "connection refused", err)
 	testutil.Require(t, !strings.Contains(err.Error(), "abc"), err)
 }
 
@@ -190,7 +192,7 @@ func TestTooLargeAndNotJSON(t *testing.T) {
 	c := newClient(t, config.SourceConfig{Name: "h", URL: srv.URL}, nil)
 	_, err := c.Query(context.Background(), "$.x")
 	testutil.Require(t, err != nil, "error expected")
-	testutil.Eq(t, err.Error(), "http: invalid JSON response")
+	testutil.Eq(t, err.Error(), "answer is not JSON (looks like an HTML page)")
 
 	big := serve(t, `{"x":"`+strings.Repeat("a", 5<<20)+`"}`)
 	c = newClient(t, config.SourceConfig{Name: "h", URL: big.URL}, nil)
@@ -288,4 +290,101 @@ func TestLabelsRedacted(t *testing.T) {
 		testutil.Require(t, !strings.Contains(v, "abc"), res.Samples[0].Labels)
 	}
 	testutil.Require(t, len(res.Samples[0].Labels) > 0, "labels expected")
+}
+
+func TestErrorClassesNoSecrets(t *testing.T) {
+	const token = "tok-s3cret-value"
+	status := func(code int) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(code) }
+	}
+	body := func(b string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(b)) }
+	}
+	closed := httptest.NewServer(status(200))
+	closed.Close()
+	cases := []struct {
+		name  string
+		srv   *httptest.Server
+		query string
+		class string
+	}{
+		{"refused", closed, "$.a", source.ClassUnreachable},
+		{"selfsigned", httptest.NewTLSServer(status(200)), "$.a", source.ClassTLS},
+		{"302", httptest.NewServer(status(302)), "$.a", source.ClassRedirect},
+		{"401", httptest.NewServer(status(401)), "$.a", source.ClassAuth},
+		{"403", httptest.NewServer(status(403)), "$.a", source.ClassForbidden},
+		{"404", httptest.NewServer(status(404)), "/api/x?key=" + token + " $.a", source.ClassNotFound},
+		{"html", httptest.NewServer(body("<html>login</html>")), "$.a", source.ClassFormat},
+		{"novalue", httptest.NewServer(body("{}")), "$.a", source.ClassNoValue},
+		{"500", httptest.NewServer(status(500)), "$.a", source.ClassServer},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.name != "refused" {
+				t.Cleanup(tc.srv.Close)
+			}
+			cfg := config.SourceConfig{Name: "h", URL: tc.srv.URL, Headers: map[string]string{"Authorization": "Bearer ${EZDASH_SECRET_T}"}}
+			c := newClient(t, cfg, map[string]string{"EZDASH_SECRET_T": token})
+			_, err := c.Query(context.Background(), tc.query)
+			var se *source.Error
+			testutil.Require(t, errors.As(err, &se), err)
+			testutil.Eq(t, se.Class, tc.class)
+			host := strings.TrimPrefix(strings.TrimPrefix(tc.srv.URL, "https://"), "http://")
+			for _, bad := range []string{host, token, "key=", "127.0.0.1"} {
+				testutil.Require(t, !strings.Contains(err.Error(), bad), bad, err)
+			}
+		})
+	}
+}
+
+func TestEmptyMultiValuedIsNotAnError(t *testing.T) {
+	srv := serve(t, `{"items":[]}`)
+	c := newClient(t, config.SourceConfig{Name: "h", URL: srv.URL}, nil)
+	for _, q := range []string{"$.items[*]", "$.items[?(@.x == 1)]"} {
+		res, err := c.Query(context.Background(), q)
+		testutil.Require(t, err == nil, q, err)
+		testutil.Eq(t, len(res.Samples), 0)
+	}
+	res, err := c.Query(context.Background(), "$.items[*] | count")
+	testutil.Require(t, err == nil && len(res.Samples) == 1 && res.Samples[0].Value != nil, err)
+	testutil.Eq(t, *res.Samples[0].Value, 0.0)
+	_, err = c.Query(context.Background(), "$.missing")
+	var se *source.Error
+	testutil.Require(t, errors.As(err, &se) && se.Class == source.ClassNoValue, err)
+}
+
+func TestEmptyHeaderNotSent(t *testing.T) {
+	var got http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		_, _ = w.Write([]byte(`{"a":1}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := newClient(t, config.SourceConfig{Name: "h", Type: "http", URL: srv.URL,
+		Headers: map[string]string{"Authorization": "  ", "X-Keep": "yes"}}, nil)
+	_, err := c.Instant(context.Background(), "$.a")
+	testutil.Require(t, err == nil, err)
+	_, has := got["Authorization"]
+	testutil.Require(t, !has, "empty Authorization header was sent")
+	testutil.Eq(t, got.Get("X-Keep"), "yes")
+}
+
+func TestPostBodySecretJSONEscaped(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		_, _ = w.Write([]byte(`{"ok":1}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := newClient(t, config.SourceConfig{
+		Name: "h", URL: srv.URL,
+		HTTP: config.HTTPOptions{Method: "POST", Body: `{"k":"${EZDASH_SECRET_B}"}`},
+	}, map[string]string{"EZDASH_SECRET_B": `p"w\x`})
+	_, err := c.Query(context.Background(), "$.ok")
+	testutil.Require(t, err == nil, err)
+	var m map[string]string
+	testutil.Require(t, json.Unmarshal([]byte(body), &m) == nil, body)
+	testutil.Eq(t, m["k"], `p"w\x`)
+	testutil.Require(t, !strings.Contains(c.redact(`x p\"w\\x y`), `p\"w\\x`), "escaped form not redacted")
 }

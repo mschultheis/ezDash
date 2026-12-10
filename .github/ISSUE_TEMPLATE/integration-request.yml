@@ -1,0 +1,62 @@
+name: Integration request
+description: Ask for a new service integration, or report a problem with one
+labels: [integration]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An integration is a YAML widget template, no Go code. See
+        [Write your own integration](https://mschultheis.github.io/ezDash/integrations/custom/).
+        Never paste tokens or private hostnames.
+  - type: input
+    id: service
+    attributes:
+      label: Service and version
+      description: Name and the version you run.
+      placeholder: Shelfwatch 2.4
+    validations:
+      required: true
+  - type: input
+    id: api
+    attributes:
+      label: Link to the API documentation
+      description: Without a documented API an integration is hard to review.
+      placeholder: https://example.com/docs/api
+    validations:
+      required: true
+  - type: dropdown
+    id: auth
+    attributes:
+      label: Authentication
+      options:
+        - None
+        - Bearer or API token
+        - API key in a header or query
+        - Basic auth
+        - Session login (user and password, then a session id)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: values
+    attributes:
+      label: Which values matter
+      description: What should the tile show (for example item count, failed jobs, version)? A sample JSON answer with private data removed helps a lot.
+    validations:
+      required: true
+  - type: dropdown
+    id: existing
+    attributes:
+      label: Is this about an existing integration?
+      description: For a bug in one, the bug report form is better; use this form for missing values or a new API version.
+      options:
+        - New service
+        - Extend an existing integration
+        - Fix an existing integration
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can test it against my own instance
+        - label: I would write the template myself and open a pull request

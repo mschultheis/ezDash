@@ -1,5 +1,14 @@
 ezdash_template: 1
 description: Volume counts and disk capacity of a Longhorn manager (no authentication)
+meta:
+  name: Longhorn
+  category: storage
+  icon: longhorn
+  docs: https://longhorn.io/docs/latest/references/longhorn-api/
+  verified: live
+  href: "{{url}}"
+  hints:
+    not_found: "Use the Longhorn manager or UI service URL, which serves /v1/volumes."
 params:
   url:   { required: true, description: "Longhorn manager or frontend base URL, e.g. http://longhorn-frontend.longhorn-system.svc" }
   title: { default: "Longhorn", description: tile title }

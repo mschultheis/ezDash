@@ -13,6 +13,7 @@ Uptime, WAN download/upload rate and DSL sync rate of a FRITZ!Box exported by
   (`_total`, `_seconds`, `_bytes`) were not verified, so the queries accept
   those variants. Copy the template to `widgets/` if your exporter differs.
 - Template only: no FRITZ!Box exporter runs in the reference cluster.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: fritzbox-exporter

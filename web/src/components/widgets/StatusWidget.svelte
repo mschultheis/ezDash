@@ -12,8 +12,17 @@
 </script>
 
 <div class="status-w" class:compact={tile.h <= 1}>
-  {#if !chk}
+  {#if !chk || chk.status === 'unknown'}
     <span class="muted">{state?.error || S.loading}</span>
+  {:else if chk.status}
+    <!-- platform health (docker/kubernetes): the detail names source and state -->
+    <span
+      class="v"
+      class:ok={chk.status === 'ok'}
+      class:warn={chk.status === 'warn'}
+      class:bad={chk.status === 'error'}
+      title={chk.detail}>{chk.detail}</span
+    >
   {:else if chk.up}
     <span class="v ok">{S.reachable}</span><span class="muted"> · </span><span class="v"
       >{chk.latencyMs}<span class="unit">ms</span></span
@@ -45,6 +54,9 @@
   }
   .ok {
     color: var(--ez-ok);
+  }
+  .warn {
+    color: var(--ez-warn);
   }
   .bad {
     color: var(--ez-bad);

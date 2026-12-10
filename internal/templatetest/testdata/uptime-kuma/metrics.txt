@@ -1,0 +1,10 @@
+# HELP monitor_status Monitor Status (1 = UP, 0= DOWN, 2= PENDING, 3= MAINTENANCE)
+# TYPE monitor_status gauge
+monitor_status{monitor_name="Web",monitor_type="http",monitor_url="https://web.home.example",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_name="DNS",monitor_type="dns",monitor_url="https://",monitor_hostname="192.0.2.2",monitor_port="53"} 1
+monitor_status{monitor_name="NAS",monitor_type="ping",monitor_url="https://",monitor_hostname="192.0.2.5",monitor_port="null"} 0
+monitor_status{monitor_name="Mail",monitor_type="port",monitor_url="https://",monitor_hostname="mail.home.example",monitor_port="25"} 2
+monitor_status{monitor_name="Backup",monitor_type="http",monitor_url="https://backup.home.example",monitor_hostname="null",monitor_port="null"} 3
+# HELP monitor_response_time Monitor Response Time (ms)
+# TYPE monitor_response_time gauge
+monitor_response_time{monitor_name="Web",monitor_type="http",monitor_url="https://web.home.example",monitor_hostname="null",monitor_port="null"} 42

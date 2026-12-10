@@ -34,7 +34,7 @@ func eqMap(t *testing.T, got, want map[string]string) {
 	}
 }
 
-// allUnauthorized checks every value is "error: HTTP 401" and no error text
+// allUnauthorized checks every value is "error: HTTP 401: token rejected" and no error text
 // contains a secret.
 func allUnauthorized(t *testing.T, got map[string]string, n int, secrets ...string) {
 	t.Helper()
@@ -42,8 +42,8 @@ func allUnauthorized(t *testing.T, got map[string]string, n int, secrets ...stri
 		t.Fatalf("values = %v, want %d entries", got, n)
 	}
 	for l, v := range got {
-		if v != "error: HTTP 401" {
-			t.Errorf("%s = %q, want error: HTTP 401", l, v)
+		if v != "error: HTTP 401: token rejected" {
+			t.Errorf("%s = %q, want error: HTTP 401: token rejected", l, v)
 		}
 		for _, s := range secrets {
 			if strings.Contains(v, s) {

@@ -1,0 +1,4 @@
+{"items":[
+ {"metadata":{"name":"grafana","namespace":"monitoring","annotations":{"ezdash.io/enable":"true"}},
+  "spec":{"tls":{"secretName":"x"},"routes":[{"match":"PathPrefix(`/api`)","services":[{"name":"grafana"}]},{"match":"Host(`grafana.home.example`) && PathPrefix(`/`)","services":[{"name":"grafana"}]}]}}
+]}

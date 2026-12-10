@@ -134,3 +134,23 @@ test('view mode: the title link keeps opening the service, not the detail', () =
 test('edit mode: no detail view', () => {
   expect(clickGrid(true, '.ez-tile')).toEqual([])
 })
+
+test('edit mode: a discovered tile shows its source object and Pin, no edit handles', () => {
+  setWidth(1024)
+  const pinned: string[] = []
+  const p: Page = {
+    name: 'p',
+    groups: [{ name: 'Discovered', showTitle: true, tiles: [tile('file'), tile('docker.z2m', { discovered: 'container z2m' })] }],
+  }
+  const target = document.createElement('div')
+  const app = mount(Grid, { target, props: { page: p, states: {}, editing: true, onpin: (id: string) => pinned.push(id) } })
+  flushSync()
+  const [fileTile, disc] = [...target.querySelectorAll<HTMLElement>('.ez-tile')]
+  expect(fileTile.querySelector('.handle.drag')).not.toBeNull()
+  expect(fileTile.querySelector('.disc')).toBeNull()
+  expect(disc.querySelector('.handle')).toBeNull()
+  expect(disc.querySelector('.marker')?.textContent).toContain('container z2m')
+  disc.querySelector<HTMLButtonElement>('.pin')!.click()
+  expect(pinned).toEqual(['docker.z2m'])
+  unmount(app)
+})

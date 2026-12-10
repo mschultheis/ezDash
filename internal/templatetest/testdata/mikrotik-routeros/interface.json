@@ -1,0 +1,6 @@
+[
+ {".id":"*1","name":"ether1","type":"ether","mtu":"1500","actual-mtu":"1500","mac-address":"02:00:5E:00:53:01","running":"true","disabled":"false","last-link-up-time":"2026-11-20 08:00:00","link-downs":"0"},
+ {".id":"*2","name":"ether2","type":"ether","mtu":"1500","actual-mtu":"1500","mac-address":"02:00:5E:00:53:02","running":"true","disabled":"false","link-downs":"1"},
+ {".id":"*3","name":"ether3","type":"ether","mtu":"1500","actual-mtu":"1500","mac-address":"02:00:5E:00:53:03","running":"false","disabled":"false","link-downs":"2"},
+ {".id":"*4","name":"bridge","type":"bridge","mtu":"auto","actual-mtu":"1500","mac-address":"02:00:5E:00:53:01","running":"true","disabled":"false","link-downs":"0"}
+]

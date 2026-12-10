@@ -1,0 +1,34 @@
+ezdash_template: 1
+description: Gateway status, firewall states, memory and WAN traffic counter of an OPNsense firewall
+meta:
+  name: OPNsense
+  category: network
+  icon: opnsense
+  docs: https://docs.opnsense.org/development/api.html
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "Check the API key and secret (System > Access > Users > API keys); the key is the user name, the secret the password."
+    forbidden: "Give the API user read access to the pages behind these calls: system resources, firewall states, gateways and traffic (Diagnostics and Status privileges)."
+    not_found: "This OPNsense version may not have the endpoint; check the version and the interface name in the wan param."
+    tls: "OPNsense ships a self-signed certificate by default: install a trusted one (ACME plugin or your own CA)."
+params:
+  url:    { required: true, description: "OPNsense base URL, e.g. https://opnsense.home.example" }
+  key:    { required: true, secret: true, description: "API key as a secret reference" }
+  secret: { required: true, secret: true, description: "API secret as a secret reference" }
+  wan:    { default: "wan", description: "logical interface name used for the traffic counter" }
+  title:  { default: "OPNsense", description: tile title }
+sources:
+  opn:
+    type: http
+    url: "{{url}}"
+    basic_auth: { user: "{{key}}", password: "{{secret}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Gateway, source: opn, query: "/api/routes/gateway/status $.items[0].status_translated" }
+    - { label: States, source: opn, query: "/api/diagnostics/firewall/pf_states $.current", decimals: 0 }
+    - { label: RAM used, source: opn, query: "/api/diagnostics/system/system_resources $.memory.used", unit: bbytes, decimals: 1 }
+    - { label: WAN in total, source: opn, query: "/api/diagnostics/traffic/interface $.interfaces.{{wan}}[\"bytes received\"]", unit: bbytes, decimals: 1 }

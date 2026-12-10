@@ -1,11 +1,12 @@
 // Package httpsrc is the shared HTTP plumbing for API-based sources (zabbix,
-// netdata): secret expansion, no redirects, bounded bodies and short,
+// netdata, influxdb): secret expansion, no redirects, bounded bodies and short,
 // secret-free transport errors.
 package httpsrc
 
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -13,12 +14,13 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
-	"github.com/mschultheis/ezdash/internal/netdesc"
 	"github.com/mschultheis/ezdash/internal/secrets"
+	"github.com/mschultheis/ezdash/internal/source"
 )
 
 const defaultTimeout = 10 * time.Second
@@ -65,6 +67,9 @@ func New(kind string, cfg config.SourceConfig, r secrets.Resolver) (*Client, err
 		if err != nil {
 			return nil, fmt.Errorf("source %q: header %s: %w", cfg.Name, k, err)
 		}
+		if strings.TrimSpace(ev) == "" {
+			continue // an empty header (unset optional secret) is not sent
+		}
 		c.headers[k] = ev
 		c.secrets = append(c.secrets, secretValues(v, r)...)
 	}
@@ -75,6 +80,24 @@ func New(kind string, cfg config.SourceConfig, r secrets.Resolver) (*Client, err
 		}
 		c.token = tok
 		c.secrets = append(c.secrets, secretValues(cfg.Token, r)...)
+	}
+	if ba := cfg.BasicAuth; ba != nil {
+		user, err := r.Expand(ba.User)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: basic_auth.user: %w", cfg.Name, err)
+		}
+		pw, err := r.Expand(ba.Password)
+		if err != nil {
+			return nil, fmt.Errorf("source %q: basic_auth.password: %w", cfg.Name, err)
+		}
+		c.headers["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+pw))
+		for _, v := range []string{user, pw} {
+			if v != "" {
+				c.secrets = append(c.secrets, v)
+			}
+		}
+		c.secrets = append(c.secrets, secretValues(ba.User, r)...)
+		c.secrets = append(c.secrets, secretValues(ba.Password, r)...)
 	}
 	timeout := cfg.Timeout
 	if timeout <= 0 {
@@ -149,14 +172,17 @@ func (c *Client) Do(ctx context.Context, method string, u *url.URL, body []byte,
 // to show to viewers. The full redacted error is logged server-side whenever
 // the short phrase changes, not on every poll.
 func (c *Client) transportErr(err error) error {
-	short := c.Kind + ": " + netdesc.Describe(err)
+	e := source.ClassifyTransport(err)
+	e.Msg = c.Kind + ": " + e.Msg
+	short := e.Msg
 	c.logMu.Lock()
-	if short != c.lastLog {
+	// A canceled request (viewer gone, config reload) is not a failure.
+	if short != c.lastLog && !errors.Is(err, context.Canceled) {
 		c.lastLog = short
 		slog.Warn("source request failed", "source", c.Name, "err", c.Redact(err).Error())
 	}
 	c.logMu.Unlock()
-	return errors.New(short)
+	return e
 }
 
 // transportOK re-arms transportErr logging after a successful request.

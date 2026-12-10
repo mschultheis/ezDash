@@ -51,6 +51,7 @@ sources:
 type apiEnv struct {
 	t   *testing.T
 	dir string
+	st  *Store
 	h   http.Handler
 	log bytes.Buffer
 }
@@ -68,7 +69,7 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		return "", false
 	}, Dir: t.TempDir()}
 	st := NewStore(dir, r, fakeClock(time.Second))
-	e := &apiEnv{t: t, dir: dir}
+	e := &apiEnv{t: t, dir: dir, st: st}
 	e.h = NewHandler(st, slog.New(slog.NewTextHandler(&e.log, nil)), func(h http.Handler) http.Handler { return h })
 	return e
 }
@@ -379,7 +380,7 @@ func TestSchemaEndpoint(t *testing.T) {
 	testutil.Eq(t, code, 200)
 	testutil.Require(t, out["tile"] != nil, "tile schema")
 	testutil.Require(t, out["sources"].(map[string]any)["prometheus"] != nil, "prometheus schema")
-	testutil.Eq(t, out["sourceTypes"], []any{"http", "netdata", "prometheus", "script", "zabbix"})
+	testutil.Eq(t, out["sourceTypes"], []any{"http", "influxdb", "netdata", "prometheus", "script", "zabbix"})
 	testutil.Eq(t, out["sources"].(map[string]any)["script"].(map[string]any)["x-ezdash-readonly"], true)
 	code, _ = e.do("GET", "/api/editor/unknown", nil)
 	testutil.Eq(t, code, 404)

@@ -1,0 +1,28 @@
+{"items":[
+ {"metadata":{"name":"jellyfin-abc","namespace":"media","labels":{"kubernetes.io/service-name":"jellyfin"}},
+  "endpoints":[
+   {"addresses":["10.244.1.10"],"conditions":{"ready":true},"targetRef":{"kind":"Pod","namespace":"media","name":"jellyfin-0"}},
+   {"addresses":["10.244.1.11"],"conditions":{"ready":false},"targetRef":{"kind":"Pod","namespace":"media","name":"jellyfin-1"}},
+   {"addresses":["10.244.1.12"],"conditions":{"ready":false},"targetRef":{"kind":"Pod","namespace":"media","name":"jellyfin-2"}}
+  ]},
+ {"metadata":{"name":"sonarr-abc","namespace":"media","labels":{"kubernetes.io/service-name":"sonarr"}},
+  "endpoints":[
+   {"addresses":["10.244.1.20"],"conditions":{"ready":false}},
+   {"addresses":["10.244.1.21"],"conditions":{"ready":false,"terminating":false}}
+  ]},
+ {"metadata":{"name":"radarr-v4","namespace":"media","labels":{"kubernetes.io/service-name":"radarr"}},
+  "endpoints":[
+   {"addresses":["10.244.1.30"],"conditions":{"ready":true},"targetRef":{"kind":"Pod","namespace":"media","name":"radarr-0"}},
+   {"addresses":["10.244.1.31"],"conditions":{},"targetRef":{"kind":"Pod","namespace":"media","name":"radarr-1"}},
+   {"addresses":["10.244.1.39"],"conditions":{"ready":false,"terminating":true},"targetRef":{"kind":"Pod","namespace":"media","name":"radarr-old"}}
+  ]},
+ {"metadata":{"name":"radarr-v6","namespace":"media","labels":{"kubernetes.io/service-name":"radarr"}},
+  "endpoints":[
+   {"addresses":["fd00::30"],"conditions":{"ready":true},"targetRef":{"kind":"Pod","namespace":"media","name":"radarr-0"}},
+   {"addresses":["fd00::31"],"conditions":{"ready":true},"targetRef":{"kind":"Pod","namespace":"media","name":"radarr-1"}}
+  ]},
+ {"metadata":{"name":"empty-abc","namespace":"media","labels":{"kubernetes.io/service-name":"empty"}},
+  "endpoints":null},
+ {"metadata":{"name":"orphan","namespace":"media","labels":{}},
+  "endpoints":[{"addresses":["10.244.1.99"],"conditions":{"ready":true}}]}
+]}

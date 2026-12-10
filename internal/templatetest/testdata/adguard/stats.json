@@ -1,0 +1,1 @@
+{"time_units":"hours","num_dns_queries":24567,"num_blocked_filtering":5432,"num_replaced_safebrowsing":3,"num_replaced_safesearch":0,"num_replaced_parental":0,"avg_processing_time":0.0123,"top_queried_domains":[{"example.org":120}],"top_clients":[{"192.0.2.10":900}],"top_blocked_domains":[{"ads.example.net":300}],"dns_queries":[1,2,3],"blocked_filtering":[0,1,1]}
