@@ -184,8 +184,8 @@ Then work through these steps and ask me whenever a choice is mine:
    `docker ps` or `kubectl get ingress -A` first, but only with my OK.
 3. Ask which style I want:
    - lean: per service a tile with name, link and health dot only:
-     { title: Grafana, widget: link, size: s, href: https://grafana.lan,
-       check: { http: https://grafana.lan/api/health } }
+     { title: Grafana, widget: link, size: s, href: https://grafana.home.example,
+       check: { http: https://grafana.home.example/api/health } }
    - detailed: numbers and graphs from Prometheus/VictoriaMetrics, Zabbix,
      Netdata or JSON APIs. Use the ready-made widget templates from
      integrations/index.md for known apps (Argo CD, Home Assistant, UniFi, ...).

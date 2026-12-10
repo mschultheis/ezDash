@@ -135,9 +135,9 @@ pages:
     groups:
       - name: Infrastructure
         tiles:
-          - { title: Grafana,  widget: link, size: s, href: https://grafana.lan,  check: { http: https://grafana.lan/api/health } }
-          - { title: Proxmox,  widget: link, size: s, href: https://pve.lan:8006, check: { tcp: pve.lan:8006 } }
-          - { title: Wiki,     widget: link, size: s, href: https://wiki.lan }   # no check: no dot
+          - { title: Grafana,  widget: link, size: s, href: https://grafana.home.example,  check: { http: https://grafana.home.example/api/health } }
+          - { title: Proxmox,  widget: link, size: s, href: https://pve.home.example:8006, check: { tcp: pve.home.example:8006 } }
+          - { title: Wiki,     widget: link, size: s, href: https://wiki.home.example }   # no check: no dot
 ```
 
 A `status` tile does the same, but also shows "reachable · 12 ms" or the
