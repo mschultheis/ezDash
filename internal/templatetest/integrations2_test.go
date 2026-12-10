@@ -2,6 +2,7 @@ package templatetest
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,8 @@ import (
 	"sync"
 	"testing"
 )
+
+const piholePW = `p"w\\x&1`
 
 const piholeSID = "SID-pihole-GOOD-0123456789="
 
@@ -38,7 +41,8 @@ func newPihole(t *testing.T) *piholeFake {
 			switch r.Method {
 			case http.MethodPost:
 				b, _ := io.ReadAll(r.Body)
-				if string(b) != `{"password":"pw-1"}` {
+				var m map[string]string
+				if json.Unmarshal(b, &m) != nil || m["password"] != piholePW {
 					http.Error(w, `{"error":{"key":"unauthorized"}}`, http.StatusUnauthorized)
 					return
 				}
@@ -75,7 +79,7 @@ func newPihole(t *testing.T) *piholeFake {
 func TestPihole(t *testing.T) {
 	p := newPihole(t)
 	tile := "template: pihole\nparams:\n  url: " + p.srv.URL + "\n  password: \"${EZDASH_SECRET_PIHOLE}\"\n"
-	tl, srcs := load(t, tile, map[string]string{"EZDASH_SECRET_PIHOLE": "pw-1"})
+	tl, srcs := load(t, tile, map[string]string{"EZDASH_SECRET_PIHOLE": piholePW})
 	eqMap(t, values(t, tl, srcs), map[string]string{
 		"Blocking": "enabled", "Queries": "7497", "Blocked": "3465", "Blocked share": "46.2", "Blocklist": "104756"})
 	p.mu.Lock()

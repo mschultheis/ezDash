@@ -16,7 +16,7 @@ sources:
     format: json            # optional: json (default) or prometheus
 ```
 
-`url`, header values and `body` may contain `${EZDASH_SECRET_<NAME>}` references.
+`url`, header values and `body` may contain `${EZDASH_SECRET_<NAME>}` references. In a JSON body they are inserted JSON-escaped; in a form body URL-encoded.
 
 ## Prometheus text format
 
@@ -78,7 +78,7 @@ sources:
 - Concurrent queries of one source share one login. A failed login (an answer that is not 2xx, not JSON or has no session id) is not repeated for 30 seconds, doubling up to 10 minutes, so a wrong password does not lock the account; until then queries show the last login error (class `login`). A service that cannot be reached is tried again on the next poll.
 - `path` is a path, not a URL: it must start with `/` and is appended to the path of `url`, so the login always goes to the source's own scheme and host. A body sets `Content-Type: application/json` unless `headers` says otherwise; the source's own `headers` and `basic_auth` are sent too.
 - `session` must select a single string value. `send_as` sets exactly one of `header` (header name) or `query` (query parameter added to every query).
-- Secret references may appear in `body`, `headers` values and the query part of `path` (after `?`, e.g. Synology DSM: `path: "/webapi/auth.cgi?api=SYNO.API.Auth&version=6&method=login&account=me&passwd=${EZDASH_SECRET_DSM}&format=sid"`). In the query they are inserted URL-encoded. They are not allowed in the path before `?` or in `logout`.
+- Secret references may appear in `body`, `headers` values and the query part of `path` (after `?`, e.g. Synology DSM: `path: "/webapi/auth.cgi?api=SYNO.API.Auth&version=6&method=login&account=me&passwd=${EZDASH_SECRET_DSM}&format=sid"`). In the query they are inserted URL-encoded. They are not allowed in the path before `?` or in `logout`. In a JSON body (the default) they are inserted JSON-escaped; in a form body (`Content-Type: application/x-www-form-urlencoded`) URL-encoded; other content types get the raw value.
 - The session id is kept in memory only. It is never logged or stored and is redacted from errors and values like a secret.
 - With `logout` (method `GET`, `POST` or `DELETE`, default `POST`), ezDash ends every session it stops using: a session rejected with 401 or expired by `ttl`, and the current one when the source is torn down on a config reload or at shutdown (best effort, 2 second timeout), so services with a session limit (Pi-hole) do not fill up.
 - `login` is allowed only on `type: http`. In a [widget template](../widget-templates.md) the same block works with params; secret params in it follow [Where secrets may go](../widget-templates.md#where-secrets-may-go).

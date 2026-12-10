@@ -13,8 +13,8 @@ one library and the server version of a Plex Media Server (a `list` tile).
   The template also sends `Accept: application/json` because Plex answers in
   XML by default.
 - Requests (all `GET`): `/status/sessions` (`MediaContainer.size`),
-  `/library/sections` (number of `MediaContainer.Directory` entries; each has
-  a `key`), `/library/sections/<section>/all?X-Plex-Container-Start=0&X-Plex-Container-Size=0`
+  `/library/sections` (`MediaContainer.size`, the number of libraries; the
+  `Directory` entries each have a `key`), `/library/sections/<section>/all?X-Plex-Container-Start=0&X-Plex-Container-Size=0`
   (`MediaContainer.totalSize`, no items are transferred) and `/identity`
   (`MediaContainer.version`).
 - Verification: `docs`. Header, JSON negotiation and `size`/`totalSize` follow

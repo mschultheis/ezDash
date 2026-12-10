@@ -26,6 +26,6 @@ tile:
   size: 2x2
   values:
     - { label: Streams, source: plex, query: "/status/sessions $.MediaContainer.size", decimals: 0 }
-    - { label: Libraries, source: plex, query: "/library/sections $.MediaContainer.Directory[*] | count", decimals: 0 }
+    - { label: Libraries, source: plex, query: "/library/sections $.MediaContainer.size", decimals: 0 }
     - { label: Items, source: plex, query: "/library/sections/{{section}}/all?X-Plex-Container-Start=0&X-Plex-Container-Size=0 $.MediaContainer.totalSize", decimals: 0 }
     - { label: Version, source: plex, query: "/identity $.MediaContainer.version" }

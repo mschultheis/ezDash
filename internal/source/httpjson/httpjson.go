@@ -108,7 +108,7 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 	}
 	c.secrets = append(c.secrets, redact...)
 	if cfg.HTTP.Body != "" {
-		c.body, err = r.Expand(cfg.HTTP.Body)
+		c.body, err = expandBody(cfg.HTTP.Body, headerValue(cfg.Headers, "Content-Type"), r)
 		if err != nil {
 			return nil, fmt.Errorf("source %q: body: %w", cfg.Name, err)
 		}
@@ -145,7 +145,8 @@ func secretValues(s string, r secrets.Resolver) []string {
 		if err != nil || v == "" {
 			continue
 		}
-		out = append(out, v, url.QueryEscape(v), url.PathEscape(v), (&url.URL{Path: v}).EscapedPath())
+		out = append(out, v, url.QueryEscape(v), url.PathEscape(v), (&url.URL{Path: v}).EscapedPath(),
+			jsonEscape(v))
 	}
 	return out
 }

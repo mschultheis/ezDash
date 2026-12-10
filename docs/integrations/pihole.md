@@ -17,6 +17,12 @@ blocked share and the size of the blocklist of a Pi-hole (a `list` tile).
 - Account: Pi-hole has a single web interface password. Prefer an app password
   (Settings, Web interface / API, "Configure app password"), which also works
   with 2FA enabled and can be revoked on its own.
+- A Pi-hole without a password has no login, so this template does not work
+  with it: set an app password (or a web interface password). The login sends
+  the password to Pi-hole, so use an `https` URL where Pi-hole is reachable
+  over HTTPS; with plain `http` keep ezDash and Pi-hole on a trusted network.
+  Characters such as `"` and `\` in the password are escaped correctly in the
+  JSON login body.
 - Requests (all `GET`): `/api/dns/blocking` (`blocking`) and
   `/api/stats/summary` (`queries.total`, `queries.blocked`,
   `queries.percent_blocked`, `gravity.domains_being_blocked`).

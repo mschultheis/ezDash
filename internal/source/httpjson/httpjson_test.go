@@ -3,6 +3,7 @@ package httpjson
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -366,4 +367,24 @@ func TestEmptyHeaderNotSent(t *testing.T) {
 	_, has := got["Authorization"]
 	testutil.Require(t, !has, "empty Authorization header was sent")
 	testutil.Eq(t, got.Get("X-Keep"), "yes")
+}
+
+func TestPostBodySecretJSONEscaped(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		_, _ = w.Write([]byte(`{"ok":1}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := newClient(t, config.SourceConfig{
+		Name: "h", URL: srv.URL,
+		HTTP: config.HTTPOptions{Method: "POST", Body: `{"k":"${EZDASH_SECRET_B}"}`},
+	}, map[string]string{"EZDASH_SECRET_B": `p"w\x`})
+	_, err := c.Query(context.Background(), "$.ok")
+	testutil.Require(t, err == nil, err)
+	var m map[string]string
+	testutil.Require(t, json.Unmarshal([]byte(body), &m) == nil, body)
+	testutil.Eq(t, m["k"], `p"w\x`)
+	testutil.Require(t, !strings.Contains(c.redact(`x p\"w\\x y`), `p\"w\\x`), "escaped form not redacted")
 }

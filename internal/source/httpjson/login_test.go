@@ -3,6 +3,7 @@ package httpjson
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -500,4 +501,61 @@ func TestSessionNeverInErrors(t *testing.T) {
 	for _, leak := range []string{"SID-1-xyz", loginPW, "pw%26s3cret", "s3cret"} {
 		testutil.Require(t, !strings.Contains(all, leak), "leaked ", leak, " in ", all)
 	}
+}
+
+const trickyPW = `p"w\x`
+
+// TestLoginBodyEscaping checks that a secret in a login body is escaped for
+// the content type, and that neither the raw nor the escaped value leaks.
+func TestLoginBodyEscaping(t *testing.T) {
+	var mu sync.Mutex
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		got = append(got, r.Header.Get("Content-Type")+"|"+string(b))
+		mu.Unlock()
+		if r.URL.Path == "/api/auth" {
+			// echo the password in the error to prove redaction
+			var m map[string]string
+			if err := json.Unmarshal(b, &m); err != nil || m["password"] != trickyPW {
+				http.Error(w, "bad", http.StatusBadRequest)
+				return
+			}
+		}
+		http.Error(w, "nope", http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	env := map[string]string{"EZDASH_SECRET_PW": trickyPW}
+
+	c := newClient(t, config.SourceConfig{Name: "ph", URL: srv.URL, Login: &config.LoginOptions{
+		Path: "/api/auth", Method: "POST", Body: `{"password":"${EZDASH_SECRET_PW}"}`,
+		Session: "$.session.sid", SendAs: config.LoginSendAs{Header: "X-FTL-SID"}}}, env)
+	_, err := c.Query(context.Background(), "$.x")
+	testutil.Require(t, err != nil, "error expected")
+	mu.Lock()
+	testutil.Eq(t, got[0], `application/json|{"password":"p\"w\\x"}`)
+	mu.Unlock()
+	for _, bad := range []string{trickyPW, `p\"w\\x`} {
+		testutil.Require(t, !strings.Contains(err.Error(), bad), err)
+		testutil.Require(t, !strings.Contains(c.redact("x "+bad+" y"), bad), "not redacted: "+bad)
+	}
+
+	c = newClient(t, config.SourceConfig{Name: "ph", URL: srv.URL, Login: &config.LoginOptions{
+		Path: "/api/auth", Method: "POST", Body: `pw=${EZDASH_SECRET_PW}&a=b c`,
+		Headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded"},
+		Session: "$.session.sid", SendAs: config.LoginSendAs{Header: "X-FTL-SID"}}}, env)
+	_, _ = c.Query(context.Background(), "$.x")
+	mu.Lock()
+	testutil.Eq(t, got[len(got)-1], `application/x-www-form-urlencoded|pw=p%22w%5Cx&a=b c`)
+	mu.Unlock()
+
+	c = newClient(t, config.SourceConfig{Name: "ph", URL: srv.URL, Login: &config.LoginOptions{
+		Path: "/api/auth", Method: "POST", Body: `<pw>${EZDASH_SECRET_PW}</pw>`,
+		Headers: map[string]string{"content-type": "text/xml"},
+		Session: "$.session.sid", SendAs: config.LoginSendAs{Header: "X-FTL-SID"}}}, env)
+	_, _ = c.Query(context.Background(), "$.x")
+	mu.Lock()
+	testutil.Eq(t, got[len(got)-1], "text/xml|<pw>"+trickyPW+"</pw>")
+	mu.Unlock()
 }

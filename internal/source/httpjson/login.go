@@ -2,6 +2,7 @@ package httpjson
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -73,7 +74,7 @@ func newLogin(lo *config.LoginOptions, r secrets.Resolver) (*login, []string, er
 	if l.path, err = expandQueryRefs(lo.Path, r); err != nil {
 		return nil, nil, fmt.Errorf("login.path: %w", err)
 	}
-	if l.body, err = r.Expand(lo.Body); err != nil {
+	if l.body, err = expandBody(lo.Body, headerValue(lo.Headers, "Content-Type"), r); err != nil {
 		return nil, nil, fmt.Errorf("login.body: %w", err)
 	}
 	redact := append(secretValues(lo.Path, r), secretValues(lo.Body, r)...)
@@ -84,6 +85,53 @@ func newLogin(lo *config.LoginOptions, r secrets.Resolver) (*login, []string, er
 		redact = append(redact, secretValues(v, r)...)
 	}
 	return l, redact, nil
+}
+
+// headerValue returns the value of header name (any case) or "".
+func headerValue(h map[string]string, name string) string {
+	for k, v := range h {
+		if strings.EqualFold(k, name) {
+			return v
+		}
+	}
+	return ""
+}
+
+// jsonEscape escapes v for the inside of a JSON string (no HTML escaping, so
+// "&" stays "&").
+func jsonEscape(v string) string {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v) // a string always encodes
+	q := strings.TrimSuffix(b.String(), "\n")
+	return q[1 : len(q)-1]
+}
+
+// expandBody expands the secret references of a request body. Only the
+// expanded values are escaped for the effective content type: JSON string
+// escaping for application/json (also the default), URL encoding for
+// application/x-www-form-urlencoded, raw otherwise. Literal text is untouched.
+func expandBody(body, contentType string, r secrets.Resolver) (string, error) {
+	ct := strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
+	var esc func(string) string
+	switch ct {
+	case "", "application/json":
+		esc = jsonEscape
+	case "application/x-www-form-urlencoded":
+		esc = url.QueryEscape
+	default:
+		return r.Expand(body)
+	}
+	var err error
+	out := refPattern.ReplaceAllStringFunc(body, func(ref string) string {
+		v, e := r.Expand(ref)
+		if e != nil && err == nil {
+			err = e
+		}
+		return esc(v)
+	})
+	return out, err
 }
 
 // expandQueryRefs expands the secret references of a login path. They may
