@@ -110,7 +110,7 @@ Prefer overriding `--ez-*` variables over restyling elements. Offline, the last 
 ## Icons
 
 A tile's `icon` is one or two characters or an emoji, or the name of an
-icon (`[a-z0-9-]+`, for example `jellyfin`). A name is looked up in this
+icon (`[a-z0-9-]+`, 3 to 64 characters, for example `jellyfin`). A name is looked up in this
 order:
 
 1. `<config-dir>/icons/<name>.svg` or `.png` (your own icons win),
@@ -138,8 +138,8 @@ A name that is neither your own nor bundled is fetched **by the ezDash
 server** from the [dashboard-icons](https://github.com/homarr-labs/dashboard-icons)
 set (SVG first, then PNG; at most 512 KB, image types only) and cached in
 `<config-dir>/.ezdash/icons/`. Misses are cached for 24 hours. Browsers
-never contact a third party; they load icons from ezDash itself. Homepage
-icon names work as they are.
+never contact a third party; they load icons from ezDash itself. At most
+four remote fetches run at once. Homepage icon names work as they are.
 
 ```yaml
 # ezdash.yaml

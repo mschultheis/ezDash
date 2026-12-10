@@ -23,5 +23,7 @@ test('iconKind tells characters from icon names', () => {
   expect(iconKind('')).toBe('text')
   expect(iconKind('Jellyfin')).toBe('text')
   expect(iconKind('../x')).toBe('text')
+  expect(iconKind('a'.repeat(64))).toBe('named')
+  expect(iconKind('a'.repeat(65))).toBe('text')
   expect(iconKind('argo-cd')).toBe('named')
 })

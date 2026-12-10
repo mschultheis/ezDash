@@ -30,9 +30,14 @@ const (
 	fetchTimeout  = 5 * time.Second
 	missTTL       = 24 * time.Hour
 	svgCSP        = "default-src 'none'; style-src 'unsafe-inline'"
+	// maxRemoteFetches bounds the remote fetches running at once, so many
+	// distinct unknown names cannot open many outbound connections.
+	maxRemoteFetches = 4
 )
 
-var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+// nameRe is an icon name: at most 64 characters (web/src/lib/icon.ts has
+// the same rule).
+var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 // Has reports whether name is part of the bundled set.
 func Has(name string) bool {
@@ -55,7 +60,15 @@ type handler struct {
 	httpc    *http.Client
 
 	mu     sync.Mutex
-	flight map[string]*sync.Mutex
+	flight map[string]*flight
+	fetchc chan struct{} // semaphore, maxRemoteFetches slots
+}
+
+// flight serializes the lookups of one name; n counts holders and waiters
+// so the entry is removed when the last one is done.
+type flight struct {
+	mu sync.Mutex
+	n  int
 }
 
 // Handler serves GET /api/icons/{name}. The name is the last path element.
@@ -72,7 +85,8 @@ func Handler(configDir string, settings func() config.IconSettings, httpc *http.
 		cacheDir: filepath.Join(configDir, ".ezdash", "icons"),
 		settings: settings,
 		httpc:    &c,
-		flight:   map[string]*sync.Mutex{},
+		flight:   map[string]*flight{},
+		fetchc:   make(chan struct{}, maxRemoteFetches),
 	}
 }
 
@@ -147,14 +161,22 @@ func (h *handler) user(name string) (icon, bool) {
 
 func (h *handler) lock(name string) func() {
 	h.mu.Lock()
-	m := h.flight[name]
-	if m == nil {
-		m = &sync.Mutex{}
-		h.flight[name] = m
+	f := h.flight[name]
+	if f == nil {
+		f = &flight{}
+		h.flight[name] = f
 	}
+	f.n++
 	h.mu.Unlock()
-	m.Lock()
-	return m.Unlock
+	f.mu.Lock()
+	return func() {
+		f.mu.Unlock()
+		h.mu.Lock()
+		if f.n--; f.n == 0 {
+			delete(h.flight, name)
+		}
+		h.mu.Unlock()
+	}
 }
 
 func (h *handler) cached(name string) (icon, bool) {
@@ -181,6 +203,8 @@ func (h *handler) remote(name, base string) (icon, bool) {
 	if h.recentMiss(name) {
 		return icon{}, false
 	}
+	h.fetchc <- struct{}{}
+	defer func() { <-h.fetchc }()
 	base = strings.TrimRight(base, "/")
 	definitive := true
 	for _, c := range []struct {

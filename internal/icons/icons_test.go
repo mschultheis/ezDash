@@ -318,3 +318,62 @@ func TestRemoteTransientErrorNoMiss(t *testing.T) {
 		t.Fatalf("retry got %d", w.Code)
 	}
 }
+
+// I4: names are capped at 64 characters; longer ones are refused before any
+// remote fetch.
+func TestIconNameTooLong(t *testing.T) {
+	r := newRemote(t, svgOK)
+	h := Handler(t.TempDir(), on(r), r.Client())
+	if w := get(h, strings.Repeat("a", 64)); w.Code != 200 {
+		t.Fatalf("64 chars: %d", w.Code)
+	}
+	hits := r.hits.Load()
+	if w := get(h, strings.Repeat("a", 65)); w.Code != 404 {
+		t.Fatalf("65 chars: %d", w.Code)
+	}
+	if r.hits.Load() != hits {
+		t.Fatal("overlong name fetched remotely")
+	}
+}
+
+// I4: the single-flight entry of a name is removed once its fetch is done.
+func TestRemoteFlightMapCleared(t *testing.T) {
+	r := newRemote(t, svgOK)
+	h := Handler(t.TempDir(), on(r), r.Client()).(*handler)
+	for _, n := range []string{"one", "two", "nothere"} {
+		get(h, n)
+	}
+	h.mu.Lock()
+	n := len(h.flight)
+	h.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("flight map holds %d entries", n)
+	}
+}
+
+// I4: at most maxRemoteFetches remote fetches run at once.
+func TestRemoteFetchesLimited(t *testing.T) {
+	var cur, peak atomic.Int32
+	r := newRemote(t, func(w http.ResponseWriter, q *http.Request) {
+		c := cur.Add(1)
+		for p := peak.Load(); c > p && !peak.CompareAndSwap(p, c); p = peak.Load() {
+		}
+		time.Sleep(50 * time.Millisecond)
+		cur.Add(-1)
+		svgOK(w, q)
+	})
+	h := Handler(t.TempDir(), on(r), r.Client())
+	const n = 12
+	done := make(chan int, n)
+	for i := 0; i < n; i++ {
+		go func() { done <- get(h, "icon-"+strings.Repeat("x", i+1)).Code }()
+	}
+	for i := 0; i < n; i++ {
+		if c := <-done; c != 200 {
+			t.Fatalf("code %d", c)
+		}
+	}
+	if p := peak.Load(); p > maxRemoteFetches {
+		t.Fatalf("peak concurrent fetches = %d, want <= %d", p, maxRemoteFetches)
+	}
+}

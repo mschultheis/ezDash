@@ -12,9 +12,10 @@ export function iconText(icon: string, title: string): string {
 
 /**
  * `named` for icon names served at /api/icons/<name> (lowercase letters,
- * digits and dashes, longer than 2 characters), `text` for characters/emoji.
+ * digits and dashes, 3 to 64 characters; internal/icons has the same rule),
+ * `text` for characters/emoji.
  */
 export function iconKind(icon: string): 'text' | 'named' {
   const i = (icon ?? '').trim()
-  return i.length > 2 && /^[a-z0-9][a-z0-9-]*$/.test(i) ? 'named' : 'text'
+  return i.length > 2 && /^[a-z0-9][a-z0-9-]{0,63}$/.test(i) ? 'named' : 'text'
 }
