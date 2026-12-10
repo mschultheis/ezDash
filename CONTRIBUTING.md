@@ -103,11 +103,20 @@ Pull requests are squash-merged, so the PR title becomes the commit message.
 
 ## Releases
 
-Maintainers tag `vX.Y.Z` on `main`. The release workflow then builds the
-binaries and the multi-arch image (`ghcr.io/mschultheis/ezdash`) and writes
-the release notes from the commits. Versions follow
-[Semantic Versioning](https://semver.org/); before 1.0, minor versions may
-contain breaking config changes, and the release notes say so.
+1. Open a pull request `chore(release): vX.Y.Z` that only updates the
+   changelog: `just changelog vX.Y.Z`.
+2. After it is merged, tag `vX.Y.Z` on `main` and push the tag.
+
+The release workflow checks that CHANGELOG.md has the version, then builds the
+binaries, the multi-arch image (`ghcr.io/mschultheis/ezdash`) and the Helm
+chart, signs build provenance for all of them and writes the release notes
+from the commits. Verify a download with
+`gh attestation verify <file> -R mschultheis/ezDash`.
+
+Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html);
+Git tags carry a `v` prefix (Go modules need it), image and chart tags do not.
+Before 1.0, minor versions may contain breaking config changes, and the release
+notes say so.
 
 ## Code of conduct
 
