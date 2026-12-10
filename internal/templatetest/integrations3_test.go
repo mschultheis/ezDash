@@ -11,23 +11,22 @@ import (
 
 func TestPortainer(t *testing.T) {
 	hdr := map[string]string{"X-API-Key": goodToken}
-	const ct = "/api/endpoints/3/docker/containers/json"
 	srv := fake(t, map[string]fakeRoute{
-		"/api/endpoints": {File: "portainer/endpoints.json", WantHeader: hdr},
-		ct:               {File: "portainer/containers.json", WantHeader: hdr, WantQuery: "all=1"},
+		"/api/endpoints":               {File: "portainer/endpoints.json", WantHeader: hdr},
+		"/api/endpoints/3/docker/info": {File: "portainer/info.json", WantHeader: hdr},
 	})
-	tile := "template: portainer\nparams:\n  url: " + srv.URL + "\n  token: \"${EZDASH_SECRET_PT}\"\n  environment: \"3\"\n"
+	tile := "template: portainer\nparams:\n  url: " + srv.URL + "\n  token: \"${EZDASH_SECRET_PT}\"\n  endpoint_id: \"3\"\n"
 	tl, srcs := load(t, tile, map[string]string{"EZDASH_SECRET_PT": goodToken})
-	eqMap(t, values(t, tl, srcs), map[string]string{"Environments": "2", "Containers": "5", "Running": "2", "Stopped": "2"})
+	eqMap(t, values(t, tl, srcs), map[string]string{"Environments": "2", "Containers": "5", "Running": "2", "Stopped": "2", "Paused": "1"})
 
 	tl, srcs = load(t, tile, map[string]string{"EZDASH_SECRET_PT": badToken})
-	allUnauthorized(t, values(t, tl, srcs), 4, badToken, goodToken)
+	allUnauthorized(t, values(t, tl, srcs), 5, badToken, goodToken)
 }
 
 func TestPortainerHint(t *testing.T) {
 	tl, _ := load(t, "template: portainer\nparams:\n  url: https://pt.home.example:9443\n  token: \"${EZDASH_SECRET_PT}\"\n",
 		map[string]string{"EZDASH_SECRET_PT": "t"})
-	if !strings.Contains(tl.Hints["auth"], "Access tokens") || !strings.Contains(tl.Hints["not_found"], "environment") {
+	if !strings.Contains(tl.Hints["auth"], "Access tokens") || !strings.Contains(tl.Hints["not_found"], "endpoint_id") {
 		t.Errorf("hints = %v", tl.Hints)
 	}
 }
@@ -39,10 +38,10 @@ func TestNextcloud(t *testing.T) {
 	})
 	tile := "template: nextcloud\nparams:\n  url: " + srv.URL + "\n  token: \"${EZDASH_SECRET_NC}\"\n"
 	tl, srcs := load(t, tile, map[string]string{"EZDASH_SECRET_NC": goodToken})
-	eqMap(t, values(t, tl, srcs), map[string]string{"Users": "7", "Files": "48213", "Active (24 h)": "3", "Version": "30.0.4.1"})
+	eqMap(t, values(t, tl, srcs), map[string]string{"Users": "7", "Files": "48213", "Shares": "12", "Active (24 h)": "3", "Version": "30.0.4.1"})
 
 	tl, srcs = load(t, tile, map[string]string{"EZDASH_SECRET_NC": badToken})
-	allUnauthorized(t, values(t, tl, srcs), 4, badToken, goodToken)
+	allUnauthorized(t, values(t, tl, srcs), 5, badToken, goodToken)
 }
 
 func TestNextcloudHint(t *testing.T) {
@@ -123,10 +122,10 @@ func TestRadarrHint(t *testing.T) {
 func TestPaperless(t *testing.T) {
 	want := "Token " + goodToken
 	files := map[string]string{
-		"/api/documents/?page_size=1":               "paperless/documents.json",
-		"/api/documents/?is_in_inbox=1&page_size=1": "paperless/inbox.json",
-		"/api/tags/?page_size=1":                    "paperless/tags.json",
-		"/api/correspondents/?page_size=1":          "paperless/correspondents.json",
+		"/api/documents/?page_size=1":                  "paperless/documents.json",
+		"/api/documents/?is_in_inbox=true&page_size=1": "paperless/inbox.json",
+		"/api/tags/?page_size=1":                       "paperless/tags.json",
+		"/api/correspondents/?page_size=1":             "paperless/correspondents.json",
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != want {
@@ -134,6 +133,10 @@ func TestPaperless(t *testing.T) {
 			return
 		}
 		f, ok := files[r.URL.RequestURI()]
+		if !ok && r.URL.Path == "/api/documents/" && strings.Contains(r.URL.RawQuery, "is_in_inbox=") {
+			// Upstream ignores any value but true/false and returns all documents.
+			f, ok = "paperless/documents.json", true
+		}
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -158,6 +161,14 @@ func TestPaperlessHint(t *testing.T) {
 	tl, _ := load(t, "template: paperless\nparams:\n  url: http://p.home.example:8000\n  token: \"${EZDASH_SECRET_PL}\"\n",
 		map[string]string{"EZDASH_SECRET_PL": "k"})
 	if !strings.Contains(tl.Hints["auth"], "API Auth Token") || !strings.Contains(tl.Hints["not_found"], "sub path") {
+		t.Errorf("hints = %v", tl.Hints)
+	}
+}
+
+func TestImmichForbiddenHint(t *testing.T) {
+	tl, _ := load(t, "template: immich\nparams:\n  url: http://im.home.example:2283\n  api_key: \"${EZDASH_SECRET_IM}\"\n",
+		map[string]string{"EZDASH_SECRET_IM": "k"})
+	if !strings.Contains(tl.Hints["forbidden"], "administrator") {
 		t.Errorf("hints = %v", tl.Hints)
 	}
 }

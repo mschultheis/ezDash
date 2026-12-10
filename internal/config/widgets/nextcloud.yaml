@@ -27,5 +27,6 @@ tile:
   values:
     - { label: Users, source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.nextcloud.storage.num_users", decimals: 0 }
     - { label: Files, source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.nextcloud.storage.num_files", decimals: 0 }
+    - { label: Shares, source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.nextcloud.shares.num_shares", decimals: 0 }
     - { label: Active (24 h), source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.activeUsers.last24hours", decimals: 0 }
     - { label: Version, source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.nextcloud.system.version" }

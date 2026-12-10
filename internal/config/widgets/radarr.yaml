@@ -4,7 +4,7 @@ meta:
   name: Radarr
   category: downloads
   icon: radarr
-  docs: https://radarr.tv/docs/api/
+  docs: https://radarr.video/docs/api/
   verified: docs
   href: "{{url}}"
   hints:

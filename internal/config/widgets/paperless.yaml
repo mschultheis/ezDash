@@ -25,6 +25,6 @@ tile:
   size: 2x2
   values:
     - { label: Documents, source: paperless, query: "/api/documents/?page_size=1 $.count", decimals: 0 }
-    - { label: Inbox, source: paperless, query: "/api/documents/?is_in_inbox=1&page_size=1 $.count", decimals: 0 }
+    - { label: Inbox, source: paperless, query: "/api/documents/?is_in_inbox=true&page_size=1 $.count", decimals: 0 }
     - { label: Tags, source: paperless, query: "/api/tags/?page_size=1 $.count", decimals: 0 }
     - { label: Correspondents, source: paperless, query: "/api/correspondents/?page_size=1 $.count", decimals: 0 }

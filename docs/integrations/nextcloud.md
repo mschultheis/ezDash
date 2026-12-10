@@ -2,7 +2,7 @@
 
 Template: `nextcloud` · [All integrations](index.md)
 
-Shows users, files, users active in the last 24 hours and the version of a
+Shows users, files, shares, users active in the last 24 hours and the version of a
 Nextcloud server, read from the `serverinfo` app (a `list` tile).
 
 - Params: `url` (required, include a sub path if Nextcloud lives under one),
@@ -14,7 +14,7 @@ Nextcloud server, read from the `serverinfo` app (a `list` tile).
   the least-privilege choice; there is no need for an admin app password. The
   template also sends `OCS-APIRequest: true`, which the OCS API expects.
 - Requests (all `GET`): `/ocs/v2.php/apps/serverinfo/api/v1/info?format=json`
-  (`ocs.data.nextcloud.storage.num_users`, `num_files`,
+  (`ocs.data.nextcloud.storage.num_users`, `num_files`, `ocs.data.nextcloud.shares.num_shares`,
   `ocs.data.activeUsers.last24hours`, `ocs.data.nextcloud.system.version`).
   The endpoint throttles failed attempts, so a wrong token locks itself out
   for a while.

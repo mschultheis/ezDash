@@ -26,5 +26,5 @@ movies and the number of health issues of Radarr (a `list` tile).
 - template: radarr
   params:
     url: http://radarr.home.example:7878
-    api_key: ${EZDASH_SECRET_SONARR}
+    api_key: ${EZDASH_SECRET_RADARR}
 ```

@@ -59,8 +59,8 @@ error class once, not every poll.
 | [Jellyfin](jellyfin.md) | `jellyfin` | Active streams and movie, series and episode counts (a `list` tile). |
 | [Plex](plex.md) | `plex` | Active streams, libraries, item count of a library and server version (a `list` tile). |
 | [Uptime Kuma](uptime-kuma.md) | `uptime-kuma` | Monitors up, down and pending from its Prometheus metrics (a `list` tile). |
-| [Portainer](portainer.md) | `portainer` | Environments and total, running and stopped containers of a Docker environment (a `list` tile). |
-| [Nextcloud](nextcloud.md) | `nextcloud` | Users, files, active users and version from the serverinfo app (a `list` tile). |
+| [Portainer](portainer.md) | `portainer` | Environments and total, running, stopped and paused containers of a Docker environment (a `list` tile). |
+| [Nextcloud](nextcloud.md) | `nextcloud` | Users, files, shares, active users and version from the serverinfo app (a `list` tile). |
 | [Immich](immich.md) | `immich` | Photos, videos and storage used from the server statistics, admin API key needed (a `list` tile). |
 | [Sonarr](sonarr.md) | `sonarr` | Download queue, missing episodes, series and health issues (a `list` tile). |
 | [Radarr](radarr.md) | `radarr` | Download queue, missing movies, movies and health issues (a `list` tile). |
