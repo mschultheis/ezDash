@@ -87,6 +87,11 @@ nav:
       - Traefik: integrations/traefik.md
       - OPNsense: integrations/opnsense.md
       - Synology DSM: integrations/synology.md
+      - Pi-hole: integrations/pihole.md
+      - AdGuard Home: integrations/adguard.md
+      - Jellyfin: integrations/jellyfin.md
+      - Plex: integrations/plex.md
+      - Uptime Kuma: integrations/uptime-kuma.md
       - Kubernetes cluster (Prometheus): integrations/kubernetes-cluster-prometheus.md
       - Zabbix host: integrations/zabbix-host.md
       - Netdata host: integrations/netdata-host.md

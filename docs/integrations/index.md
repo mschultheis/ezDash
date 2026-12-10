@@ -54,6 +54,11 @@ error class once, not every poll.
 | [Traefik](traefik.md) | `traefik` | HTTP routers and services with their error counts, from the Traefik API (a `list` tile). |
 | [OPNsense](opnsense.md) | `opnsense` | Gateway status, firewall states, memory and WAN received bytes (a `list` tile). |
 | [Synology DSM](synology.md) | `synology` | Volume status and usage, temperature and RAM of a DiskStation (a `list` tile). |
+| [Pi-hole](pihole.md) | `pihole` | Blocking status, queries, blocked queries and share, and blocklist size of a Pi-hole v6 (a `list` tile). |
+| [AdGuard Home](adguard.md) | `adguard` | Protection status, queries, blocked queries and average processing time (a `list` tile). |
+| [Jellyfin](jellyfin.md) | `jellyfin` | Active streams and movie, series and episode counts (a `list` tile). |
+| [Plex](plex.md) | `plex` | Active streams, libraries, item count of a library and server version (a `list` tile). |
+| [Uptime Kuma](uptime-kuma.md) | `uptime-kuma` | Monitors up, down and pending from its Prometheus metrics (a `list` tile). |
 | [Kubernetes cluster (Prometheus)](kubernetes-cluster-prometheus.md) | `kubernetes-cluster-prometheus` | Nodes ready, running and failed pods, CPU and RAM from kube-state-metrics and node_exporter (a `list` tile). |
 | [Zabbix host](zabbix-host.md) | `zabbix-host` | CPU and RAM utilisation of a host monitored by Zabbix (a `stat` tile). |
 | [Netdata host](netdata-host.md) | `netdata-host` | CPU, RAM and load of a Netdata agent (a `stat` tile). |

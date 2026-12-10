@@ -1,0 +1,31 @@
+ezdash_template: 1
+description: Active streams, libraries and item count of a Plex Media Server
+meta:
+  name: Plex
+  category: media
+  icon: plex
+  docs: https://developer.plex.tv/pms/
+  verified: docs
+  href: "{{url}}/web"
+  hints:
+    auth: "Check the X-Plex-Token (the token of the server owner or a managed user with library access)."
+    not_found: "Check the URL; the server listens on port 32400 by default."
+params:
+  url:     { required: true, description: "Plex base URL, e.g. http://plex.home.example:32400" }
+  token:   { required: true, secret: true, description: "X-Plex-Token as a secret reference" }
+  section: { default: "1", description: "library section key whose item count is shown (Libraries, key)" }
+  title:   { default: "Plex", description: tile title }
+sources:
+  plex:
+    type: http
+    url: "{{url}}"
+    headers: { X-Plex-Token: "{{token}}", Accept: application/json }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Streams, source: plex, query: "/status/sessions $.MediaContainer.size", decimals: 0 }
+    - { label: Libraries, source: plex, query: "/library/sections $.MediaContainer.Directory[*] | count", decimals: 0 }
+    - { label: Items, source: plex, query: "/library/sections/{{section}}/all?X-Plex-Container-Start=0&X-Plex-Container-Size=0 $.MediaContainer.totalSize", decimals: 0 }
+    - { label: Version, source: plex, query: "/identity $.MediaContainer.version" }

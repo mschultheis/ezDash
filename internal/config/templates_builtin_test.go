@@ -31,6 +31,11 @@ var builtinWant = map[string]struct {
 	"traefik":           {"list", 4},
 	"opnsense":          {"list", 4},
 	"synology":          {"list", 4},
+	"pihole":            {"list", 5},
+	"adguard":           {"list", 4},
+	"jellyfin":          {"list", 4},
+	"plex":              {"list", 4},
+	"uptime-kuma":       {"list", 4},
 
 	"kubernetes-cluster-prometheus": {"list", 5},
 }

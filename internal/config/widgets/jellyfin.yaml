@@ -1,0 +1,30 @@
+ezdash_template: 1
+description: Active streams and library counts of a Jellyfin server
+meta:
+  name: Jellyfin
+  category: media
+  icon: jellyfin
+  docs: https://api.jellyfin.org/
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "Check the API key (Dashboard, Advanced, API Keys)."
+    not_found: "Check the URL; Jellyfin listens on port 8096 by default and may have a base URL path."
+params:
+  url:     { required: true, description: "Jellyfin base URL, e.g. http://jellyfin.home.example:8096" }
+  api_key: { required: true, secret: true, description: "API key as a secret reference" }
+  title:   { default: "Jellyfin", description: tile title }
+sources:
+  jellyfin:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: 'MediaBrowser Token="{{api_key}}"' }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Streams, source: jellyfin, query: "/Sessions $[?(@.NowPlayingItem.Type != \"\")] | count", decimals: 0 }
+    - { label: Movies, source: jellyfin, query: "/Items/Counts $.MovieCount", decimals: 0 }
+    - { label: Series, source: jellyfin, query: "/Items/Counts $.SeriesCount", decimals: 0 }
+    - { label: Episodes, source: jellyfin, query: "/Items/Counts $.EpisodeCount", decimals: 0 }

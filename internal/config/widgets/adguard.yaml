@@ -1,0 +1,31 @@
+ezdash_template: 1
+description: Protection status, queries and blocked queries of AdGuard Home
+meta:
+  name: AdGuard Home
+  category: network
+  icon: adguard-home
+  docs: https://github.com/AdguardTeam/AdGuardHome/blob/master/openapi/openapi.yaml
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "Check the AdGuard Home user name and password (Settings, or users in AdGuardHome.yaml)."
+    not_found: "Check the URL: the API lives at /control on the web interface port (3000 by default, or the port you set)."
+params:
+  url:      { required: true, description: "AdGuard Home base URL including the port, e.g. http://adguard.home.example:3000" }
+  user:     { required: true, description: "web interface user name" }
+  password: { required: true, secret: true, description: "web interface password as a secret reference" }
+  title:    { default: "AdGuard Home", description: tile title }
+sources:
+  adguard:
+    type: http
+    url: "{{url}}"
+    basic_auth: { user: "{{user}}", password: "{{password}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Protection, source: adguard, query: "/control/status $.protection_enabled" }
+    - { label: Queries, source: adguard, query: "/control/stats $.num_dns_queries", decimals: 0 }
+    - { label: Blocked, source: adguard, query: "/control/stats $.num_blocked_filtering", decimals: 0 }
+    - { label: Avg time, source: adguard, query: "/control/stats $.avg_processing_time", unit: s, decimals: 3 }

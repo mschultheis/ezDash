@@ -1,0 +1,39 @@
+ezdash_template: 1
+description: Queries, blocked share and blocking status of a Pi-hole (v6 API)
+meta:
+  name: Pi-hole
+  category: network
+  icon: pi-hole
+  docs: https://ftl.pi-hole.net/master/docs/
+  verified: docs
+  href: "{{url}}/admin"
+  hints:
+    login: "Check the web interface password (or an app password). With 2FA enabled use an app password. Only Pi-hole v6 is supported; v5 (api.php) is not."
+    not_found: "This is not the Pi-hole v6 API: v5 is not supported. Check that the URL points to the Pi-hole web server."
+    auth: "The session was rejected: check the password; Pi-hole limits the number of concurrent sessions."
+params:
+  url:      { required: true, description: "Pi-hole base URL, e.g. http://pihole.home.example" }
+  password: { required: true, secret: true, description: "web interface password or app password as a secret reference" }
+  title:    { default: "Pi-hole", description: tile title }
+sources:
+  pihole:
+    type: http
+    url: "{{url}}"
+    login:
+      path: /api/auth
+      method: POST
+      body: '{"password":"{{password}}"}'
+      session: "$.session.sid"
+      send_as: { header: X-FTL-SID }
+      ttl: 4m
+      logout: { path: /api/auth, method: DELETE }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Blocking, source: pihole, query: "/api/dns/blocking $.blocking" }
+    - { label: Queries, source: pihole, query: "/api/stats/summary $.queries.total", decimals: 0 }
+    - { label: Blocked, source: pihole, query: "/api/stats/summary $.queries.blocked", decimals: 0 }
+    - { label: Blocked share, source: pihole, query: "/api/stats/summary $.queries.percent_blocked", unit: "%", decimals: 1 }
+    - { label: Blocklist, source: pihole, query: "/api/stats/summary $.gravity.domains_being_blocked", decimals: 0 }
