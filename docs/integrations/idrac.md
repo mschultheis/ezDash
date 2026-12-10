@@ -15,7 +15,9 @@ temperature and the current power draw, read from the iDRAC Redfish API
   `Status.HealthRollup`), `/redfish/v1/Chassis/<id>/Thermal`
   (`Temperatures[]` entry with `PhysicalContext == "Intake"`, `ReadingCelsius`)
   and `/redfish/v1/Chassis/<id>/Power`
-  (`PowerControl[0].PowerConsumedWatts`). The inlet sensor is found by its
+  (`PowerControl[0].PowerConsumedWatts`). The tile turns warn above 35 and
+  critical above 42 °C; these are fixed defaults of the template, ezDash does
+  not read Dell's own sensor thresholds. The inlet sensor is found by its
   Redfish `PhysicalContext` and not by name, because Dell changed the sensor
   name between firmware versions. The `Thermal` and `Power` resources are
   the classic Redfish ones that iDRAC8 and iDRAC9 serve; newer firmware also

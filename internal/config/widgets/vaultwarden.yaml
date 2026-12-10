@@ -9,7 +9,7 @@ meta:
   href: "{{url}}"
   check: { http: "{{url}}/alive" }
   hints:
-    not_found: "This is not Vaultwarden, or it is an old version without /api/config: check the URL (include a sub path if it runs below one)."
+    not_found: "This is not Vaultwarden, or it is an old version without /api/version: check the URL (include a sub path if it runs below one)."
     format: "The URL points to something that is not Vaultwarden (a login page or proxy error page)."
 params:
   url:   { required: true, description: "Vaultwarden base URL, e.g. https://vault.home.example" }
@@ -23,5 +23,5 @@ tile:
   widget: list
   size: 2x1
   values:
-    - { label: Version, source: vw, query: "/api/config $.version" }
+    - { label: Version, source: vw, query: "/api/version $" }
     - { label: Server time, source: vw, query: "/alive $" }

@@ -72,8 +72,8 @@ func TestMikroTikRouterOSHint(t *testing.T) {
 
 func TestVaultwarden(t *testing.T) {
 	srv := fake(t, map[string]fakeRoute{
-		"/api/config": {File: "vaultwarden/config.json"},
-		"/alive":      {File: "vaultwarden/alive.json"},
+		"/api/version": {File: "vaultwarden/version.json"},
+		"/alive":       {File: "vaultwarden/alive.json"},
 	})
 	tl, srcs := load(t, "template: vaultwarden\nparams:\n  url: "+srv.URL+"\n", nil)
 	eqMap(t, values(t, tl, srcs), map[string]string{"Version": "1.34.3", "Server time": "2026-12-10T09:15:00.123456Z"})
@@ -94,8 +94,9 @@ func TestOpenDTU(t *testing.T) {
 	tl, srcs = load(t, tile, map[string]string{"EZDASH_SECRET_DTU": badToken})
 	allUnauthorized(t, values(t, tl, srcs), 5, badToken, goodToken)
 
-	// Read-only access allowed: no password param at all, still works (the
-	// fake without WantHeader accepts the empty-password basic header).
+	// Read-only access allowed: without a password param ezDash still sends
+	// basic auth for user admin with an empty password; an OpenDTU that allows
+	// read-only access ignores it, and the fake (no WantHeader) accepts any.
 	open := fake(t, map[string]fakeRoute{"/api/livedata/status": {File: "opendtu/livedata.json"}})
 	tl, srcs = load(t, "template: opendtu\nparams:\n  url: "+open.URL+"\n", nil)
 	eqMap(t, values(t, tl, srcs), want)
