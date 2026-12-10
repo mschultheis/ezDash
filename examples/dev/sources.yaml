@@ -26,3 +26,9 @@ sources:
     type: netdata
     url: http://localhost:9097
     timeout: 5s
+  # fakeinflux (internal/devtools/fakeinflux, :9095)
+  influx:
+    type: influxdb
+    url: http://localhost:9095
+    database: telegraf
+    timeout: 5s

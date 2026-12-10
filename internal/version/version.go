@@ -1,7 +1,10 @@
 // Package version reports the ezDash version.
 package version
 
-import "runtime/debug"
+import (
+	"runtime/debug"
+	"strings"
+)
 
 // Version is set at build time:
 //
@@ -12,12 +15,14 @@ var Version = ""
 
 // String returns the version set at build time, else the module version
 // from the Go build info (set by "go install ...@vX.Y.Z"), else "(devel)".
+// A leading "v" (Git tags are vX.Y.Z) is dropped, so the result is the plain
+// SemVer version, the same as the image and chart tags.
 func String() string {
 	if Version != "" {
-		return Version
+		return strings.TrimPrefix(Version, "v")
 	}
 	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
-		return bi.Main.Version
+		return strings.TrimPrefix(bi.Main.Version, "v")
 	}
 	return "(devel)"
 }

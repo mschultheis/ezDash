@@ -1,0 +1,33 @@
+ezdash_template: 1
+description: Version, pools, alerts and uptime of a TrueNAS (REST API v2.0, deprecated and removed in TrueNAS 27)
+meta:
+  name: TrueNAS
+  category: storage
+  icon: truenas
+  docs: https://api.truenas.com/
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "The API key was rejected: create one under Credentials > Local Users (edit the user, API Keys) or the API Keys page and copy it into the api_key secret. TrueNAS revokes keys that are sent over plain http, so use an https URL."
+    forbidden: "The user the API key belongs to may not read this: give it a read-only role (for example Readonly Admin)."
+    not_found: "This TrueNAS has no REST API v2.0: it was deprecated in 25.04 and is removed in 27. The REST API is the only API this template supports (the replacement is a JSON-RPC websocket)."
+    tls: "TrueNAS ships a self-signed certificate: install a trusted one (Credentials > Certificates) or use an https URL whose certificate ezDash trusts."
+params:
+  url:     { required: true, description: "TrueNAS base URL, https, e.g. https://truenas.home.example" }
+  api_key: { required: true, secret: true, description: "API key as a secret reference" }
+  title:   { default: "TrueNAS", description: tile title }
+sources:
+  truenas:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{api_key}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Version, source: truenas, query: "/api/v2.0/system/info $.version" }
+    - { label: Uptime, source: truenas, query: "/api/v2.0/system/info $.uptime_seconds", unit: s, decimals: 0 }
+    - { label: Pools, source: truenas, query: "/api/v2.0/pool $[*] | count", decimals: 0 }
+    - { label: Pools unhealthy, source: truenas, query: "/api/v2.0/pool $[?(@.healthy == false)] | count", decimals: 0, crit: 0 }
+    - { label: Alerts, source: truenas, query: "/api/v2.0/alert/list $[?(@.dismissed == false)] | count", decimals: 0, warn: 0 }

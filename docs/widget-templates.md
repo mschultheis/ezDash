@@ -15,26 +15,12 @@ loaded.
   size: xl            # optional override
 ```
 
-Built-in templates:
+The built-in templates, their params and what they show are listed in
+[Integrations](integrations/index.md); the same catalog is in the editor
+(Integrations).
 
-| Name             | Params                                                                                            | Shows                             |
-| ---------------- | ------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `netdata-host`   | `url` (required), `token` (secret), `title`                                                       | CPU, RAM, load (sparkline)        |
-| `zabbix-host`    | `url`, `token` (secret), `host` (all required), `title`                                           | CPU, RAM (sparkline)              |
-| `argocd`         | `url`, `token` (secret) (required), `title`                                                       | Apps, Synced, OutOfSync, Degraded |
-| `grafana-alerts` | `url`, `token` (secret) (required), `title`                                                       | Firing, Pending alerts            |
-| `home-assistant` | `url`, `token` (secret), `entity_1` (required), `entity_2..3`, `label_1..3`, `unit_1..3`, `title` | up to three entity states         |
-| `unifi`          | `url`, `key` (secret) (required), `site`, `title`                                                 | WAN, LAN/WLAN users, devices      |
-| `longhorn`       | `url` (required), `title`                                                                         | Volumes, Degraded, Capacity, Available |
-| `technitium`     | `url`, `token` (secret) (required), `title`                                                       | Queries, Blocked, Clients (1 h)   |
-| `tailscale`      | `url`, `token` (secret) (required), `tailnet`, `title`                                            | Devices, Online, Updates          |
-| `nfsensei`       | `url`, `key` (secret) (required), `*_query`, `title`                                              | Version, CPU, RAM, Gateway (field names unverified) |
-| `nfsensei-probes`| `url` (required), `device`, `title`                                                              | Ping, RTT, DNS 1 h, DNS answer    |
-| `mikrotik-mktxp` | `url`, `router` (required), `title`                                                               | Ports up, Traffic, CPU, Temp      |
-| `fritzbox-exporter` | `url` (required), `title`                                                                      | Uptime, WAN in/out, DSL sync      |
-
-Setup details for the service templates (tokens, permissions, examples) are in
-[Integrations](integrations/index.md).
+Each integration has a page with tokens, permissions and an example. To write one yourself, see
+[Write your own integration](integrations/custom.md).
 
 Your own templates live in `<config dir>/widgets/<name>.yaml`. A file of the
 same name there takes precedence over a built-in template. Template names match
@@ -60,23 +46,75 @@ tile:
     - { label: CPU, source: zbx, query: "{{host}}:system.cpu.util", unit: "%" }
 ```
 
-Top-level keys: `ezdash_template`, `description`, `params`, `sources`, `tile`.
+Top-level keys: `ezdash_template`, `description`, `params`, `sources`, `meta`,
+`tile`.
 Unknown keys are an error.
 
 - `params.<name>`: `required` (bool), `secret` (bool), `default` (string),
   `description` (string). Names match `[a-z_][a-z0-9_]*`.
 - `sources.<local>`: `type`, `url`, `headers`, `timeout`, `token`, and for
-  type `http` also `method`, `body`, `insecure_tls`, with the same meaning as in
-  `sources.yaml` (`method`, `body` and `insecure_tls` on another type are an
-  error). Script sources are not allowed in templates. A source that uses a
-  secret param must follow [Where secrets may go](#where-secrets-may-go); no
-  template source may set a `Host` header.
+  type `http` also `method`, `body`, `insecure_tls`, `basic_auth` (`user`,
+  `password`) and `login` (see [Session login](sources/http.md#session-login)),
+  with the same meaning as in `sources.yaml` (these fields on another type are
+  an error; `basic_auth` cannot be combined with an `Authorization` header).
+  Type `influxdb` takes `database` and may also set `basic_auth`; a secret
+  param is not allowed in `database`.
+  Script sources are not allowed in templates. A source that uses a secret
+  param must follow [Where secrets may go](#where-secrets-may-go); no template
+  source may set a `Host` header, in `headers` or in `login.headers`.
 - `tile`: `title`, `icon`, `href`, `widget`, `size`, `check`, `values`,
   `sparkline`, `series`, `range`, `interval`. (`id` is not allowed; it is set on
   the dashboard tile.) `values` and `series` entries take the same fields as in
   `dashboard.yaml`, plus `when` (see [Conditional values](#conditional-values-when));
   their `source` is a local source name from `sources:` or a global source from
   `sources.yaml`.
+
+## Metadata (`meta`)
+
+The optional `meta` block describes the template for the integrations view and
+gives tiles sensible defaults. All keys are optional; a template without `meta`
+works as before.
+
+```yaml
+meta:
+  name: Argo CD
+  category: infrastructure
+  icon: argo-cd
+  docs: https://argo-cd.readthedocs.io/
+  service_version: "2.13"
+  verified: live
+  href: "{{url}}"
+  check: { http: "{{url}}/healthz" }
+  hints:
+    auth: "Create an API token for an account with applications, get."
+    forbidden: "The account needs read access on applications."
+```
+
+- `name`, `icon`, `docs`, `service_version`: display name, icon name (see
+  `icon_color` below), documentation URL and the service version the template
+  was written against.
+- `category`: one of `infrastructure`, `network`, `security`, `storage`,
+  `media`, `downloads`, `home`, `monitoring`, `productivity`, `other`.
+- `verified`: how the queries were checked, `live` (against a running
+  service), `source` (service source code) or `docs` (documentation only).
+- `family` and `backend`: set together to group templates that show the same
+  thing from different backends (file name `<family>-<backend>`). `backend` is
+  one of `prometheus`, `zabbix`, `netdata`, `influx`.
+- `href`, `check`: defaults for the tile. They apply only when `tile.href` or
+  `tile.check` is empty, and a dashboard tile's own `href` and `check` still
+  win. Placeholders are substituted; a secret param is not allowed here (same
+  rule as for other tile fields).
+- `hints`: short help texts per error class, shown next to a failing tile.
+  Keys: `unreachable`, `tls`, `redirect`, `auth`, `forbidden`, `login`,
+  `not_found`, `format`, `no_value`, `server`. Values may use placeholders.
+
+Like all template text, `meta` must not contain `${...}` references.
+
+### Icon colour
+
+A dashboard tile can set `icon_color: mono` or `brand` to override the
+dashboard-wide `icon_style` (`ezdash.yaml`, default `mono`: the icon takes the
+text colour; `brand` shows the original colours). Templates cannot set it.
 
 ## Version and compatibility
 
@@ -101,8 +139,10 @@ unknown formats.
   param. This is checked again after substitution, so a reference assembled
   from parts (e.g. a param `$` followed by `{EZDASH_SECRET_X}`) is rejected too.
 - A secret param may only be used in a source's `token`, `headers` values,
-  `url` or `body` - not in tile fields (title, href, queries, labels, `when`,
-  ...) or in other params' defaults. The source must also send it only to the
+  `url`, `body`, `basic_auth`, `login.body`, `login.headers` values or the
+  query part of `login.path` (after the first `?`) - not in other login fields,
+  tile fields (title, href, queries, labels, `when`, ...) or in other params'
+  defaults. The source must also send it only to the
   user's own URL, see [Where secrets may go](#where-secrets-may-go).
 - Unknown params (not declared by the template) are an error.
 - `params:` on a tile without `template:` is an error.
@@ -113,7 +153,10 @@ need quotes inside flow style (`{ ... }`), e.g. `"{{host}}:system.cpu.util"`.
 ## Where secrets may go
 
 A template source that uses a secret param anywhere (`url`, `token`, a header
-value or `body`) must send it only to the URL the dashboard user gave:
+value, `body`, a `basic_auth` field or `login.path`/`login.body`/a
+`login.headers` value) must send it only to the URL the dashboard user gave
+(the login request always goes to the source's own scheme and host, so it
+needs no rule of its own):
 
 1. Its `url` must **start with** `{{p}}` (whitespace inside the braces is fine),
    where `p` is a param with `required: true` (so it has no default) that is not
@@ -173,12 +216,19 @@ unknown field. A secret param cannot be used in `when`.
 
 `{{name}}` is replaced by the param value in string fields of the template:
 param defaults, source `type`/`url`/`timeout`/`token`/header values/`method`/
-`body`, and the tile's `title`, `icon`, `href`, `size`, `range`, `interval`,
+`body`/`basic_auth.user`/`basic_auth.password`/every `login` string, and the
+tile's `title`,
+`icon`, `href`, `size`, `range`, `interval`,
 `check.http`, `check.tcp` and each binding's `label`, `source`, `query`, `unit`
 and `when`. Whitespace
 inside the braces is ignored. Inserted values are not scanned again. Using a name
 that is not a declared param is an error. Placeholders do not work in `widget`,
 `sparkline`, numbers (`decimals`, `warn`, `crit`, `max`) or booleans (`insecure_tls`).
+
+A source header or `login.headers` entry whose value uses a param that is
+empty (an unset optional param, e.g. `Authorization: "Bearer {{token}}"`) is
+left out of the source, and sources never send a header (login headers
+included) whose final value is empty.
 
 ## Overrides
 
@@ -193,8 +243,9 @@ be set next to `template:`.
 
 Sources declared in a template are added automatically; they are not listed in
 `sources.yaml`. Each one is named `tpl:<template>:<local>:<hash>`, where the
-hash covers type, url, token, timeout, headers and, if set, method, body and
-insecure_tls (as written, never secret values). Tiles that produce the same source share it, so ten `zabbix-host`
+hash covers type, url, token, timeout, headers and, if set, method, body,
+insecure_tls, database, basic_auth and login (as written, never secret values). Tiles that
+produce the same source share it, so ten `zabbix-host`
 tiles for one Zabbix server use a single source. A template tile may also
 use a global source from `sources.yaml` by name.
 
@@ -224,7 +275,7 @@ widgets/t.yaml: params.url: required and default are mutually exclusive
 widgets/t.yaml: params.Host: invalid param name (use [a-z_][a-z0-9_]*)
 widgets/t.yaml: sources.zbx.url: secret references must come from a param marked secret: true
 widgets/t.yaml: sources.s.headers.Host: templates may not set the Host header
-widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (token, headers, url, body)
+widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (url, token, headers, body, basic_auth, login)
 ```
 
 ## Query syntax

@@ -14,6 +14,7 @@ Volume counts and disk capacity (a `list` tile, no authentication).
 - Source: confirmed against a live Longhorn manager (2026-12-08):
   `/v1/nodes` `data[*].disks.*.storageMaximum` and `storageAvailable`, and
   `/v1/volumes` `data[*].robustness`.
+- Verification: `live` (`meta.verified`); see Source above.
 
 ```yaml
 - template: longhorn

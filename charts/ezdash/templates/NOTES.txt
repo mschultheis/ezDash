@@ -1,0 +1,53 @@
+ezDash {{ .Chart.AppVersion }} is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+
+Open it at:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}/
+{{- end }}
+{{- else if .Values.httpRoute.enabled }}
+
+Open it at:
+{{- range .Values.httpRoute.hostnames }}
+  https://{{ . }}/
+{{- end }}
+{{- else }}
+
+Open it locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "ezdash.fullname" . }} 8080:{{ .Values.service.port }}
+  then browse to http://localhost:8080/
+{{- end }}
+
+Config: {{ if include "ezdash.configMapName" . }}chart values, mode "{{ .Values.config.mode }}"{{ else }}ezDash's commented example config{{ end }}.
+{{- if eq .Values.config.mode "sync" }}
+  The values are the source of truth: changes in the built-in editor are
+  overwritten at the next pod start.
+{{- end }}
+Check it:
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "ezdash.fullname" . }} -- /ezdash check
+
+{{- if and .Values.config.files (not .Values.config.existingConfigMap) }}
+{{- range list "ezdash.yaml" "sources.yaml" "dashboard.yaml" }}
+{{- if not (hasKey $.Values.config.files .) }}
+
+WARNING: config.files has no {{ . }}. In an empty volume ezDash then runs
+degraded and the pod does not become ready.
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not .Values.persistence.enabled }}
+
+WARNING: persistence is disabled. Config, editor history, session key and
+graph history are lost when the pod is replaced.
+{{- end }}
+{{- if .Values.secrets.values }}
+
+NOTE: secrets.values puts secret values into your values file. Prefer
+secrets.existingSecret with a Secret managed outside Git.
+{{- end }}
+{{- if and .Values.metrics.enabled (not .Values.networkPolicy.enabled) }}
+
+NOTE: the metrics port {{ .Values.metrics.port }} is unauthenticated. Keep it out of any
+Ingress and consider networkPolicy.enabled=true.
+{{- end }}

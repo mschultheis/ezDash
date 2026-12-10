@@ -35,6 +35,9 @@ search:
 metrics:
   enabled: true          # /metrics: see operations.md
   public: false
+icon_style: mono         # mono (theme colour) or brand; icons, remote icons: see theming.md
+icons: { remote: true }  # fetch unknown icon names from dashboard-icons through the server
+discovery: { ... }       # tiles from Docker labels / Kubernetes annotations: see discovery.md
 ```
 
 ### Language
@@ -62,7 +65,7 @@ days, such as `7d`.
 ```yaml
 sources:
   vm:                          # name used by tiles
-    type: prometheus           # prometheus | zabbix | netdata | http | script
+    type: prometheus           # prometheus | zabbix | netdata | influxdb | http | script
     url: http://victoria-metrics:8428
     timeout: 10s               # optional
     headers:                   # optional, for HTTP-based sources
@@ -71,7 +74,8 @@ sources:
 
 Each type has its own page with its fields and query syntax:
 [prometheus](sources/prometheus.md), [zabbix](sources/zabbix.md),
-[netdata](sources/netdata.md), [http](sources/http.md),
+[netdata](sources/netdata.md), [influxdb](sources/influxdb.md),
+[http](sources/http.md),
 [script](sources/script.md).
 
 ## dashboard.yaml
@@ -108,7 +112,7 @@ kiosks:                        # optional, see kiosk.md
 | --- | --- | --- |
 | `stat` | 1–3 numbers, optional sparkline | `values`, `sparkline`, `range` (sparkline window, default 1h) |
 | `timeseries` | a line graph | `series`, `range` (default 6h) |
-| `status` | up/down of a check | `check: { http: URL }` or `check: { tcp: host:port }` |
+| `status` | up/down of a check | `check:` with one of `http: URL`, `tcp: host:port`, `docker: <container>`, `kubernetes: <namespace>/<service>` |
 | `list` | one row per item, status dot, value, optional sparkline | `values` (up to 20), see [list](widgets/list.md) |
 | `link` | a shortcut, with a status dot when it has a `check` | `href`, optional `check` |
 
@@ -131,13 +135,28 @@ pages:
     groups:
       - name: Infrastructure
         tiles:
-          - { title: Grafana,  widget: link, size: s, href: https://grafana.lan,  check: { http: https://grafana.lan/api/health } }
-          - { title: Proxmox,  widget: link, size: s, href: https://pve.lan:8006, check: { tcp: pve.lan:8006 } }
-          - { title: Wiki,     widget: link, size: s, href: https://wiki.lan }   # no check: no dot
+          - { title: Grafana,  widget: link, size: s, href: https://grafana.home.example,  check: { http: https://grafana.home.example/api/health } }
+          - { title: Proxmox,  widget: link, size: s, href: https://pve.home.example:8006, check: { tcp: pve.home.example:8006 } }
+          - { title: Wiki,     widget: link, size: s, href: https://wiki.home.example }   # no check: no dot
 ```
 
 A `status` tile does the same, but also shows "reachable · 12 ms" or the
 error in its body.
+
+A `check` sets exactly one of `http`, `tcp`, `docker` or `kubernetes`.
+For compatibility, `dashboard.yaml` still loads two older forms with a
+warning in the log: `http` and `tcp` together (only `http` runs) and an
+empty `check: {}` (no check). The editor does not save them. With
+`docker: <container name>` or `kubernetes: <namespace>/<service>` the dot
+comes from the container's healthcheck or the Service's ready endpoints
+instead of a probe, which suits services without an API. These two need the
+matching discovery provider; see
+[Discovery: health from Docker and Kubernetes](discovery.md#health-from-docker-and-kubernetes).
+
+```yaml
+          - { title: Zigbee2MQTT, widget: link, href: https://z2m.home.example, check: { docker: zigbee2mqtt } }
+          - { title: Dozzle,      widget: link, href: https://logs.home.example, check: { kubernetes: tools/dozzle } }
+```
 
 ### Values and series
 

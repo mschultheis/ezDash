@@ -130,6 +130,13 @@ func Parse(s string) (*Expr, error) {
 	return e, nil
 }
 
+// Single reports whether the expression addresses exactly one location: only
+// field and index steps, no wildcard, filter (slices and recursive descent are
+// not supported by the language) and no aggregate. Zero matches of a single
+// path mean the value is missing; zero matches of a multi-valued expression is
+// an ordinary empty result.
+func (e *Expr) Single() bool { return e.agg == "" && !hasAnchor(e.steps) }
+
 func hasAnchor(steps []step) bool {
 	for _, st := range steps {
 		if st.kind == stepWildcard || st.kind == stepFilter {

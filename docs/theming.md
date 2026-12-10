@@ -106,3 +106,48 @@ Stable class names (they stay when the internal markup changes):
 | `ez-kiosk-status` | kiosk status bar |
 
 Prefer overriding `--ez-*` variables over restyling elements. Offline, the last loaded theme and `custom.css` are served from the cache.
+
+## Icons
+
+A tile's `icon` is one or two characters or an emoji, or the name of an
+icon (`[a-z0-9-]+`, 3 to 64 characters, for example `jellyfin`). A name is looked up in this
+order:
+
+1. `<config-dir>/icons/<name>.svg` or `.png` (your own icons win),
+2. the icons bundled in ezDash (one per built-in integration),
+3. the remote icon set, see below,
+4. otherwise the first letter of the title is shown.
+
+By default icons are drawn in the theme's text colour (monochrome), so they
+fit every theme. Set `icon_style` in `ezdash.yaml` for the whole dashboard,
+and `icon_color` on a tile to override it:
+
+```yaml
+# ezdash.yaml
+icon_style: brand          # mono (default) or brand: the original colours
+```
+
+```yaml
+# dashboard.yaml
+- { title: Jellyfin, widget: link, href: https://jellyfin.home.example, icon: jellyfin, icon_color: mono }
+```
+
+### Remote icons
+
+A name that is neither your own nor bundled is fetched **by the ezDash
+server** from the [dashboard-icons](https://github.com/homarr-labs/dashboard-icons)
+set (SVG first, then PNG; at most 512 KB, image types only) and cached in
+`<config-dir>/.ezdash/icons/`. Misses are cached for 24 hours. Browsers
+never contact a third party; they load icons from ezDash itself. At most
+four remote fetches run at once. Homepage icon names work as they are.
+
+```yaml
+# ezdash.yaml
+icons:
+  remote: false            # default true; off: bundled and your own icons only
+  remote_base: https://icons.home.example/dashboard-icons   # a mirror, https only
+```
+
+Switch `remote` off for air-gapped installs (tiles without a known icon show
+their first letter) or point `remote_base` at a mirror with the same layout
+(`<base>/svg/<name>.svg`, `<base>/png/<name>.png`).

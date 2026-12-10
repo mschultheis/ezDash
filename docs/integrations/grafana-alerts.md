@@ -15,6 +15,7 @@ Shows how many Grafana-managed alerts are firing and pending.
   counted**.
 - Source: Grafana source, `pkg/services/ngalert/api/prom.go` (Context7
   `/grafana/grafana`), checked 2026-12-08.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: grafana-alerts

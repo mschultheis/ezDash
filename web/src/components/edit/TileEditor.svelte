@@ -12,13 +12,18 @@
     getFile,
     getTile,
     putTile,
+    testTile,
+    type TraceStep,
     tileForSave,
     type EditorSchema,
     type Pos,
     type TileObj,
   } from '../../lib/editor'
+  import { testErrorText } from '../../lib/catalog'
   import { fieldsFor, validateAll } from '../../lib/schemaform'
   import { S4 } from '../../lib/strings_m4'
+  import { SC } from '../../lib/strings_catalog'
+  import TestReport from './TestReport.svelte'
 
   interface Props {
     schema: EditorSchema
@@ -45,6 +50,9 @@
   let error = $state<string | null>(null)
   let showErrors = $state(false)
   let confirmDelete = $state(false)
+  let testing = $state(false)
+  let steps = $state<TraceStep[] | null>(null)
+  let hints = $state<Record<string, string> | undefined>()
 
   const fields = $derived(fieldsFor(schema.tile, draft))
   const isNew = $derived(id === null)
@@ -72,6 +80,7 @@
   $effect(() => {
     if (!loaded) return
     const snap = $state.snapshot(draft) as TileObj
+    steps = null // a test result belongs to the draft it ran on
     onpreview(snap, isNew ? $state.snapshot(pos) : null)
   })
 
@@ -98,6 +107,27 @@
     }
     const t = tileForSave($state.snapshot(draft) as TileObj)
     void run(() => (id === null ? createTile(pos!, t, version) : putTile(id, t, version)))
+  }
+
+  /** "Test": run the draft's queries once, nothing is saved. */
+  async function test() {
+    if (Object.keys(validateAll(fields, draft)).length) {
+      showErrors = true
+      error = S4.fixErrors
+      return
+    }
+    testing = true
+    error = null
+    steps = null
+    try {
+      const r = await testTile(tileForSave($state.snapshot(draft) as TileObj))
+      steps = r.steps
+      hints = r.hints
+    } catch (e) {
+      error = testErrorText(e, SC.testFailed)
+    } finally {
+      testing = false
+    }
   }
 
   function duplicate() {
@@ -143,6 +173,7 @@
         </label>
       {/if}
       <SchemaForm {fields} bind:value={draft} path="tile" {showErrors} />
+      {#if steps}<TestReport {steps} {hints} />{/if}
     {/if}
   </div>
   <footer>
@@ -159,6 +190,11 @@
           {busy ? S4.saving : S4.save}
         </button>
         <button type="button" disabled={busy} onclick={onclose}>{S4.cancel}</button>
+        {#if typeof draft.template === 'string' && draft.template}
+          <button type="button" disabled={!loaded || busy || testing} onclick={test}>
+            {testing ? SC.testing : SC.test}
+          </button>
+        {/if}
         {#if !isNew}
           <span class="grow"></span>
           <button type="button" disabled={!loaded || busy} onclick={duplicate}>{S4.duplicate}</button>

@@ -1,0 +1,4 @@
+[
+ {"id":1,"name":"tank","guid":"1111111111111111111","status":"ONLINE","path":"/mnt/tank","scan":null,"expand":null,"is_upgraded":true,"healthy":true,"warning":false,"status_code":"OK","status_detail":null,"size":15993595035648,"allocated":9876543210000,"free":6117051825648,"freeing":0,"fragmentation":"4","size_str":"14.5 TiB","allocated_str":"9 TiB","free_str":"5.5 TiB","freeing_str":"0 B","autotrim":{"parsed":"off","rawvalue":"off","value":"off","source":"DEFAULT"}},
+ {"id":2,"name":"scratch","guid":"2222222222222222222","status":"DEGRADED","path":"/mnt/scratch","scan":null,"expand":null,"is_upgraded":true,"healthy":false,"warning":true,"status_code":"FEATURES_DISABLED","status_detail":null,"size":1992864825344,"allocated":100000000000,"free":1892864825344,"freeing":0,"fragmentation":"1","size_str":"1.8 TiB","allocated_str":"93 GiB","free_str":"1.7 TiB","freeing_str":"0 B","autotrim":{"parsed":"off","rawvalue":"off","value":"off","source":"DEFAULT"}}
+]

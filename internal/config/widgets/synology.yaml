@@ -1,0 +1,39 @@
+ezdash_template: 1
+description: Volume status and usage, temperature and RAM of a Synology DiskStation (DSM)
+meta:
+  name: Synology DSM
+  category: storage
+  icon: synology
+  docs: https://global.download.synology.com/download/Document/Software/DeveloperGuide/Os/DSM/All/enu/DSM_Login_Web_API_Guide_enu.pdf
+  verified: docs
+  href: "{{url}}"
+  hints:
+    login: "Check user and password. Accounts with 2-step verification cannot log in this way: use a dedicated account without it."
+    no_value: "DSM answers errors with HTTP 200 and success:false (code 105 means no permission): use an account that may call the system and storage APIs, and check the volume param."
+    redirect: "DSM redirects http to https: use the https URL and port (5001 by default)."
+params:
+  url:      { required: true, description: "DSM base URL including the port, e.g. https://nas.home.example:5001" }
+  user:     { required: true, description: "DSM account name" }
+  password: { required: true, secret: true, description: "account password as a secret reference" }
+  volume:   { default: "volume_1", description: "volume name" }
+  title:    { default: "Synology", description: tile title }
+sources:
+  dsm:
+    type: http
+    url: "{{url}}"
+    login:
+      path: "/webapi/entry.cgi?api=SYNO.API.Auth&version=6&method=login&account={{user}}&passwd={{password}}&format=sid"
+      method: GET
+      session: "$.data.sid"
+      send_as: { query: _sid }
+      ttl: 30m
+      logout: { path: "/webapi/entry.cgi?api=SYNO.API.Auth&version=6&method=logout", method: GET }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Volume, source: dsm, query: "/webapi/entry.cgi?api=SYNO.Core.System&version=1&method=info&type=storage $.data.vol_info[?(@.name == \"{{volume}}\")].status" }
+    - { label: Used, source: dsm, query: "/webapi/entry.cgi?api=SYNO.Core.System&version=1&method=info&type=storage $.data.vol_info[?(@.name == \"{{volume}}\")].used_size", unit: bbytes, decimals: 1 }
+    - { label: Temp, source: dsm, query: "/webapi/entry.cgi?api=SYNO.Core.System&version=1&method=info $.data.sys_temp", unit: "°C", decimals: 0, warn: 60, crit: 70 }
+    - { label: RAM, source: dsm, query: "/webapi/entry.cgi?api=SYNO.Core.System.Utilization&version=1&method=get $.data.memory.real_usage", unit: "%", decimals: 0, warn: 85, crit: 95, max: 100 }

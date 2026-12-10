@@ -13,9 +13,15 @@
   import Stat from './blocks/Stat.svelte'
   import { seriesColor } from '../lib/chart'
   import { RANGES, apiRange, defaultRange, hasGraph, type DetailRange } from '../lib/detail'
+  import { errorHint } from '../lib/errors'
+  import { ApiError } from '../lib/auth'
+  import { testErrorText } from '../lib/catalog'
+  import { getTile, testTile, type TraceStep } from '../lib/editor'
+  import TestReport from './edit/TestReport.svelte'
+  import { SC } from '../lib/strings_catalog'
   import { formatValue } from '../lib/format'
   import { safeHref } from '../lib/href'
-  import { iconText } from '../lib/icon'
+  import TileIcon from './TileIcon.svelte'
   import { useNow, useRange } from '../lib/reactive.svelte'
   import { chartModel } from '../lib/series'
   import { S, ago } from '../lib/strings'
@@ -31,8 +37,32 @@
     autoClose?: number
     /** push a history entry so the back gesture closes (off in the kiosk) */
     useHistory?: boolean
+    /** editors: show "Test connection" */
+    canTest?: boolean
   }
-  let { tile, state: st, onclose, autoClose, useHistory = true }: Props = $props()
+  let { tile, state: st, onclose, autoClose, useHistory = true, canTest = false }: Props = $props()
+
+  let testing = $state(false)
+  let steps = $state<TraceStep[] | null>(null)
+  let hints = $state<Record<string, string> | undefined>()
+  let testError = $state<string | null>(null)
+
+  /** Runs the queries of the tile as written in dashboard.yaml once. */
+  async function test() {
+    testing = true
+    testError = null
+    steps = null
+    try {
+      const r = await testTile((await getTile(tile.id)).tile)
+      steps = r.steps
+      hints = r.hints
+    } catch (e) {
+      // not in dashboard.yaml: a discovered tile
+      testError = e instanceof ApiError && e.status === 404 ? SC.discovered : testErrorText(e, SC.testFailed)
+    } finally {
+      testing = false
+    }
+  }
 
   // The parent remounts the dialog per tile, so the graph decision is fixed.
   // svelte-ignore state_referenced_locally
@@ -59,9 +89,9 @@
 
   const status: Status = $derived(st?.status ?? 'unknown')
   const link = $derived(safeHref(tile.href))
-  const ic = $derived(iconText(tile.icon, tile.title))
   const values = $derived(st?.values ?? [])
   const clock = useNow(15000)
+  const errHint = $derived(st?.error ? errorHint(st) : '')
   const age = $derived(st && st.updated > 0 ? ago(clock.now - st.updated) : null)
 
   let closeBtn: HTMLButtonElement
@@ -177,28 +207,38 @@
     onwheel={restart}
   >
     <header>
-      <span class="ic" aria-hidden="true">{ic}</span>
+      <TileIcon icon={tile.icon} title={tile.title} color={tile.icon_color} size={24} />
       <h2>{tile.title}</h2>
       {#if link}
         <a class="btn open" href={link} target="_blank" rel="noopener">{S5.open}</a>
+      {/if}
+      {#if canTest && tile.widget !== 'link'}
+        <button type="button" class="btn" disabled={testing} onclick={test}>{testing ? SC.testing : SC.report.button}</button>
       {/if}
       <button type="button" class="btn x" aria-label={S4.close} bind:this={closeBtn} onclick={close}>×</button>
     </header>
 
     <div class="body">
-      {#if tile.widget !== 'link'}
+      {#if tile.description}
+        <p class="muted desc">{tile.description}</p>
+      {/if}
+      {#if tile.widget !== 'link' || tile.check}
         <p class="status">
           <span class="dot {status}" aria-hidden="true"></span>
           <span>{S.status[status]}</span>
           {#if age}<span class="muted">· {S5.updated} {age}</span>{/if}
-          {#if st?.check}
+          {#if st?.check && !st.check.status}
             <span class="muted">· {S5.latency} {Math.round(st.check.latencyMs)} ms</span>
           {/if}
         </p>
         {#if st?.error}<p class="err" role="alert">{st.error}</p>{/if}
+        {#if errHint}<p class="muted">{errHint}</p>{/if}
         {#if st?.message}<p class="muted">{st.message}</p>{/if}
         {#if st?.check?.detail}<p class="muted">{st.check.detail}</p>{/if}
       {/if}
+
+      {#if testError}<p class="err" role="alert">{testError}</p>{/if}
+      {#if steps}<TestReport {steps} {hints} />{/if}
 
       {#if graph}
         <div class="ranges" role="group" aria-label={S5.range}>
@@ -267,18 +307,6 @@
     padding: var(--ez-space-3) var(--ez-space-4);
     border-bottom: 1px solid var(--ez-line);
   }
-  .ic {
-    width: 24px;
-    height: 24px;
-    border-radius: calc(var(--ez-radius) - 3px);
-    background: var(--ez-line);
-    display: grid;
-    place-items: center;
-    font-size: 12px;
-    color: var(--ez-muted);
-    flex: none;
-    overflow: hidden;
-  }
   h2 {
     margin: 0;
     flex: 1 1 auto;
@@ -333,6 +361,10 @@
   }
   .muted {
     color: var(--ez-muted);
+  }
+  .desc {
+    margin: 0 0 var(--ez-space-2);
+    overflow-wrap: anywhere;
   }
   .err {
     color: var(--ez-bad);

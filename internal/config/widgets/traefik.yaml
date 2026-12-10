@@ -1,0 +1,30 @@
+ezdash_template: 1
+description: Routers, services and middlewares of a Traefik proxy, with error counts, from its API
+meta:
+  name: Traefik
+  category: infrastructure
+  icon: traefik
+  docs: https://doc.traefik.io/traefik/operations/api/
+  verified: source
+  hints:
+    auth: "The API sits behind authentication: set the authorization param to the full header value, e.g. Basic <base64 of user:password>."
+    not_found: "The API is not enabled or not on this entrypoint: set api.insecure or route api@internal, and use that entrypoint's URL."
+    redirect: "The API router redirects (usually http to https): use the https URL."
+params:
+  url:           { required: true, description: "Traefik API base URL, e.g. http://traefik.home.example:8080" }
+  authorization: { secret: true, default: "", description: "optional complete Authorization header value (e.g. Basic <base64 user:password>) as a secret reference" }
+  title:         { default: "Traefik", description: tile title }
+sources:
+  traefik:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "{{authorization}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Routers, source: traefik, query: "/api/overview $.http.routers.total", decimals: 0 }
+    - { label: Router errors, source: traefik, query: "/api/overview $.http.routers.errors", decimals: 0, crit: 0 }
+    - { label: Services, source: traefik, query: "/api/overview $.http.services.total", decimals: 0 }
+    - { label: Service errors, source: traefik, query: "/api/overview $.http.services.errors", decimals: 0, crit: 0 }

@@ -56,20 +56,13 @@ func tileFields() []field {
 		}},
 		{name: "title", schema: str("Title")},
 		{name: "icon", schema: str("Icon")},
+		{name: "icon_color", schema: obj{"type": "string", "enum": []any{"mono", "brand"}, "x-ezdash-label": "Icon colour"}},
 		{name: "href", schema: obj{"type": "string", "pattern": hrefPattern, "x-ezdash-label": "Link"}},
 		{name: "widget", schema: obj{"type": "string", "enum": w(Widgets...), "x-ezdash-label": "Widget type"}},
 		{name: "size", schema: obj{"type": "string", "pattern": sizePattern, "x-ezdash-label": "Size"}},
 		{name: "interval", schema: duration("Interval")},
 		{name: "range", schema: duration("Range"), widgets: w("stat", "timeseries", "list")},
-		{name: "check", schema: obj{
-			"type":                 "object",
-			"additionalProperties": false,
-			"x-ezdash-label":       "Check",
-			"properties": obj{
-				"http": str("HTTP URL"),
-				"tcp":  str("TCP (host:port)"),
-			},
-		}},
+		{name: "check", schema: checkSchema(true)},
 		{name: "values", widgets: w("stat", "list"), schema: obj{
 			"type": "array", "maxItems": maxListValues, "items": binding(), "x-ezdash-label": "Values",
 		}},
@@ -160,12 +153,15 @@ func Tile() map[string]any {
 func templateTile() obj {
 	props := obj{}
 	for _, f := range tileFields() {
-		// mobile and keywords are not template fields (the loader rejects them).
-		if f.name == "id" || f.name == "template" || f.name == "params" || f.name == "mobile" || f.name == "keywords" {
+		// mobile, keywords and icon_color are not template fields (the loader rejects them).
+		if f.name == "id" || f.name == "template" || f.name == "params" || f.name == "mobile" || f.name == "keywords" || f.name == "icon_color" {
 			continue
 		}
 		s := f.schema
 		delete(s, "pattern")
+		if f.name == "check" {
+			s = checkSchema(false)
+		}
 		if f.widgets != nil {
 			s["x-ezdash-widgets"] = f.widgets
 		}
@@ -182,5 +178,30 @@ func templateTile() obj {
 		"additionalProperties": false,
 		"required":             []any{"widget"},
 		"properties":           props,
+	}
+}
+
+// checkSchema is a tile check: one of http, tcp, docker (container name) or
+// kubernetes (<namespace>/<service>). The loader enforces "exactly one";
+// the schema does not, as dashboard.yaml files of older releases may set
+// http and tcp together or leave the check empty (loaded with a warning).
+// Template checks may hold {{param}} placeholders, so they get no patterns.
+func checkSchema(patterns bool) obj {
+	docker := str("Docker container")
+	kube := str("Kubernetes Service (namespace/name)")
+	if patterns {
+		docker["pattern"] = `^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`
+		kube["pattern"] = `^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?/[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"x-ezdash-label":       "Check",
+		"properties": obj{
+			"http":       str("HTTP URL"),
+			"tcp":        str("TCP (host:port)"),
+			"docker":     docker,
+			"kubernetes": kube,
+		},
 	}
 }

@@ -1,5 +1,5 @@
 // Package httpjson implements the generic "http" source: it fetches a JSON
-// document over HTTP and selects values from it with the jsonpath language.
+// (or Prometheus text) document over HTTP and selects values from it with the jsonpath language.
 package httpjson
 
 import (
@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,7 +23,6 @@ import (
 
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/jsonpath"
-	"github.com/mschultheis/ezdash/internal/netdesc"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
 )
@@ -37,11 +37,21 @@ type Client struct {
 	name    string
 	base    *url.URL
 	method  string
+	format  string // "" or "json", "prometheus"
 	body    string
 	headers map[string]string
+	basic   *basicCreds
 	secrets []string // expanded values to redact from errors and texts
 	http    *http.Client
 	shared  *source.Shared[any]
+	now     func() time.Time
+
+	login *login // nil = no login step
+	sess  session
+	sidMu sync.Mutex
+	sids  []string // recent session ids (and encodings), redacted like secrets
+	// logouts tracks background logouts of dropped or expired sessions.
+	logouts sync.WaitGroup
 
 	logMu   sync.Mutex
 	lastLog string // short text of the last logged transport error
@@ -63,7 +73,7 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 	}
 	c := &Client{
 		name: cfg.Name, base: u, headers: map[string]string{},
-		method: cfg.HTTP.Method, exprs: map[string]*jsonpath.Expr{},
+		method: cfg.HTTP.Method, format: cfg.HTTP.Format, exprs: map[string]*jsonpath.Expr{}, now: time.Now,
 	}
 	if c.method == "" {
 		c.method = http.MethodGet
@@ -80,11 +90,25 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 		if err != nil {
 			return nil, fmt.Errorf("source %q: header %s: %w", cfg.Name, k, err)
 		}
+		if strings.TrimSpace(ev) == "" {
+			continue // an empty header (unset optional secret) is not sent
+		}
 		c.headers[k] = ev
 		c.secrets = append(c.secrets, secretValues(v, r)...)
 	}
+	basic, redact, err := expandBasicAuth(cfg.BasicAuth, r)
+	if err != nil {
+		return nil, fmt.Errorf("source %q: %w", cfg.Name, err)
+	}
+	c.basic = basic
+	c.secrets = append(c.secrets, redact...)
+	c.login, redact, err = newLogin(cfg.Login, r)
+	if err != nil {
+		return nil, fmt.Errorf("source %q: %w", cfg.Name, err)
+	}
+	c.secrets = append(c.secrets, redact...)
 	if cfg.HTTP.Body != "" {
-		c.body, err = r.Expand(cfg.HTTP.Body)
+		c.body, err = expandBody(cfg.HTTP.Body, headerValue(cfg.Headers, "Content-Type"), r)
 		if err != nil {
 			return nil, fmt.Errorf("source %q: body: %w", cfg.Name, err)
 		}
@@ -121,25 +145,33 @@ func secretValues(s string, r secrets.Resolver) []string {
 		if err != nil || v == "" {
 			continue
 		}
-		out = append(out, v, url.QueryEscape(v), url.PathEscape(v), (&url.URL{Path: v}).EscapedPath())
+		out = append(out, v, url.QueryEscape(v), url.PathEscape(v), (&url.URL{Path: v}).EscapedPath(),
+			jsonEscape(v))
 	}
 	return out
 }
 
-func (c *Client) redact(s string) string { return secrets.Redact(s, c.secrets...) }
+func (c *Client) redact(s string) string {
+	if c.login == nil {
+		return secrets.Redact(s, c.secrets...)
+	}
+	return secrets.Redact(s, slices.Concat(c.secrets, c.sessionIDs())...)
+}
 
 // transportErr turns a transport-level error (whose text contains the full
 // request URL) into a short generic phrase that is safe to show to viewers.
 // The full redacted error is logged whenever the short phrase changes.
 func (c *Client) transportErr(err error) error {
-	short := "http: " + netdesc.Describe(err)
+	e := source.ClassifyTransport(err)
+	short := e.Msg
 	c.logMu.Lock()
-	if short != c.lastLog {
+	// A canceled request (viewer gone, config reload) is not a failure.
+	if short != c.lastLog && !errors.Is(err, context.Canceled) {
 		c.lastLog = short
 		slog.Warn("source request failed", "source", c.name, "err", c.redact(err.Error()))
 	}
 	c.logMu.Unlock()
-	return errors.New(short)
+	return e
 }
 
 func (c *Client) transportOK() {
@@ -149,25 +181,22 @@ func (c *Client) transportOK() {
 }
 
 // fetch downloads and decodes the document at key (relative path + query,
-// "" for the base URL).
+// "" for the base URL), logging in first if the source has a login step.
 func (c *Client) fetch(ctx context.Context, key string) (any, error) {
-	u := *c.base
-	if key != "" {
-		rel, rawQuery, _ := strings.Cut(key, "?")
-		// rel is taken as an already-escaped path: %2F stays %2F.
-		relPath, err := url.PathUnescape(rel)
-		if err != nil {
-			return nil, errors.New("http: invalid request")
-		}
-		u.RawPath = strings.TrimRight(u.EscapedPath(), "/") + rel
-		u.Path = strings.TrimRight(u.Path, "/") + relPath
-		switch {
-		case rawQuery == "":
-		case u.RawQuery == "":
-			u.RawQuery = rawQuery
-		default:
-			u.RawQuery += "&" + rawQuery
-		}
+	if c.login != nil {
+		return c.fetchWithLogin(ctx, key)
+	}
+	return c.fetchOnce(ctx, key, "")
+}
+
+// fetchOnce sends one query request with session id sid ("" = none).
+func (c *Client) fetchOnce(ctx context.Context, key, sid string) (any, error) {
+	u, rel, err := c.resolve(key) // rel: query-free path for errors
+	if err != nil {
+		return nil, err
+	}
+	if c.login != nil {
+		c.withSession(u, sid)
 	}
 	var body io.Reader
 	if c.body != "" {
@@ -177,38 +206,140 @@ func (c *Client) fetch(ctx context.Context, key string) (any, error) {
 	if err != nil {
 		return nil, errors.New("http: invalid request")
 	}
-	req.Header.Set("Accept", "application/json")
+	if c.format == "prometheus" {
+		req.Header.Set("Accept", "text/plain")
+	} else {
+		req.Header.Set("Accept", "application/json")
+	}
 	if c.body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, c.transportErr(err)
+	c.basic.apply(req)
+	if c.login != nil {
+		c.setSession(req, sid)
 	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
-	if err != nil {
-		return nil, c.transportErr(err)
+	tr := source.TraceFrom(ctx)
+	step := c.newStep(tr, source.StepRequest, req)
+	status, data, err := c.do(req, step)
+	var doc any
+	if err == nil {
+		doc, err = c.decodeAnswer(status, data, rel)
 	}
-	c.transportOK()
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	if step != nil {
+		i := c.record(tr, step, err, data)
+		if err == nil {
+			tr.KeepBody(c.bodyKey(key), i, c.excerpt(data))
+		}
+	}
+	return doc, err
+}
+
+// decodeAnswer checks the status of a query answer and decodes its body.
+// rel is the query-free path for errors.
+func (c *Client) decodeAnswer(status int, data []byte, rel string) (any, error) {
+	if status < 200 || status > 299 {
+		return nil, source.ClassifyStatus(status, rel)
 	}
 	if len(data) > maxBody {
-		return nil, errors.New("http: response too large")
+		return nil, &source.Error{Class: source.ClassFormat, Msg: "http: response too large", Path: rel}
 	}
+	if c.format == "prometheus" {
+		doc, err := parsePromText(data)
+		if err != nil {
+			// The text is not echoed: it may come from a login page or hold secrets.
+			return nil, &source.Error{Class: source.ClassFormat, Msg: "answer is not Prometheus text (" + err.Error() + ")", Path: rel}
+		}
+		return doc, nil
+	}
+	doc, ok := decodeJSON(data)
+	if !ok {
+		return nil, withPath(source.FormatError(data), rel)
+	}
+	return doc, nil
+}
+
+// do sends req and reads at most maxBody+1 bytes of the answer. Transport
+// errors are classified and logged (redacted). A non-nil step gets the
+// duration, status and content type.
+func (c *Client) do(req *http.Request, step *source.TraceStep) (int, []byte, error) {
+	if step != nil {
+		start := time.Now()
+		defer func() { step.DurationMs = time.Since(start).Milliseconds() }()
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, c.transportErr(err)
+	}
+	defer resp.Body.Close()
+	if step != nil {
+		step.Status, step.ContentType = resp.StatusCode, c.redactAll(resp.Header.Get("Content-Type"))
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil {
+		return 0, nil, c.transportErr(err)
+	}
+	c.transportOK()
+	return resp.StatusCode, data, nil
+}
+
+// newStep returns the trace step of kind for req, or nil without a trace.
+// The path is the request path without host or query string, redacted.
+func (c *Client) newStep(tr *source.Trace, kind string, req *http.Request) *source.TraceStep {
+	if tr == nil {
+		return nil
+	}
+	return &source.TraceStep{Kind: kind, Method: req.Method, Path: c.redactAll(req.URL.EscapedPath())}
+}
+
+// record adds step to tr with the class and redacted message of err and
+// returns its index. For a format error the start of body (the answer) is
+// attached, redacted.
+func (c *Client) record(tr *source.Trace, step *source.TraceStep, err error, body []byte) int {
+	if err != nil {
+		var se *source.Error
+		if errors.As(err, &se) {
+			step.ErrorClass = se.Class
+		}
+		step.Error = c.redactAll(err.Error())
+		if step.ErrorClass == source.ClassFormat && body != nil {
+			step.Body = c.excerpt(body)
+		}
+	}
+	return tr.Add(*step)
+}
+
+// excerpt is the redacted start of an answer for a trace step.
+func (c *Client) excerpt(body []byte) string { return source.Excerpt(body, c.redactAll) }
+
+// redactAll is redact that also matches secrets and session ids in their
+// escaped forms (percent-encoded, JSON, quoted). Every string of a trace
+// step passes through it.
+func (c *Client) redactAll(s string) string {
+	return c.redact(secrets.RedactAll(s, slices.Concat(c.secrets, c.sessionIDs())))
+}
+
+// bodyKey is the trace key of the answer to the query request for key.
+func (c *Client) bodyKey(key string) string { return c.name + "\x00" + key }
+
+// decodeJSON decodes exactly one JSON document.
+func decodeJSON(data []byte) (any, bool) {
 	var doc any
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&doc); err != nil {
-		return nil, errors.New("http: invalid JSON response")
+		return nil, false
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return nil, errors.New("http: invalid JSON response")
+		return nil, false
 	}
-	return doc, nil
+	return doc, true
+}
+
+func withPath(e *source.Error, path string) *source.Error {
+	e.Path = path
+	return e
 }
 
 // splitQuery separates the optional leading "/path?query" from the expression.
@@ -268,6 +399,10 @@ func (c *Client) Query(ctx context.Context, query string) (source.Result, error)
 	matches, err := expr.Eval(doc)
 	if err != nil {
 		return source.Result{}, err
+	}
+	if len(matches) == 0 && expr.Single() {
+		source.TraceFrom(ctx).UseBody(c.bodyKey(path))
+		return source.Result{}, source.NoValue(c.redact(exprText), path)
 	}
 	res := source.Result{Samples: make([]source.Sample, 0, len(matches))}
 	texts := make([]string, len(matches))

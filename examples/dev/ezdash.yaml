@@ -16,3 +16,11 @@ history:
   retention: 7d
   raw: 24h
   resolution: 5m
+# Docker discovery against the fake Docker API of `just dev` (fakedocker on
+# 127.0.0.1:9094): two tiles in group "Discovered" (one healthy, one unhealthy)
+# and one skipped object, listed in the editor's Discovery panel.
+discovery:
+  interval: 15s
+  docker:
+    enabled: true
+    endpoint: tcp://127.0.0.1:9094

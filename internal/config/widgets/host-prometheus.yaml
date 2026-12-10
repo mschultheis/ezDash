@@ -1,0 +1,33 @@
+ezdash_template: 1
+description: CPU, RAM and load of a Linux host scraped by node_exporter, from a Prometheus-compatible server
+meta:
+  name: Host (Prometheus)
+  category: infrastructure
+  icon: prometheus
+  docs: https://github.com/prometheus/node_exporter
+  verified: docs
+  family: host
+  backend: prometheus
+  hints:
+    auth: "The Prometheus-compatible server wants a bearer token: set the token param."
+    no_value: "No node_* series for this host: check the host param (instance label without port) and the job param (default node), and that node_exporter is scraped."
+params:
+  url:   { required: true, description: "Prometheus-compatible base URL, e.g. http://prometheus.home.example:9090" }
+  token: { secret: true, default: "", description: "optional bearer token as a secret reference" }
+  host:  { required: true, description: "host name or address in the instance label, without the port, e.g. nas01" }
+  job:   { default: node, description: "job label of the node_exporter scrape" }
+  title: { default: "{{host}}", description: tile title }
+sources:
+  prom:
+    type: prometheus
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  size: l
+  sparkline: true
+  values:
+    - { label: CPU, source: prom, query: '100 * (1 - avg(rate(node_cpu_seconds_total{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",mode="idle"}[5m])))', unit: "%", decimals: 0 }
+    - { label: RAM, source: prom, query: '100 * (1 - node_memory_MemAvailable_bytes{job="{{job}}",instance=~"{{host}}(:[0-9]+)?"} / node_memory_MemTotal_bytes{job="{{job}}",instance=~"{{host}}(:[0-9]+)?"})', unit: "%", decimals: 0 }
+    - { label: Load, source: prom, query: 'node_load1{job="{{job}}",instance=~"{{host}}(:[0-9]+)?"}', decimals: 2 }

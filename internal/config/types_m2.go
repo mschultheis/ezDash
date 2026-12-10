@@ -11,6 +11,7 @@ type History struct {
 // HTTPOptions are the settings specific to type "http" sources.
 type HTTPOptions struct {
 	Method, Body string
+	Format       string // "" or "json" (default), "prometheus"
 	InsecureTLS  bool
 }
 
@@ -35,6 +36,7 @@ type rawSourceM2 struct {
 	Method      string            `yaml:"method"`
 	Body        string            `yaml:"body"`
 	InsecureTLS bool              `yaml:"insecure_tls"`
+	Format      string            `yaml:"format"`
 	Command     string            `yaml:"command"`
 	Args        []string          `yaml:"args"`
 	Env         map[string]string `yaml:"env"`

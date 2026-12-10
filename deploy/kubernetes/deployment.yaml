@@ -14,6 +14,11 @@ spec:
       labels:
         app.kubernetes.io/name: ezdash
     spec:
+      # Kubernetes discovery (discovery.kubernetes.enabled): apply
+      # discovery-rbac.yaml, then uncomment both lines. Without discovery the
+      # pod gets no API token.
+      # serviceAccountName: ezdash
+      # automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         fsGroup: 65532

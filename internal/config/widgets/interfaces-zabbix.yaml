@@ -1,0 +1,32 @@
+ezdash_template: 1
+description: Link state, traffic and errors of one network interface of a host monitored by Zabbix (template "Linux by Zabbix agent", discovery of network interfaces)
+meta:
+  name: Network interface (Zabbix)
+  category: network
+  icon: zabbix
+  docs: https://www.zabbix.com/documentation/current/en/manual/api
+  verified: docs
+  family: interfaces
+  backend: zabbix
+  href: "{{url}}"
+  hints:
+    auth: "Create an API token (Users, API tokens) and use it as the token."
+    no_value: "The host or interface does not exist or has no such item: the host needs the template Linux by Zabbix agent (network interface discovery); the interface param is the name, e.g. eth0."
+params:
+  url:       { required: true, description: "Zabbix base URL, e.g. https://zabbix.home.example" }
+  token:     { required: true, secret: true, description: "API token as a secret reference" }
+  host:      { required: true, description: "technical host name in Zabbix" }
+  interface: { required: true, description: "interface name as discovered by the agent, e.g. eth0" }
+  title:     { default: "{{host}} {{interface}}", description: tile title }
+sources:
+  zbx: { type: zabbix, url: "{{url}}", token: "{{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  sparkline: true
+  values:
+    - { label: Link, source: zbx, query: '{{host}}:vfs.file.contents["/sys/class/net/{{interface}}/operstate"]', decimals: 0, below: true, crit: 6 }
+    - { label: In, source: zbx, query: '{{host}}:net.if.in["{{interface}}"]', unit: "bit/s", decimals: 1 }
+    - { label: Out, source: zbx, query: '{{host}}:net.if.out["{{interface}}"]', unit: "bit/s", decimals: 1 }
+    - { label: Errors, source: zbx, query: '{{host}}:net.if.in["{{interface}}",errors]', decimals: 2, warn: 0.01 }

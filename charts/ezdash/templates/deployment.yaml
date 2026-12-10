@@ -1,0 +1,220 @@
+{{- $cm := include "ezdash.configMapName" . }}
+{{- $secret := .Values.secrets.existingSecret | default (ternary (include "ezdash.fullname" .) "" (not (empty .Values.secrets.values))) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ezdash.fullname" . }}
+  labels:
+    {{- include "ezdash.labels" . | nindent 4 }}
+spec:
+  # ezDash keeps its state on one ReadWriteOnce volume: a single replica,
+  # replaced (not rolled) on updates.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ezdash.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- if and $cm (eq .Values.config.mode "sync") (not .Values.config.existingConfigMap) }}
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- end }}
+        {{- if and .Values.secrets.values (not .Values.secrets.existingSecret) }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "ezdash.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "ezdash.serviceAccountName" . }}
+      automountServiceAccountToken: {{ include "ezdash.automountToken" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.runtimeClassName }}
+      runtimeClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if or $cm .Values.extraInitContainers }}
+      initContainers:
+        {{- if $cm }}
+        # Copies the chart's config files into the config volume:
+        # seed = only into an empty volume, sync = on every start.
+        - name: config
+          image: {{ include "ezdash.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              if [ "$MODE" = seed ] && ls /config/*.yaml >/dev/null 2>&1; then
+                echo "config volume already has a config, seed skipped"
+                exit 0
+              fi
+              mkdir -p /config/themes
+              for f in /config-src/*; do
+                [ -f "$f" ] || continue
+                n=$(basename "$f")
+                case "$n" in
+                  theme.*.yaml) d=/config/themes/${n#theme.} ;;
+                  *) d=/config/$n ;;
+                esac
+                cp "$f" "$d.tmp" && mv "$d.tmp" "$d"
+                echo "$MODE: $d"
+              done
+          env:
+            - name: MODE
+              value: {{ .Values.config.mode | quote }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: config-src
+              mountPath: /config-src
+              readOnly: true
+        {{- end }}
+        {{- with .Values.extraInitContainers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: ezdash
+          image: {{ include "ezdash.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            {{- if .Values.metrics.enabled }}
+            # Unauthenticated: /metrics and /healthz only. Never expose it publicly.
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+              protocol: TCP
+            {{- end }}
+          env:
+            - name: EZDASH_CONFIG_DIR
+              value: /config
+            - name: EZDASH_LOG_FORMAT
+              value: {{ .Values.logFormat | quote }}
+            - name: EZDASH_LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            {{- if .Values.metrics.enabled }}
+            - name: EZDASH_METRICS_LISTEN
+              value: {{ printf ":%v" .Values.metrics.port | quote }}
+            {{- end }}
+            {{- if .Values.persistence.data.enabled }}
+            - name: EZDASH_DATA_DIR
+              value: /data
+            {{- end }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if or $secret .Values.envFrom }}
+          envFrom:
+            {{- if $secret }}
+            - secretRef:
+                name: {{ $secret }}
+            {{- end }}
+            {{- with .Values.envFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
+          {{- with .Values.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            # Writable and persistent: config, editor history (.history),
+            # session key (.ezdash) and by default the history store (.data).
+            - name: config
+              mountPath: /config
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.persistence.data.enabled }}
+            - name: data
+              mountPath: /data
+            {{- end }}
+            {{- if .Values.secretFiles.existingSecret }}
+            - name: secret-files
+              mountPath: /secrets
+              readOnly: true
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        {{- with .Values.extraContainers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      volumes:
+        - name: config
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "ezdash.configClaimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ .Values.tmp.sizeLimit }}
+        {{- if $cm }}
+        - name: config-src
+          configMap:
+            name: {{ $cm }}
+        {{- end }}
+        {{- if .Values.persistence.data.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "ezdash.dataClaimName" . }}
+        {{- end }}
+        {{- if .Values.secretFiles.existingSecret }}
+        - name: secret-files
+          secret:
+            secretName: {{ .Values.secretFiles.existingSecret }}
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

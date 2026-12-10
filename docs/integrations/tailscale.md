@@ -14,6 +14,7 @@ update available (a `stat` tile).
   `connectedToControl == true`, `Updates` counts `updateAvailable == true`.
 - Source: Tailscale API OpenAPI (`/openapi/api_tailscale_api_v2`), checked
   2026-12-08.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: tailscale

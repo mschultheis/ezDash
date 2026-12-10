@@ -1,0 +1,57 @@
+{{- if and .Values.discovery.kubernetes.enabled .Values.discovery.kubernetes.rbac.create }}
+{{- $namespaces := .Values.discovery.kubernetes.namespaces }}
+{{- if $namespaces }}
+{{- range $ns := $namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "ezdash.fullname" $ }}-discovery
+  namespace: {{ $ns }}
+  labels:
+    {{- include "ezdash.labels" $ | nindent 4 }}
+rules:
+  {{- include "ezdash.discoveryRules" $ | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "ezdash.fullname" $ }}-discovery
+  namespace: {{ $ns }}
+  labels:
+    {{- include "ezdash.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "ezdash.fullname" $ }}-discovery
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "ezdash.serviceAccountName" $ }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- else }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "ezdash.fullname" . }}-discovery
+  labels:
+    {{- include "ezdash.labels" . | nindent 4 }}
+rules:
+  {{- include "ezdash.discoveryRules" . | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "ezdash.fullname" . }}-discovery
+  labels:
+    {{- include "ezdash.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "ezdash.fullname" . }}-discovery
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "ezdash.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}

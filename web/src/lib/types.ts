@@ -28,6 +28,14 @@ export interface TileDef {
   keywords: string[]
   /** the tile has an HTTP/TCP check: link tiles then show a status dot too */
   check?: boolean
+  /** overrides the dashboard icon_style for this tile */
+  icon_color?: 'mono' | 'brand'
+  /** one-line description (discovered tiles only) */
+  description?: string
+  /** source object of a discovered tile, e.g. "ingress media/jellyfin" (edit-mode marker) */
+  discovered?: string
+  /** discovered tile whose provider has been failing for discovery.stale_after */
+  stale?: boolean
 }
 
 export interface Group {
@@ -63,6 +71,8 @@ export interface Dashboard {
   pages: Page[]
   kiosks: Record<string, Kiosk>
   search: { url: string }
+  /** dashboard default for named icons: monochrome (theme colour) or brand colours */
+  icon_style?: 'mono' | 'brand'
 }
 
 export interface ValueState {
@@ -79,6 +89,8 @@ export interface CheckResult {
   up: boolean
   latencyMs: number
   detail?: string
+  /** set by docker/kubernetes checks (platform health); http/tcp: up decides */
+  status?: 'ok' | 'warn' | 'error' | 'unknown'
 }
 
 export interface TileState {
@@ -88,6 +100,10 @@ export interface TileState {
   updated: number
   stale: boolean
   error?: string
+  /** error class id (unreachable, tls, auth, ...) of the first failing value */
+  error_class?: string
+  /** tile-specific hint; empty: show the translated default for error_class */
+  hint?: string
   /** source note, e.g. "+3 rows hidden" */
   message?: string
   values: ValueState[]

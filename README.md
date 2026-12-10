@@ -18,6 +18,7 @@
   <a href="https://mschultheis.github.io/ezDash/"><img src="https://img.shields.io/badge/docs-online-4f46e5?logo=materialformkdocs&amp;logoColor=white" alt="Documentation"></a>
   <br>
   <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/mschultheis/ezDash?logo=go&amp;logoColor=white" alt="Go version"></a>
+  <a href="https://codecov.io/gh/mschultheis/ezDash"><img src="https://codecov.io/gh/mschultheis/ezDash/branch/main/graph/badge.svg" alt="Coverage"></a>
   <a href="https://github.com/mschultheis/ezDash/actions/workflows/lint.yml"><img src="https://github.com/mschultheis/ezDash/actions/workflows/lint.yml/badge.svg?branch=main" alt="golangci-lint"></a>
   <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&amp;logoColor=white" alt="Svelte 5"></a>
   <a href="https://www.conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?logo=conventionalcommits&amp;logoColor=white" alt="Conventional Commits"></a>
@@ -98,9 +99,14 @@ by the fake sources that `just dev` starts.
 - **Live updates** over Server-Sent Events, plus a built-in **history store**
   so graphs survive restarts and sources without their own history still
   get graphs.
-- **Widget templates:** reusable tiles with parameters. Ready-made ones exist
-  for Argo CD, Home Assistant, Longhorn, UniFi, MikroTik, FRITZ!Box, Grafana
-  alerts, Technitium, Tailscale, Netdata hosts, Zabbix hosts and more.
+- **Integrations:** reusable tiles with parameters. Ready-made ones exist
+  for Proxmox, Jellyfin, Pi-hole, Argo CD, Home Assistant, UniFi, Traefik,
+  Longhorn, MikroTik and many more (see the
+  [catalog](docs/integrations/index.md)), with a catalog and a connection
+  test in the editor.
+- **Discovery:** tiles from Docker labels and Kubernetes annotations
+  (Ingress, Traefik IngressRoute, Service), with the container's or
+  Service's own health as status. See [Discovery](docs/discovery.md).
 - **Authentication:** trusted reverse-proxy headers (oauth2-proxy, Authelia,
   Authentik), a built-in login, or deliberately none (`auth: { mode: none }`).
   Viewers and editors are separate roles.
@@ -143,9 +149,13 @@ changes up live.
 
 There are also deployment examples:
 - Docker Compose: [`deploy/compose.yaml`](deploy/compose.yaml)
-- Kubernetes (kustomize): [`deploy/kubernetes`](deploy/kubernetes)
+- Kubernetes with Helm: [`charts/ezdash`](charts/ezdash)
+  ```sh
+  helm install ezdash oci://ghcr.io/mschultheis/charts/ezdash -n ezdash --create-namespace
+  ```
+- Kubernetes with kustomize: [`deploy/kubernetes`](deploy/kubernetes)
 
-See [Getting started](docs/getting-started.md) for both.
+See [Getting started](docs/getting-started.md) for all of them.
 
 ## Set it up with an AI assistant
 
@@ -165,6 +175,7 @@ Read these docs first and follow them over anything you remember:
   (then the page of each integration you use, linked from there)
 - https://raw.githubusercontent.com/mschultheis/ezDash/main/docs/auth-and-editor.md
 - https://raw.githubusercontent.com/mschultheis/ezDash/main/deploy/compose.yaml
+- for Kubernetes: https://raw.githubusercontent.com/mschultheis/ezDash/main/charts/ezdash/README.md
 
 Then work through these steps and ask me whenever a choice is mine:
 1. Find out how I want to run it: Docker, Docker Compose or Kubernetes
@@ -173,8 +184,8 @@ Then work through these steps and ask me whenever a choice is mine:
    `docker ps` or `kubectl get ingress -A` first, but only with my OK.
 3. Ask which style I want:
    - lean: per service a tile with name, link and health dot only:
-     { title: Grafana, widget: link, size: s, href: https://grafana.lan,
-       check: { http: https://grafana.lan/api/health } }
+     { title: Grafana, widget: link, size: s, href: https://grafana.home.example,
+       check: { http: https://grafana.home.example/api/health } }
    - detailed: numbers and graphs from Prometheus/VictoriaMetrics, Zabbix,
      Netdata or JSON APIs. Use the ready-made widget templates from
      integrations/index.md for known apps (Argo CD, Home Assistant, UniFi, ...).
@@ -191,8 +202,9 @@ Then work through these steps and ask me whenever a choice is mine:
 6. Validate before starting:
    docker run --rm -v "$PWD/config:/config" ghcr.io/mschultheis/ezdash:latest check -config /config -allow-missing-secrets
    Fix every error it reports.
-7. Start ezDash with the config mounted (deploy/compose.yaml or
-   deploy/kubernetes as the template), check http://<host>:8080/healthz
+7. Start ezDash with the config mounted (deploy/compose.yaml, or on
+   Kubernetes the Helm chart oci://ghcr.io/mschultheis/charts/ezdash with
+   the files in config.files), check http://<host>:8080/healthz
    and open the dashboard.
 8. Finish with a short summary: what runs where, which files you wrote,
    and what is left for me (secrets, DNS, reverse proxy, TLS).
@@ -261,10 +273,12 @@ All documentation lives in [`docs/`](docs/README.md) and is published at
 
 | Topic | Page |
 | --- | --- |
-| Installation (Docker, Compose, Kubernetes) | [Getting started](docs/getting-started.md) |
+| Installation (Docker, Compose, Helm, kustomize) | [Getting started](docs/getting-started.md) |
 | Config files, tiles, widgets, secrets | [Configuration](docs/configuration.md) |
 | Data sources | [Prometheus](docs/sources/prometheus.md), [Zabbix](docs/sources/zabbix.md), [Netdata](docs/sources/netdata.md), [HTTP](docs/sources/http.md), [Script](docs/sources/script.md), [JSONPath](docs/sources/jsonpath.md) |
 | Reusable tiles | [Widget templates](docs/widget-templates.md), [Integrations](docs/integrations/index.md) |
+| Write, use and contribute an integration | [Write your own integration](docs/integrations/custom.md) |
+| Tiles from Docker labels and Kubernetes annotations | [Discovery](docs/discovery.md) |
 | Sign-in, roles, editor, rollback | [Authentication and editor](docs/auth-and-editor.md) |
 | Phone, kiosk, look | [Mobile](docs/mobile.md), [Kiosk](docs/kiosk.md), [Theming](docs/theming.md) |
 | History store | [History](docs/history.md) |

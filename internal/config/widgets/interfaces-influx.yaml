@@ -1,0 +1,60 @@
+ezdash_template: 1
+description: Traffic, errors and drops of one network interface of a host monitored by Telegraf (inputs.net), from InfluxDB via InfluxQL
+meta:
+  name: Network interface (InfluxDB)
+  category: network
+  icon: influxdb
+  docs: https://github.com/influxdata/telegraf/tree/master/plugins/inputs/net
+  verified: docs
+  family: interfaces
+  backend: influx
+  hints:
+    auth: "InfluxDB wants a token (v2/v3) or credentials: set the token param, or use a sources.yaml influxdb source with basic_auth."
+    no_value: "No net points for this host and interface: check the host param (the host tag), the interface param (the interface tag), the database param (default telegraf) and that Telegraf runs inputs.net."
+params:
+  url:       { required: true, description: "InfluxDB base URL, e.g. http://influxdb.home.example:8086" }
+  token:     { secret: true, default: "", description: "optional token as a secret reference (Authorization: Token)" }
+  host:      { required: true, description: "value of the host tag Telegraf writes, e.g. nas01" }
+  interface: { required: true, description: "value of the interface tag, e.g. eth0" }
+  database:  { default: telegraf, description: "InfluxDB database (v2: a bucket with a DBRP mapping)" }
+  title:     { default: "{{host}} {{interface}}", description: tile title }
+sources:
+  influx: { type: influxdb, url: "{{url}}", token: "{{token}}", database: "{{database}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  sparkline: true
+  values:
+    - label: In
+      source: influx
+      unit: "bit/s"
+      decimals: 1
+      query: >-
+        SELECT non_negative_derivative(mean("bytes_recv"), 1s) * 8 FROM "net"
+        WHERE "host" = '{{host}}' AND "interface" = '{{interface}}' AND $timeFilter
+        GROUP BY time($interval)
+    - label: Out
+      source: influx
+      unit: "bit/s"
+      decimals: 1
+      query: >-
+        SELECT non_negative_derivative(mean("bytes_sent"), 1s) * 8 FROM "net"
+        WHERE "host" = '{{host}}' AND "interface" = '{{interface}}' AND $timeFilter
+        GROUP BY time($interval)
+    - label: Errors
+      source: influx
+      decimals: 2
+      warn: 0.01
+      query: >-
+        SELECT non_negative_derivative(mean("err_in"), 1s) FROM "net"
+        WHERE "host" = '{{host}}' AND "interface" = '{{interface}}' AND $timeFilter
+        GROUP BY time($interval)
+    - label: Drops
+      source: influx
+      decimals: 2
+      warn: 0.01
+      query: >-
+        SELECT non_negative_derivative(mean("drop_in"), 1s) FROM "net"
+        WHERE "host" = '{{host}}' AND "interface" = '{{interface}}' AND $timeFilter
+        GROUP BY time($interval)

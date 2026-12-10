@@ -18,6 +18,11 @@ merged quickly.
   the easiest contributions to review.
   Document each one on its own page `docs/integrations/<template>.md`, list
   it in `docs/integrations/index.md` and add it to `nav` in `mkdocs.yml`.
+  Open an issue with the
+  [integration request](https://github.com/mschultheis/ezDash/issues/new?template=integration-request.yml)
+  form first. The full guide, checklist and the rules for changing an
+  existing integration without breaking users are in
+  [Write your own integration](docs/integrations/custom.md#contribute-an-integration).
 
 ## Development setup
 
@@ -44,6 +49,7 @@ loop and the conventions in detail.
    just test
    golangci-lint run ./...
    just schema        # only if you changed the config format
+   just chart-lint    # only if you changed charts/ezdash
    ```
 5. Update the docs in `docs/` when behaviour or config changes.
 6. Open a pull request and fill in the template. CI must be green.
@@ -60,6 +66,9 @@ loop and the conventions in detail.
   English text and say so in the PR.
 - **Config changes** need the JSON schema (`just schema`), docs, and a test in
   `internal/config`. `examples/homelab` must still load.
+- **Deployment changes** (new env variable, port, volume) go into both the
+  Helm chart (`charts/ezdash`: values, schema, README) and the kustomize base
+  (`deploy/kubernetes`).
 
 ## Commit messages
 

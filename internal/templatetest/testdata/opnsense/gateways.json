@@ -1,0 +1,4 @@
+{"items":[
+ {"name":"WAN_DHCP","address":"198.51.100.1","status":"none","loss":"0.0 %","delay":"4.1 ms","stddev":"0.3 ms","monitor":"198.51.100.1","status_translated":"Online"},
+ {"name":"WAN2_GW","address":"203.0.113.1","status":"down","loss":"100.0 %","delay":"~","stddev":"~","monitor":"203.0.113.1","status_translated":"Offline"}
+],"status":"ok"}

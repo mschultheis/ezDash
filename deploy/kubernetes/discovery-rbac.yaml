@@ -1,0 +1,79 @@
+# Example RBAC for discovery.kubernetes (not part of kustomization.yaml:
+# uncomment the include line there to use it). Read-only: get and list on
+# exactly the kinds ezDash discovers plus EndpointSlices for tile health. No
+# watch, no secrets. Deploy it together with the commented serviceAccountName
+# and automountServiceAccountToken lines in deployment.yaml.
+# Adjust the namespace of the ServiceAccount subject to where ezDash runs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ezdash
+automountServiceAccountToken: false # the Deployment opts in for its pod
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ezdash-discovery
+rules:
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list]
+  - apiGroups: [traefik.io] # only if the Traefik CRDs are installed
+    resources: [ingressroutes]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get, list]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ezdash-discovery
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ezdash-discovery
+subjects:
+  - kind: ServiceAccount
+    name: ezdash
+    namespace: default # replace with the namespace ezDash runs in
+# Namespaced variant: limit discovery to some namespaces. Set
+# discovery.kubernetes.namespaces to the same list, drop the ClusterRole and
+# ClusterRoleBinding above, and create one Role and RoleBinding per namespace:
+#
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: Role
+# metadata:
+#   name: ezdash-discovery
+#   namespace: media # repeat for every namespace
+# rules:
+#   - apiGroups: [networking.k8s.io]
+#     resources: [ingresses]
+#     verbs: [get, list]
+#   - apiGroups: [traefik.io]
+#     resources: [ingressroutes]
+#     verbs: [get, list]
+#   - apiGroups: [""]
+#     resources: [services]
+#     verbs: [get, list]
+#   - apiGroups: [discovery.k8s.io]
+#     resources: [endpointslices]
+#     verbs: [get, list]
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: RoleBinding
+# metadata:
+#   name: ezdash-discovery
+#   namespace: media
+# roleRef:
+#   apiGroup: rbac.authorization.k8s.io
+#   kind: Role
+#   name: ezdash-discovery
+# subjects:
+#   - kind: ServiceAccount
+#     name: ezdash
+#     namespace: default # the namespace ezDash runs in

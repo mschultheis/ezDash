@@ -1,0 +1,17 @@
+ezdash_template: 1
+description: Link tile for Cockpit with a liveness check (no values, Cockpit has no polling-friendly data API)
+meta:
+  name: Cockpit
+  category: infrastructure
+  icon: cockpit
+  docs: https://cockpit-project.org/guide/latest/
+  verified: docs
+  href: "{{url}}"
+  check: { http: "{{url}}/ping" }
+params:
+  url:   { required: true, description: "Cockpit base URL, e.g. https://server.home.example:9090" }
+  title: { default: "Cockpit", description: tile title }
+tile:
+  title: "{{title}}"
+  widget: link
+  href: "{{url}}"

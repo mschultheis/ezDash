@@ -1,0 +1,1 @@
+[{"Id":"s1","UserName":"carol","Client":"Jellyfin Web","DeviceName":"Browser","NowPlayingItem":{"Name":"Example Movie","Type":"Movie"}},{"Id":"s2","UserName":"dave","Client":"Jellyfin Android","DeviceName":"Phone"},{"Id":"s3","UserName":"erin","Client":"Jellyfin TV","DeviceName":"Living room","NowPlayingItem":{"Name":"Example Episode","Type":"Episode"}}]

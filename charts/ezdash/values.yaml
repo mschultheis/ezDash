@@ -1,0 +1,272 @@
+# Default values for the ezDash chart.
+# Full reference: charts/ezdash/README.md and https://mschultheis.github.io/ezDash/
+
+image:
+  repository: ghcr.io/mschultheis/ezdash
+  # Defaults to the chart's appVersion.
+  tag: ""
+  # Pin an image digest (sha256:...). Takes precedence over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# -- ezDash configuration --------------------------------------------------
+config:
+  # How the files below get into the config volume:
+  #   seed: copied only when the volume has no *.yaml yet. Afterwards the
+  #         files on the volume (and the built-in editor) are the source of
+  #         truth. Good for a first start.
+  #   sync: copied on every pod start and overwrite the files on the volume.
+  #         Values are the source of truth (GitOps); editor changes are
+  #         lost at the next restart. A change to the values rolls the pod.
+  # With no files at all, ezDash writes its commented example config.
+  mode: seed
+
+  # Config files by name. Typical keys: ezdash.yaml, sources.yaml,
+  # dashboard.yaml, custom.css. Never put secret values here: reference them
+  # as ${EZDASH_SECRET_<NAME>} or ${file:/secrets/<name>} (see `secrets`).
+  files: {}
+  #   ezdash.yaml: |
+  #     title: Home
+  #     auth:
+  #       mode: none          # trusted home network only
+  #   sources.yaml: |
+  #     sources:
+  #       vm:
+  #         type: prometheus
+  #         url: http://vmsingle.monitoring.svc:8428
+  #   dashboard.yaml: |
+  #     pages:
+  #       - name: Apps
+  #         groups:
+  #           - name: Infrastructure
+  #             show_title: true
+  #             tiles:
+  #               - { title: Grafana, widget: link, size: s, href: https://grafana.example.com,
+  #                   check: { http: http://grafana.monitoring.svc:3000/api/health } }
+
+  # Theme files by name, written to themes/<name>.yaml.
+  themes: {}
+  #   mytheme: |
+  #     name: mytheme
+  #     ...
+
+  # Use an existing ConfigMap with the files above (same keys) instead of
+  # config.files / config.themes. Theme keys must be named theme.<name>.yaml.
+  existingConfigMap: ""
+
+# -- Secrets ----------------------------------------------------------------
+# ezDash reads secrets from EZDASH_SECRET_<NAME> environment variables and
+# from files below /secrets. Reference them in the YAML files as
+# ${EZDASH_SECRET_<NAME>} or ${file:/secrets/<name>}.
+secrets:
+  # Existing Secret whose keys are EZDASH_SECRET_<NAME>. Recommended: create
+  # it with your secret operator (External Secrets, 1Password, Sealed
+  # Secrets, ...).
+  existingSecret: ""
+  # Or let the chart create a Secret. Keys are the <NAME> part, values the
+  # secret. Avoid this in Git: values files are plain text.
+  #   ADMIN_HASH: "$2a$10$..."   # output of `ezdash hash-password`
+  values: {}
+
+secretFiles:
+  # Existing Secret mounted read-only at /secrets. Reference a key as
+  # ${file:/secrets/<key>}.
+  existingSecret: ""
+
+# -- Persistence --------------------------------------------------------------
+# The config volume must be writable and persistent: it holds the config,
+# the editor's version history, the session key and (by default) the
+# history store behind the graphs.
+persistence:
+  enabled: true
+  # Use an existing PVC instead of creating one.
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 1Gi
+  annotations: {}
+  # Keep the PVC when the release is uninstalled.
+  keep: true
+
+  # Optional separate volume for the history store (EZDASH_DATA_DIR=/data).
+  data:
+    enabled: false
+    existingClaim: ""
+    storageClass: ""
+    accessModes: [ReadWriteOnce]
+    size: 1Gi
+    annotations: {}
+
+# -- Runtime -------------------------------------------------------------------
+logFormat: json # json or text
+logLevel: info # debug, info, warn or error
+
+# Separate, unauthenticated listener for /metrics and /healthz. Never expose
+# it publicly. `metrics.enabled` in ezdash.yaml must stay true (default).
+metrics:
+  enabled: false
+  port: 9090
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: ""
+    labels: {}
+    relabelings: []
+    metricRelabelings: []
+
+env: []
+#  - name: TZ
+#    value: Europe/Berlin
+envFrom: []
+
+# -- Discovery ---------------------------------------------------------------
+# The chart only provides what ezDash needs to read the cluster: read-only RBAC
+# and the mounted ServiceAccount token. The behaviour itself is configured in
+# ezdash.yaml (config.files), so also set `discovery.kubernetes.enabled: true`
+# there (and the same `namespaces` list, if you use one).
+discovery:
+  kubernetes:
+    # Create read-only RBAC (get, list on ingresses, Traefik ingressroutes,
+    # services, endpointslices; no secrets, no watch) and mount the
+    # ServiceAccount token.
+    enabled: false
+    # Create the Role/ClusterRole and bindings. Disable to bring your own.
+    rbac:
+      create: true
+    # Limit discovery to these namespaces: one Role and RoleBinding per
+    # namespace (each must exist) instead of a ClusterRole. Empty: cluster-wide.
+    namespaces: []
+    #  - media
+    #  - monitoring
+
+# -- Pod ----------------------------------------------------------------------
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  # ezDash only needs the token for Kubernetes discovery: it is mounted
+  # automatically when discovery.kubernetes.enabled is true. Set this to
+  # true to mount it regardless.
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+commonLabels: {}
+priorityClassName: ""
+runtimeClassName: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 48Mi
+  limits:
+    memory: 192Mi
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  periodSeconds: 20
+  timeoutSeconds: 3
+  failureThreshold: 3
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+startupProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  periodSeconds: 2
+  failureThreshold: 30
+
+# Writable /tmp for script sources (the root filesystem is read-only).
+tmp:
+  sizeLimit: 64Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+extraVolumes: []
+extraVolumeMounts: []
+extraInitContainers: []
+extraContainers: []
+
+# -- Network -----------------------------------------------------------------
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+  labels: {}
+  # For type LoadBalancer / NodePort.
+  loadBalancerIP: ""
+  loadBalancerClass: ""
+  externalTrafficPolicy: ""
+  nodePort: ""
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: ezdash.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: ezdash-tls
+  #    hosts: [ezdash.example.com]
+
+# Gateway API HTTPRoute (gateway.networking.k8s.io/v1).
+httpRoute:
+  enabled: false
+  annotations: {}
+  parentRefs: []
+  #  - name: gateway
+  #    namespace: gateway-system
+  #    sectionName: https
+  hostnames: []
+  #  - ezdash.example.com
+  matches:
+    - path:
+        type: PathPrefix
+        value: /
+
+networkPolicy:
+  enabled: false
+  # Who may reach the web port. Empty: everyone (the policy then only
+  # protects the metrics port).
+  ingressFrom: []
+  #  - namespaceSelector:
+  #      matchLabels:
+  #        kubernetes.io/metadata.name: traefik
+  # Who may scrape the metrics port.
+  metricsFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+  # Egress is not restricted: ezDash queries the sources you configure (and
+  # the Kubernetes API when discovery is on), so no egress rule is needed.

@@ -11,6 +11,7 @@ exported by [mktxp](https://github.com/akpw/mktxp) (a `list` tile).
   (interfaces `ether*`/`sfp*`), `mktxp_system_cpu_load`,
   `mktxp_system_cpu_temperature` (falls back to
   `mktxp_system_board_temperature1`).
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: mikrotik-mktxp

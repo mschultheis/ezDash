@@ -13,6 +13,7 @@ Queries, blocked queries and clients of the last hour (a `stat` tile).
   `response.stats.totalQueries`, `totalBlocked`, `totalClients`.
 - Source: Technitium APIDOCS (Context7 `/technitiumsoftware/dnsserver`),
   checked 2026-12-08.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: technitium

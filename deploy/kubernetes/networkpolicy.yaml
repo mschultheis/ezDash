@@ -13,6 +13,16 @@ spec:
     matchLabels:
       app.kubernetes.io/name: ezdash
   policyTypes: [Ingress]
+  # With Kubernetes discovery and an egress policy, also allow the API server:
+  # policyTypes: [Ingress, Egress]
+  # egress:
+  #   - to:
+  #       - ipBlock:
+  #           cidr: 192.0.2.10/32 # your API server address (kubectl get endpoints kubernetes)
+  #     ports:
+  #       - port: 6443
+  #         protocol: TCP
+  #   # plus DNS and the targets of your checks and integrations
   ingress:
     - ports:
         - port: 8080

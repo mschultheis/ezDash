@@ -17,6 +17,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"sort"
+	"strings"
+
+	"github.com/mschultheis/ezdash/internal/config"
 )
 
 const (
@@ -33,6 +36,7 @@ const (
 	sizePattern         = `^(s|m|l|xl|[1-8]x[1-6])$`
 	mobileSizePattern   = `^(s|m|l|[1-6]x[1-4])$`
 	kioskNamePattern    = `^[a-z0-9-]{1,32}$`
+	httpsPattern        = `^[hH][tT][tT][pP][sS]://[^\s/?#]+\S*$`
 	hrefPattern         = `^[hH][tT][tT][pP][sS]?://[^\s/?#]+\S*$`
 
 	// SecretKeys matches header names whose values may only be secret references.
@@ -52,6 +56,7 @@ var sourceTypes = map[string]func() obj{
 	"script":     scriptSource,
 	"zabbix":     func() obj { return tokenSource("zabbix", true) },
 	"netdata":    func() obj { return tokenSource("netdata", false) },
+	"influxdb":   influxSource,
 }
 
 // File returns the schema of "ezdash", "sources", "dashboard" or "template"
@@ -161,7 +166,69 @@ func httpSource() obj {
 		"method":       obj{"type": "string", "enum": []any{"GET", "POST"}, "x-ezdash-label": "Method"},
 		"body":         str("Body"),
 		"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification"},
+		"format":       obj{"type": "string", "enum": []any{"json", "prometheus"}, "x-ezdash-label": "Response format"},
+		"basic_auth":   basicAuth(true),
+		"login":        login(duration("Session lifetime")),
 	}, "url")
+}
+
+// basicAuth is the basic_auth block of an http source. In sources.yaml the
+// editor takes only a secret reference as password (secret); in templates
+// it is a {{param}}.
+func basicAuth(secret bool) obj {
+	pw := str("Password")
+	if secret {
+		pw = obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": "Password (secret reference)"}
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"x-ezdash-label":       "Basic authentication",
+		"properties": obj{
+			"user":     str("User"),
+			"password": pw,
+		},
+	}
+}
+
+// login is the session login block of an http source; ttl is its schema
+// (a duration in sources.yaml, any string in templates).
+func login(ttl obj) obj {
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required":             []any{"path", "session", "send_as"},
+		"x-ezdash-label":       "Session login",
+		"properties": obj{
+			"path":    str("Login path"),
+			"method":  obj{"type": "string", "enum": []any{"GET", "POST"}, "x-ezdash-label": "Login method"},
+			"body":    str("Login body"),
+			"headers": headers(),
+			"session": str("Session id (JSON path)"),
+			"send_as": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Send session as",
+				"properties": obj{
+					"header": str("Header"),
+					"query":  str("Query parameter"),
+				},
+				// exactly one of header or query
+				"oneOf": []any{obj{"required": []any{"header"}}, obj{"required": []any{"query"}}},
+			},
+			"ttl": ttl,
+			"logout": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"required":             []any{"path"},
+				"x-ezdash-label":       "Logout",
+				"properties": obj{
+					"path":   str("Logout path"),
+					"method": obj{"type": "string", "enum": []any{"GET", "POST", "DELETE"}, "x-ezdash-label": "Logout method"},
+				},
+			},
+		},
+	}
 }
 
 // scriptSource is read-only in the editor: scripts run on the server, so
@@ -180,6 +247,19 @@ func scriptSource() obj {
 	}, "command")
 	s["x-ezdash-readonly"] = true
 	return s
+}
+
+// influxSource is an influxdb source: an optional token or basic_auth and the
+// database to query.
+func influxSource() obj {
+	return source("influxdb", obj{
+		"url":        str("URL"),
+		"headers":    headers(),
+		"timeout":    duration("Timeout"),
+		"database":   str("Database"),
+		"token":      obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": "API token (secret reference)"},
+		"basic_auth": basicAuth(true),
+	}, "url")
 }
 
 // tokenSource is a zabbix or netdata source with an API token.
@@ -234,6 +314,16 @@ func ezdashFile() obj {
 			},
 			"default_interval": duration("Default interval"),
 			"language":         obj{"type": "string", "enum": []any{"auto", "en", "de"}, "x-ezdash-label": "Language"},
+			"icon_style":       obj{"type": "string", "enum": []any{"mono", "brand"}, "x-ezdash-label": "Icon style"},
+			"icons": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Icons",
+				"properties": obj{
+					"remote":      obj{"type": "boolean", "x-ezdash-label": "Fetch icons from the internet"},
+					"remote_base": obj{"type": "string", "pattern": httpsPattern, "x-ezdash-label": "Icon source URL"},
+				},
+			},
 			"search": obj{
 				"type":                 "object",
 				"additionalProperties": false,
@@ -306,6 +396,70 @@ func ezdashFile() obj {
 					"public":  obj{"type": "boolean", "x-ezdash-label": "Readable without sign-in"},
 				},
 			},
+			"discovery": discoverySchema(),
+		},
+	}
+}
+
+// discoverySchema is the discovery section of ezdash.yaml (spec §6.4/§6.5).
+func discoverySchema() obj {
+	kinds := make([]any, len(config.KubeKinds))
+	for i, k := range config.KubeKinds {
+		kinds[i] = k
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"x-ezdash-label":       "Discovery",
+		"properties": obj{
+			"interval":    duration("Poll interval"),
+			"stale_after": duration("Mark stale after"),
+			"kubernetes": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Kubernetes",
+				"properties": obj{
+					"enabled":    obj{"type": "boolean", "x-ezdash-label": "Enabled (in-cluster)"},
+					"namespaces": strList("Namespaces (empty: all)"),
+					"kinds": obj{"type": "array", "items": obj{"type": "string", "enum": kinds},
+						"x-ezdash-label": "Kinds"},
+					"health_interval": duration("Health interval"),
+				},
+			},
+			"docker": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Docker",
+				"properties": obj{
+					"enabled":         obj{"type": "boolean", "x-ezdash-label": "Enabled"},
+					"endpoint":        obj{"type": "string", "pattern": `^(unix:///\S+|tcp://\S+)$`, "x-ezdash-label": "Endpoint"},
+					"health_interval": duration("Health interval"),
+				},
+			},
+			"secrets": obj{
+				"type":                 "object",
+				"additionalProperties": false,
+				"x-ezdash-label":       "Secrets for discovered tiles",
+				"properties": obj{
+					"allow": obj{
+						"type":           "array",
+						"x-ezdash-label": "Allowed secrets",
+						"items": obj{
+							"type":                 "object",
+							"additionalProperties": false,
+							"required":             []any{"secret", "hosts"},
+							"properties": obj{
+								"secret": obj{"type": "string", "pattern": `^EZDASH_SECRET_[A-Za-z0-9_]+$`,
+									"x-ezdash-label": "Secret name"},
+								"hosts": obj{"type": "array", "minItems": 1, "items": obj{"type": "string"},
+									"x-ezdash-label": "Hosts (host or host:port)"},
+								"namespaces": strList("Namespaces (Kubernetes only)"),
+							},
+						},
+					},
+				},
+			},
+			"homepage_compat": obj{"type": "boolean", "x-ezdash-label": "Read Homepage labels"},
 		},
 	}
 }
@@ -409,6 +563,11 @@ func templateFile() obj {
 			"method":       str("Method"),
 			"body":         str("Body"),
 			"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification"},
+			"format":       str("Response format"),
+			"basic_auth":   basicAuth(false),
+			"login":        login(str("Session lifetime")),
+			// influxdb only.
+			"database": str("Database"),
 		},
 	}
 	param := obj{
@@ -435,7 +594,43 @@ func templateFile() obj {
 				"additionalProperties": param,
 			},
 			"sources": obj{"type": "object", "additionalProperties": tsrc},
+			"meta":    templateMeta(),
 			"tile":    templateTile(),
+		},
+	}
+}
+
+// templateMeta is the schema of a template's meta block. Strings may hold
+// {{param}} placeholders (href, check, hints), so they carry no patterns.
+func templateMeta() obj {
+	enum := func(label string, vals []string) obj {
+		var e []any
+		for _, v := range vals {
+			e = append(e, v)
+		}
+		return obj{"type": "string", "enum": e, "x-ezdash-label": label}
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"x-ezdash-label":       "Metadata",
+		"properties": obj{
+			"name":            str("Name"),
+			"category":        enum("Category", config.Categories),
+			"icon":            str("Icon"),
+			"href":            str("Link"),
+			"docs":            str("Documentation URL"),
+			"service_version": str("Service version"),
+			"verified":        enum("Verification", []string{"live", "source", "docs"}),
+			"family":          str("Family"),
+			"backend":         enum("Backend", []string{"prometheus", "zabbix", "netdata", "influx"}),
+			"check":           checkSchema(false),
+			"hints": obj{
+				"type":                 "object",
+				"propertyNames":        obj{"pattern": "^(" + strings.Join(config.HintClasses, "|") + ")$"},
+				"additionalProperties": obj{"type": "string"},
+				"x-ezdash-label":       "Error hints",
+			},
 		},
 	}
 }

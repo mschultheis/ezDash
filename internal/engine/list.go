@@ -38,6 +38,7 @@ func evaluateList(old *TileState, t config.Tile, results map[queryKey]*queryResu
 		s.Updated = old.Updated
 	}
 	var errs, msgs []string
+	var ei errInfo
 	failed, polledOK := false, false
 	for i, b := range t.Values {
 		r, ok := results[queryKey{b.Source, b.Query}]
@@ -47,6 +48,7 @@ func evaluateList(old *TileState, t config.Tile, results map[queryKey]*queryResu
 		if r.err != nil {
 			failed = true
 			errs = append(errs, r.err.Error())
+			ei = firstClass(ei, r.err, b.Source)
 			s.Values = append(s.Values, oldRows(old, b, i)...)
 			continue
 		}
@@ -72,6 +74,8 @@ func evaluateList(old *TileState, t config.Tile, results map[queryKey]*queryResu
 	}
 	s.Stale = failed
 	s.Error = strings.Join(dedup(errs), "; ")
+	s.setClass(t, ei)
+	s.checkClass(t, chk)
 	s.Message = joinMessages(msgs)
 	if polledOK {
 		s.Updated = nowMs
@@ -124,6 +128,7 @@ func rebaseList(old *TileState, t config.Tile) *TileState {
 	s := &TileState{ID: t.ID, Status: StatusUnknown, Values: []ValueState{}}
 	if old != nil {
 		s.Updated, s.Stale, s.Error, s.Check, s.Message = old.Updated, old.Stale, old.Error, old.Check, old.Message
+		s.ErrorClass, s.Hint, s.errSrc = old.ErrorClass, old.Hint, old.errSrc
 	}
 	for i, b := range t.Values {
 		s.Values = append(s.Values, oldRows(old, b, i)...)

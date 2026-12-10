@@ -14,6 +14,105 @@
       "type": "integer",
       "x-ezdash-label": "Format version"
     },
+    "meta": {
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "enum": [
+            "prometheus",
+            "zabbix",
+            "netdata",
+            "influx"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Backend"
+        },
+        "category": {
+          "enum": [
+            "infrastructure",
+            "network",
+            "security",
+            "storage",
+            "media",
+            "downloads",
+            "home",
+            "monitoring",
+            "productivity",
+            "other"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Category"
+        },
+        "check": {
+          "additionalProperties": false,
+          "properties": {
+            "docker": {
+              "type": "string",
+              "x-ezdash-label": "Docker container"
+            },
+            "http": {
+              "type": "string",
+              "x-ezdash-label": "HTTP URL"
+            },
+            "kubernetes": {
+              "type": "string",
+              "x-ezdash-label": "Kubernetes Service (namespace/name)"
+            },
+            "tcp": {
+              "type": "string",
+              "x-ezdash-label": "TCP (host:port)"
+            }
+          },
+          "type": "object",
+          "x-ezdash-label": "Check"
+        },
+        "docs": {
+          "type": "string",
+          "x-ezdash-label": "Documentation URL"
+        },
+        "family": {
+          "type": "string",
+          "x-ezdash-label": "Family"
+        },
+        "hints": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "pattern": "^(unreachable|tls|redirect|auth|forbidden|login|not_found|format|no_value|server)$"
+          },
+          "type": "object",
+          "x-ezdash-label": "Error hints"
+        },
+        "href": {
+          "type": "string",
+          "x-ezdash-label": "Link"
+        },
+        "icon": {
+          "type": "string",
+          "x-ezdash-label": "Icon"
+        },
+        "name": {
+          "type": "string",
+          "x-ezdash-label": "Name"
+        },
+        "service_version": {
+          "type": "string",
+          "x-ezdash-label": "Service version"
+        },
+        "verified": {
+          "enum": [
+            "live",
+            "source",
+            "docs"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Verification"
+        }
+      },
+      "type": "object",
+      "x-ezdash-label": "Metadata"
+    },
     "params": {
       "additionalProperties": {
         "additionalProperties": false,
@@ -46,9 +145,32 @@
       "additionalProperties": {
         "additionalProperties": false,
         "properties": {
+          "basic_auth": {
+            "additionalProperties": false,
+            "properties": {
+              "password": {
+                "type": "string",
+                "x-ezdash-label": "Password"
+              },
+              "user": {
+                "type": "string",
+                "x-ezdash-label": "User"
+              }
+            },
+            "type": "object",
+            "x-ezdash-label": "Basic authentication"
+          },
           "body": {
             "type": "string",
             "x-ezdash-label": "Body"
+          },
+          "database": {
+            "type": "string",
+            "x-ezdash-label": "Database"
+          },
+          "format": {
+            "type": "string",
+            "x-ezdash-label": "Response format"
           },
           "headers": {
             "additionalProperties": {
@@ -61,6 +183,100 @@
           "insecure_tls": {
             "type": "boolean",
             "x-ezdash-label": "Skip TLS verification"
+          },
+          "login": {
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "type": "string",
+                "x-ezdash-label": "Login body"
+              },
+              "headers": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object",
+                "x-ezdash-label": "Headers",
+                "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
+              },
+              "logout": {
+                "additionalProperties": false,
+                "properties": {
+                  "method": {
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "DELETE"
+                    ],
+                    "type": "string",
+                    "x-ezdash-label": "Logout method"
+                  },
+                  "path": {
+                    "type": "string",
+                    "x-ezdash-label": "Logout path"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object",
+                "x-ezdash-label": "Logout"
+              },
+              "method": {
+                "enum": [
+                  "GET",
+                  "POST"
+                ],
+                "type": "string",
+                "x-ezdash-label": "Login method"
+              },
+              "path": {
+                "type": "string",
+                "x-ezdash-label": "Login path"
+              },
+              "send_as": {
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "required": [
+                      "header"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "query"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "header": {
+                    "type": "string",
+                    "x-ezdash-label": "Header"
+                  },
+                  "query": {
+                    "type": "string",
+                    "x-ezdash-label": "Query parameter"
+                  }
+                },
+                "type": "object",
+                "x-ezdash-label": "Send session as"
+              },
+              "session": {
+                "type": "string",
+                "x-ezdash-label": "Session id (JSON path)"
+              },
+              "ttl": {
+                "type": "string",
+                "x-ezdash-label": "Session lifetime"
+              }
+            },
+            "required": [
+              "path",
+              "session",
+              "send_as"
+            ],
+            "type": "object",
+            "x-ezdash-label": "Session login"
           },
           "method": {
             "type": "string",
@@ -77,6 +293,7 @@
           "type": {
             "enum": [
               "http",
+              "influxdb",
               "netdata",
               "prometheus",
               "zabbix"
@@ -103,9 +320,17 @@
         "check": {
           "additionalProperties": false,
           "properties": {
+            "docker": {
+              "type": "string",
+              "x-ezdash-label": "Docker container"
+            },
             "http": {
               "type": "string",
               "x-ezdash-label": "HTTP URL"
+            },
+            "kubernetes": {
+              "type": "string",
+              "x-ezdash-label": "Kubernetes Service (namespace/name)"
             },
             "tcp": {
               "type": "string",

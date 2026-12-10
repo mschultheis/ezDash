@@ -1,0 +1,35 @@
+ezdash_template: 1
+description: Link state, traffic and errors of one network interface of a device scraped by snmp_exporter (IF-MIB), from a Prometheus-compatible server
+meta:
+  name: Network interface (Prometheus)
+  category: network
+  icon: prometheus
+  docs: https://github.com/prometheus/snmp_exporter
+  verified: docs
+  family: interfaces
+  backend: prometheus
+  hints:
+    auth: "The Prometheus-compatible server wants a bearer token: set the token param."
+    no_value: "No if* series for this device and interface: check the host param (instance label without port), the interface param (the ifName label), the job param (default snmp) and that the if_mib module is scraped."
+params:
+  url:       { required: true, description: "Prometheus-compatible base URL, e.g. http://prometheus.home.example:9090" }
+  token:     { secret: true, default: "", description: "optional bearer token as a secret reference" }
+  host:      { required: true, description: "device address in the instance label, without the port, e.g. 192.0.2.10" }
+  interface: { required: true, description: "interface name (ifName label), e.g. eth0 or ether1" }
+  job:       { default: snmp, description: "job label of the snmp_exporter scrape" }
+  title:     { default: "{{host}} {{interface}}", description: tile title }
+sources:
+  prom:
+    type: prometheus
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  sparkline: true
+  values:
+    - { label: Link, source: prom, query: 'ifOperStatus{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}', decimals: 0, crit: 1 }
+    - { label: In, source: prom, query: 'rate(ifHCInOctets{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}[5m]) * 8', unit: "bit/s", decimals: 1 }
+    - { label: Out, source: prom, query: 'rate(ifHCOutOctets{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}[5m]) * 8', unit: "bit/s", decimals: 1 }
+    - { label: Errors, source: prom, query: 'rate(ifInErrors{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}[5m])', decimals: 2, warn: 0.01 }

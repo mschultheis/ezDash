@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/secrets"
@@ -61,6 +62,8 @@ type Store struct {
 	now func() time.Time
 
 	mu sync.Mutex // guards read-check-write and history updates
+
+	discovery atomic.Pointer[discoveryFunc] // nil: no discovery (SetDiscovery)
 }
 
 // NewStore returns a Store for dir. now supplies history timestamps (nil

@@ -23,6 +23,7 @@ nfSensei needs an API key, so the defaults are guesses.
 - nfSensei also offers a Prometheus exporter (default port 9100, scraper
   bearer token); that is not covered by this template.
 - Without an API key use `nfsensei-probes` below.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: nfsensei

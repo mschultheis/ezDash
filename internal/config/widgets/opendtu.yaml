@@ -1,0 +1,33 @@
+ezdash_template: 1
+description: Power, yield and reachable inverters of an OpenDTU (Hoymiles inverters), optional password
+meta:
+  name: OpenDTU
+  category: home
+  icon: ""
+  docs: https://github.com/tbnobody/OpenDTU/wiki/Web-API
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "OpenDTU asks for the admin password: set it in the password param, or enable Settings > Security > Allow readonly access to web API and leave the param empty."
+    not_found: "This is not OpenDTU (or a very old version): /api/livedata/status is missing."
+    format: "The URL points to a web page, not to OpenDTU's API: use the OpenDTU base URL."
+params:
+  url:      { required: true, description: "OpenDTU base URL, e.g. http://opendtu.home.example" }
+  user:     { default: "admin", description: "user name; OpenDTU always uses admin" }
+  password: { secret: true, description: "admin password as a secret reference; empty if read-only access is allowed" }
+  title:    { default: "OpenDTU", description: tile title }
+sources:
+  dtu:
+    type: http
+    url: "{{url}}"
+    basic_auth: { user: "{{user}}", password: "{{password}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Power, source: dtu, query: "/api/livedata/status $.total.Power.v", unit: W, decimals: 0 }
+    - { label: Yield today, source: dtu, query: "/api/livedata/status $.total.YieldDay.v", unit: Wh, decimals: 0 }
+    - { label: Yield total, source: dtu, query: "/api/livedata/status $.total.YieldTotal.v", unit: kWh, decimals: 0 }
+    - { label: Inverters reachable, source: dtu, query: "/api/livedata/status $.inverters[?(@.reachable == true)] | count", decimals: 0 }
+    - { label: Inverters unreachable, source: dtu, query: "/api/livedata/status $.inverters[?(@.reachable == false)] | count", decimals: 0, warn: 0 }

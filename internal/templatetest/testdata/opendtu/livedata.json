@@ -1,0 +1,7 @@
+{"inverters":[
+ {"serial":"112100000001","name":"Roof south","order":0,"data_age":3,"data_age_ms":3120,"poll_enabled":true,"reachable":true,"producing":true,"limit_relative":100,"limit_absolute":800,"radio_stats":{"tx_request":120,"tx_re_request":2,"rx_success":118,"rx_fail_nothing":1,"rx_fail_partial":0,"rx_fail_corrupt":1,"rssi":-62}},
+ {"serial":"112100000002","name":"Roof west","order":1,"data_age":3,"data_age_ms":3180,"poll_enabled":true,"reachable":true,"producing":true,"limit_relative":100,"limit_absolute":800,"radio_stats":{"tx_request":118,"tx_re_request":0,"rx_success":118,"rx_fail_nothing":0,"rx_fail_partial":0,"rx_fail_corrupt":0,"rssi":-70}},
+ {"serial":"112100000003","name":"Garage","order":2,"data_age":86400,"data_age_ms":86400000,"poll_enabled":true,"reachable":false,"producing":false,"limit_relative":100,"limit_absolute":-1,"radio_stats":{"tx_request":0,"tx_re_request":0,"rx_success":0,"rx_fail_nothing":0,"rx_fail_partial":0,"rx_fail_corrupt":0,"rssi":-100}}
+],
+"total":{"Power":{"v":523.4,"u":"W","d":1},"YieldDay":{"v":2874,"u":"Wh","d":0},"YieldTotal":{"v":1893.512,"u":"kWh","d":3}},
+"hints":{"time_sync":false,"radio_problem":false,"default_password":false,"pin_mapping_issue":false}}

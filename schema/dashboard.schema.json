@@ -123,9 +123,19 @@
         "check": {
           "additionalProperties": false,
           "properties": {
+            "docker": {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+              "type": "string",
+              "x-ezdash-label": "Docker container"
+            },
             "http": {
               "type": "string",
               "x-ezdash-label": "HTTP URL"
+            },
+            "kubernetes": {
+              "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?/[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+              "type": "string",
+              "x-ezdash-label": "Kubernetes Service (namespace/name)"
             },
             "tcp": {
               "type": "string",
@@ -143,6 +153,14 @@
         "icon": {
           "type": "string",
           "x-ezdash-label": "Icon"
+        },
+        "icon_color": {
+          "enum": [
+            "mono",
+            "brand"
+          ],
+          "type": "string",
+          "x-ezdash-label": "Icon colour"
         },
         "id": {
           "type": "string",

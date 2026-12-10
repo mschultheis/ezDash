@@ -37,6 +37,7 @@ number of adopted devices (a `list` tile).
   `X-API-KEY` header, `/proxy/network` prefix, `/api/s/{site}/stat/health`),
   checked 2026-12-08. `stat/health` is not part of Ubiquiti's official
   documented API and its fields may change between Network versions.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: unifi

@@ -98,7 +98,7 @@ pool=tank
 [ "${1:-}" = "--pool" ] && pool=$2
 
 json=$(curl -fsS -H "Authorization: Bearer $NAS_TOKEN" \
-	"https://nas.example.lan/api/pools/$pool") || {
+	"https://nas.home.example/api/pools/$pool") || {
 	echo "request failed" >&2
 	exit 1
 }

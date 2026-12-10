@@ -112,7 +112,7 @@ func TestTechnitiumTokenNeverShown(t *testing.T) {
 	srv.Close()
 	tl, srcs = load(t, tile, map[string]string{"EZDASH_SECRET_DNS": tok})
 	got = values(t, tl, srcs)
-	check(got, "error: http: ")
+	check(got, "error: connection refused")
 }
 
 func TestTailscale(t *testing.T) {

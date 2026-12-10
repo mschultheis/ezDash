@@ -1,0 +1,1 @@
+{"interfaces":{"wan":{"bytes received":"123456789012","bytes transmitted":"23456789012","packets received":"1000","packets transmitted":"900","input errors":"0","output errors":"0","collisions":"0","name":"WAN"},"lan":{"bytes received":"5000","bytes transmitted":"6000","name":"LAN"}},"time":1700000000.5}

@@ -1,0 +1,28 @@
+ezdash_template: 1
+description: Status and version of an InfluxDB 2.x server from its unauthenticated /health endpoint
+meta:
+  name: InfluxDB health
+  category: monitoring
+  icon: influxdb
+  docs: https://docs.influxdata.com/influxdb/v2/api/#operation/GetHealth
+  verified: source
+  href: "{{url}}"
+  check: { http: "{{url}}/health" }
+  hints:
+    not_found: "No /health here: this is InfluxDB 1.x (it has /ping, which returns no body) or the URL is wrong. For 1.x use a link tile with check: { http: <url>/ping }."
+    server: "InfluxDB answers 503 when /health reports status fail; the message says which check failed."
+params:
+  url:   { required: true, description: "InfluxDB base URL, e.g. http://influxdb.home.example:8086" }
+  title: { default: "InfluxDB", description: tile title }
+sources:
+  influx:
+    type: http
+    url: "{{url}}"
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x1
+  values:
+    - { label: Status, source: influx, query: "/health $.status" }
+    - { label: Version, source: influx, query: "/health $.version" }
+    - { label: Message, source: influx, query: "/health $.message" }

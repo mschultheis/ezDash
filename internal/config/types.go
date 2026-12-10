@@ -9,6 +9,9 @@ type Config struct {
 	Sources  map[string]SourceConfig
 	Pages    []Page
 	Kiosks   map[string]Kiosk
+	// Warnings are non-fatal load findings (already logged), e.g. a
+	// dashboard.yaml tile check in a form only kept for compatibility.
+	Warnings []string
 }
 
 type Settings struct {
@@ -21,6 +24,9 @@ type Settings struct {
 	Search          Search
 	Metrics         Metrics
 	Language        string // "" = auto (browser language), otherwise a UI locale
+	IconStyle       string // mono (default) | brand
+	Icons           IconSettings
+	Discovery       Discovery
 }
 
 type SourceConfig struct {
@@ -29,7 +35,10 @@ type SourceConfig struct {
 	Timeout         time.Duration
 	HTTP            HTTPOptions
 	Script          ScriptOptions
-	Token           string // unexpanded secret reference
+	Token           string        // unexpanded secret reference
+	BasicAuth       *BasicAuth    // http only; unexpanded references
+	Login           *LoginOptions // http only; unexpanded references
+	Database        string        // influxdb only: the db query parameter
 }
 
 type Page struct {
@@ -53,6 +62,19 @@ type Tile struct {
 	Range, Interval               time.Duration
 	Mobile                        *MobileOpts
 	Keywords                      []string
+	// Hints are error-class hints of the tile's template (meta.hints), with
+	// placeholders substituted. Template is the template name ("" for plain
+	// tiles). IconColor is "", mono or brand ("" = dashboard icon_style).
+	Hints               map[string]string
+	Template, IconColor string
+	// Discovered is the source object of a discovered tile (nil for tiles
+	// from dashboard.yaml); Stale marks one whose provider has failed for
+	// longer than discovery.stale_after.
+	Discovered *ObjectRef
+	Stale      bool
+	// Description is a one-line description; only discovered tiles have
+	// one (dashboard.yaml has no description key).
+	Description string
 }
 
 type Size struct{ W, H int }
@@ -66,4 +88,12 @@ type Binding struct {
 	Below                      bool
 }
 
-type Check struct{ HTTP, TCP string }
+// Check is a tile's status check; exactly one field is set. Docker is a
+// container name, Kubernetes "<namespace>/<service>": both read the health
+// the discovery providers poll (spec §6.6) instead of probing the service.
+type Check struct {
+	HTTP       string `yaml:"http"`
+	TCP        string `yaml:"tcp"`
+	Docker     string `yaml:"docker"`
+	Kubernetes string `yaml:"kubernetes"`
+}

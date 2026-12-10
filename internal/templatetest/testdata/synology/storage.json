@@ -1,0 +1,4 @@
+{"data":{"vol_info":[
+ {"name":"volume_1","status":"normal","total_size":"7992320000000","used_size":"3996160000000","desc":"","device_type":"raid_5"},
+ {"name":"volume_2","status":"degraded","total_size":"1000000000000","used_size":"100000000000","desc":"","device_type":"raid_1"}
+]},"success":true}
