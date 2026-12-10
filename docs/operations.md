@@ -1,8 +1,7 @@
 # Operations
 
-Install paths: the kustomize base in `deploy/kubernetes` and the compose file
-`deploy/compose.yaml`. A Helm chart is deliberately not provided: it would
-duplicate these two without a maintainer.
+Install paths: the kustomize base in `deploy/kubernetes`, the compose file
+`deploy/compose.yaml` and the Helm chart in `charts/ezdash`.
 
 ## Environment variables
 
@@ -56,7 +55,7 @@ enforces NetworkPolicy.
 | --- | --- | --- |
 | `ezdash_source_query_duration_seconds` | histogram | `source`, `kind` |
 | `ezdash_source_query_errors_total` | counter | `source`, `kind` |
-| `ezdash_source_errors_total` | counter | `class` |
+| `ezdash_source_errors_total` | counter | `class` (`unreachable`, `tls`, `redirect`, `auth`, `forbidden`, `login`, `not_found`, `format`, `no_value`, `server`) |
 | `ezdash_script_run_duration_seconds` | histogram | `source` |
 | `ezdash_script_runs_total` | counter | `source`, `result` (`ok`, `error`, `timeout`) |
 | `ezdash_login_failures_total` | counter | `reason` (`invalid_credentials`, `kiosk_invalid`, `rate_limited`) |
@@ -68,12 +67,25 @@ enforces NetworkPolicy.
 
 `source` is always a configured source name, so cardinality is bounded by the
 configuration; series of removed sources are dropped on reload.
+`ezdash_source_errors_total` counts a tile entering an error class once, not
+once per poll. Discovery has no metrics of its own: use the logs below and
+the editor's Discovery panel.
 
 ## Logs
 
 Logs go to stderr, as `text` or `json` (`EZDASH_LOG_FORMAT`). Every resolved
 secret value is redacted from all log output, including its escaped and quoted
 variants, in attribute values as well as attribute keys and group names.
+
+Log lines you will see besides the startup and reload lines:
+
+| Line | Meaning |
+| --- | --- |
+| `source error tile=... template=... source=... class=... path=... hint=... error=...` | warn, once per change of a tile's error (not per poll). `path` is the query path only, never host or query string. |
+| `source recovered tile=...` | info: the tile answers again. |
+| `discovery enabled`, `discovery provider=... objects=... tiles=... skipped=...` | info: a discovery provider started and what it found after each change. |
+| `discovery provider failed`, `discovery skipped object`, `discovery: <object>: skipped: ...`, `health poll failed` | warn, with `hint`. Causes and fixes: [Discovery troubleshooting](discovery.md#troubleshooting). |
+| `discovery provider recovered`, `health poll recovered` | info. |
 
 `configError` in `/api/dashboard` depends on the caller. When authentication is
 configured, anonymous callers and kiosk displays get only the fixed message

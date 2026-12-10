@@ -15,26 +15,11 @@ loaded.
   size: xl            # optional override
 ```
 
-Built-in templates:
+The built-in templates, their params and what they show are listed in
+[Integrations](integrations/index.md); the same catalog is in the editor
+(Integrations).
 
-| Name             | Params                                                                                            | Shows                             |
-| ---------------- | ------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `netdata-host`   | `url` (required), `token` (secret), `title`                                                       | CPU, RAM, load (sparkline)        |
-| `zabbix-host`    | `url`, `token` (secret), `host` (all required), `title`                                           | CPU, RAM, load (sparkline)        |
-| `argocd`         | `url`, `token` (secret) (required), `title`                                                       | Apps, Synced, OutOfSync, Degraded |
-| `grafana-alerts` | `url`, `token` (secret) (required), `title`                                                       | Firing, Pending alerts            |
-| `home-assistant` | `url`, `token` (secret), `entity_1` (required), `entity_2..3`, `label_1..3`, `unit_1..3`, `title` | up to three entity states         |
-| `unifi`          | `url`, `key` (secret) (required), `site`, `title`                                                 | WAN, LAN/WLAN users, devices      |
-| `longhorn`       | `url` (required), `title`                                                                         | Volumes, Degraded, Capacity, Available |
-| `technitium`     | `url`, `token` (secret) (required), `title`                                                       | Queries, Blocked, Clients (1 h)   |
-| `tailscale`      | `url`, `token` (secret) (required), `tailnet`, `title`                                            | Devices, Online, Updates          |
-| `nfsensei`       | `url`, `key` (secret) (required), `*_query`, `title`                                              | Version, CPU, RAM, Gateway (field names unverified) |
-| `nfsensei-probes`| `url` (required), `device`, `title`                                                              | Ping, RTT, DNS 1 h, DNS answer    |
-| `mikrotik-mktxp` | `url`, `router` (required), `title`                                                               | Ports up, Traffic, CPU, Temp      |
-| `fritzbox-exporter` | `url` (required), `title`                                                                      | Uptime, WAN in/out, DSL sync      |
-
-Setup details for the service templates (tokens, permissions, examples) are in
-[Integrations](integrations/index.md). To write one yourself, see
+Each integration has a page with tokens, permissions and an example. To write one yourself, see
 [Write your own integration](integrations/custom.md).
 
 Your own templates live in `<config dir>/widgets/<name>.yaml`. A file of the

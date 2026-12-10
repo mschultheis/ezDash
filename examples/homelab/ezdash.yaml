@@ -11,3 +11,16 @@ history:
   resolution: 5m
 # Sign-in is left to the deployment (e.g. oauth2-proxy in front); see
 # docs/auth-and-editor.md. Without an auth block everybody can view.
+# Discovery (docs/discovery.md): tiles from Docker labels and Kubernetes
+# annotations. Off here; uncomment to try it in a cluster.
+# discovery:
+#   interval: 60s
+#   kubernetes:
+#     enabled: true                # needs deploy/kubernetes/discovery-rbac.yaml
+#     namespaces: [media, tools]
+#   # Secrets a discovered tile may use, and where they may be sent:
+#   secrets:
+#     allow:
+#       - secret: EZDASH_SECRET_JELLYFIN_KEY
+#         hosts: [jellyfin.media.svc]
+#         namespaces: [media]

@@ -39,7 +39,7 @@ func runCheck(args ...string) (int, string, string) {
 func TestCheckSubcommandHomelab(t *testing.T) {
 	code, out, errOut := runCheck("-allow-missing-secrets", "-config", filepath.Join("..", "..", "examples", "homelab"))
 	testutil.Eq(t, code, 0)
-	testutil.Eq(t, out, "ok: 1 pages, 35 tiles, 10 sources\n")
+	testutil.Eq(t, out, "ok: 1 pages, 39 tiles, 14 sources\n")
 	testutil.Eq(t, errOut, "")
 }
 

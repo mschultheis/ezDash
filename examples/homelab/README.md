@@ -44,6 +44,9 @@ Set as environment variables (or swap the references for `${file:...}`):
 | `EZDASH_SECRET_GRAFANA_TOKEN` | Grafana tile | service account token, Viewer role |
 | `EZDASH_SECRET_UNIFI_KEY` | UniFi tile | UniFi API key |
 | `EZDASH_SECRET_NFSENSEI_KEY` | nfSensei API tile | nfSensei API key (read scopes) |
+| `EZDASH_SECRET_PVE_TOKEN` | Proxmox tile (group "More integrations") | API token secret, PVEAuditor role |
+| `EZDASH_SECRET_JELLYFIN_KEY` | Jellyfin tile | Jellyfin API key |
+| `EZDASH_SECRET_KUMA_KEY` | Uptime Kuma tile | Uptime Kuma API key |
 
 Only referenced in commented-out tiles: `EZDASH_SECRET_TECHNITIUM_TOKEN`
 (Dashboard: View), `EZDASH_SECRET_TAILSCALE_TOKEN` (`devices:core:read`).

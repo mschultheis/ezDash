@@ -35,6 +35,9 @@ search:
 metrics:
   enabled: true          # /metrics: see operations.md
   public: false
+icon_style: mono         # mono (theme colour) or brand; icons, remote icons: see theming.md
+icons: { remote: true }  # fetch unknown icon names from dashboard-icons through the server
+discovery: { ... }       # tiles from Docker labels / Kubernetes annotations: see discovery.md
 ```
 
 ### Language
