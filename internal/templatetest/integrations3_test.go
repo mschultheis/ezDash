@@ -172,3 +172,24 @@ func TestImmichForbiddenHint(t *testing.T) {
 		t.Errorf("hints = %v", tl.Hints)
 	}
 }
+
+// TestHealthIssuesThreshold pins the off-by-one: thresholds are strict (value
+// > warn), so one health issue must warn with warn: 0.
+func TestHealthIssuesThreshold(t *testing.T) {
+	for _, name := range []string{"sonarr", "radarr"} {
+		tl, _ := load(t, "template: "+name+"\nparams:\n  url: http://x.home.example\n  api_key: \"${EZDASH_SECRET_K}\"\n",
+			map[string]string{"EZDASH_SECRET_K": "k"})
+		var found bool
+		for _, b := range tl.Values {
+			if b.Label == "Health issues" {
+				found = true
+				if b.Warn == nil || *b.Warn != 0 {
+					t.Errorf("%s: Health issues warn = %v, want 0 (1 issue must warn)", name, b.Warn)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no Health issues value", name)
+		}
+	}
+}

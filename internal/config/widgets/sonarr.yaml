@@ -27,4 +27,4 @@ tile:
     - { label: Queue, source: sonarr, query: "/api/v3/queue?page=1&pageSize=1 $.totalRecords", decimals: 0 }
     - { label: Missing, source: sonarr, query: "/api/v3/wanted/missing?page=1&pageSize=1 $.totalRecords", decimals: 0 }
     - { label: Series, source: sonarr, query: "/api/v3/series $[*] | count", decimals: 0 }
-    - { label: Health issues, source: sonarr, query: "/api/v3/health $[*] | count", decimals: 0, warn: 1 }
+    - { label: Health issues, source: sonarr, query: "/api/v3/health $[*] | count", decimals: 0, warn: 0 }
