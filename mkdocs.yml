@@ -83,6 +83,13 @@ nav:
       - Ping and DNS probes: integrations/nfsensei-probes.md
       - MikroTik via mktxp: integrations/mikrotik-mktxp.md
       - FRITZ!Box via fritz_exporter: integrations/fritzbox-exporter.md
+      - Proxmox VE: integrations/proxmox.md
+      - Traefik: integrations/traefik.md
+      - OPNsense: integrations/opnsense.md
+      - Synology DSM: integrations/synology.md
+      - Kubernetes cluster (Prometheus): integrations/kubernetes-cluster-prometheus.md
+      - Zabbix host: integrations/zabbix-host.md
+      - Netdata host: integrations/netdata-host.md
   - Discovery: discovery.md
   - Operations: operations.md
   - Development: development.md

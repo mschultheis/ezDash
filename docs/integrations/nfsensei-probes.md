@@ -12,6 +12,7 @@ probes in a Prometheus-compatible store (a `list` tile).
   `probe_success{job="blackbox-dns"}` and
   `probe_duration_seconds{job="blackbox-dns"}`. Jobs named differently need a
   copy of the template under `widgets/`.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: nfsensei-probes

@@ -1,5 +1,15 @@
 ezdash_template: 1
 description: Firing and pending Grafana-managed alerts
+meta:
+  name: Grafana alerts
+  category: monitoring
+  icon: grafana
+  docs: https://grafana.com/docs/grafana/latest/developers/http_api/alerting_provisioning/
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "Create a service account token (Viewer role) and use it as the token."
+    forbidden: "The service account needs the Viewer role."
 params:
   url:   { required: true, description: "Grafana base URL, e.g. https://grafana.example.com" }
   token: { required: true, secret: true, description: "service account token (Viewer role) as a secret reference" }

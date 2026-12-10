@@ -1,5 +1,14 @@
 ezdash_template: 1
 description: State of up to three Home Assistant entities
+meta:
+  name: Home Assistant
+  category: home
+  icon: home-assistant
+  docs: https://developers.home-assistant.io/docs/api/rest/
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "Create a long-lived access token on your profile page (Security) and use it as the token."
 params:
   url:      { required: true, description: "Home Assistant base URL, e.g. http://homeassistant.local:8123" }
   token:    { required: true, secret: true, description: "long-lived access token as a secret reference" }

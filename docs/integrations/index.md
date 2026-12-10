@@ -50,6 +50,13 @@ error class once, not every poll.
 | [Ping and DNS probes](nfsensei-probes.md) | `nfsensei-probes` | Ping and DNS availability (1 h average) and latency, from blackbox exporter probes in a Prometheus-compatible store (a `list` tile). |
 | [MikroTik via mktxp](mikrotik-mktxp.md) | `mikrotik-mktxp` | Ports up, received traffic, CPU load and temperature of a RouterOS device exported by [mktxp](https://github.com/akpw/mktxp) (a `list` tile). |
 | [FRITZ!Box via fritz_exporter](fritzbox-exporter.md) | `fritzbox-exporter` | Uptime, WAN download/upload rate and DSL sync rate of a FRITZ!Box exported by [fritz_exporter](https://github.com/pdreker/fritz_exporter) (a `list` tile). |
+| [Proxmox VE](proxmox.md) | `proxmox` | Nodes online, running VMs and containers, CPU load and RAM used of a Proxmox VE cluster (a `list` tile). |
+| [Traefik](traefik.md) | `traefik` | HTTP routers and services with their error counts, from the Traefik API (a `list` tile). |
+| [OPNsense](opnsense.md) | `opnsense` | Gateway status, firewall states, memory and WAN received bytes (a `list` tile). |
+| [Synology DSM](synology.md) | `synology` | Volume status and usage, temperature and RAM of a DiskStation (a `list` tile). |
+| [Kubernetes cluster (Prometheus)](kubernetes-cluster-prometheus.md) | `kubernetes-cluster-prometheus` | Nodes ready, running and failed pods, CPU and RAM from kube-state-metrics and node_exporter (a `list` tile). |
+| [Zabbix host](zabbix-host.md) | `zabbix-host` | CPU and RAM utilisation of a host monitored by Zabbix (a `stat` tile). |
+| [Netdata host](netdata-host.md) | `netdata-host` | CPU, RAM and load of a Netdata agent (a `stat` tile). |
 
 Each page lists the parameters, the least-privilege token to create, the
 API request ezDash sends and a ready-to-copy tile.

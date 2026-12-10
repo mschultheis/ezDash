@@ -1,5 +1,15 @@
 ezdash_template: 1
 description: Query, blocked and client counts of the last hour of a Technitium DNS server
+meta:
+  name: Technitium DNS
+  category: network
+  icon: technitium
+  docs: https://github.com/TechnitiumSoftware/DnsServer/blob/master/APIDOCS.md
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "Create an API token (Administration, Sessions) and use it as the token."
+    forbidden: "The token's user needs the permission Dashboard: View."
 params:
   url:   { required: true, description: "Technitium base URL, e.g. http://dns.example.com:5380" }
   token: { required: true, secret: true, description: "API token (permission Dashboard: View) as a secret reference" }

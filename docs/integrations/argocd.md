@@ -17,6 +17,7 @@ Shows the number of applications and how many are `Synced`, `OutOfSync` and
   The docs confirm the endpoint, the Bearer header and the `items` list; the
   `fields` filter and the field names `status.sync.status` / `status.health.status`
   follow the Application resource and are not spelled out on that page.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: argocd

@@ -1,0 +1,32 @@
+ezdash_template: 1
+description: Nodes online, running VMs and containers, CPU load and RAM of a Proxmox VE cluster
+meta:
+  name: Proxmox VE
+  category: infrastructure
+  icon: proxmox
+  docs: https://pve.proxmox.com/wiki/Proxmox_VE_API
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "Use the full API token id (user@realm!name) and its secret; create the token under Datacenter > Permissions > API Tokens."
+    forbidden: "Give the API token the PVEAuditor role on path / (with privilege separation, the token needs its own permission as well as the user)."
+    tls: "Proxmox VE ships a self-signed certificate: install a trusted one (for example via ACME) on the node."
+params:
+  url:          { required: true, description: "Proxmox VE base URL including the port, e.g. https://pve.home.example:8006" }
+  token_id:     { required: true, description: "API token id as user@realm!tokenname, e.g. monitor@pve!ezdash" }
+  token_secret: { required: true, secret: true, description: "API token secret (UUID) as a secret reference" }
+  title:        { default: "Proxmox", description: tile title }
+sources:
+  pve:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "PVEAPIToken={{token_id}}={{token_secret}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Nodes online, source: pve, query: "/api2/json/cluster/resources?type=node $.data[?(@.status == \"online\")] | count", decimals: 0 }
+    - { label: Running, source: pve, query: "/api2/json/cluster/resources?type=vm $.data[?(@.status == \"running\")] | count", decimals: 0 }
+    - { label: CPU load, source: pve, query: "/api2/json/cluster/resources?type=node $.data[*].cpu | avg", decimals: 2, warn: 0.8, crit: 0.9, max: 1 }
+    - { label: RAM used, source: pve, query: "/api2/json/cluster/resources?type=node $.data[*].mem | sum", unit: bbytes, decimals: 1 }

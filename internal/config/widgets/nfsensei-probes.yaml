@@ -1,5 +1,13 @@
 ezdash_template: 1
 description: Ping and DNS probe results (blackbox exporter) of a device, via Prometheus
+meta:
+  name: Ping and DNS probes
+  category: monitoring
+  icon: prometheus
+  docs: https://github.com/prometheus/blackbox_exporter
+  verified: docs
+  hints:
+    no_value: "No probe_* series with this device label: check the blackbox exporter jobs and the device param."
 params:
   url:    { required: true, description: "Prometheus-compatible base URL, e.g. http://vmsingle-vm.monitoring.svc:8428" }
   device: { default: "nfsensei", description: "value of the device label of the probes" }

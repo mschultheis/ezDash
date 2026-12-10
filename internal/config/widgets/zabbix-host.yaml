@@ -1,5 +1,17 @@
 ezdash_template: 1
 description: CPU and RAM of a host monitored by Zabbix (template "Linux by Zabbix agent")
+meta:
+  name: Zabbix host
+  category: infrastructure
+  icon: zabbix
+  docs: https://www.zabbix.com/documentation/current/en/manual/api
+  verified: docs
+  family: host
+  backend: zabbix
+  href: "{{url}}"
+  hints:
+    auth: "Create an API token (Users, API tokens) and use it as the token."
+    no_value: "The host name or the item keys do not exist: the host needs the template Linux by Zabbix agent."
 params:
   url:   { required: true, description: "Zabbix base URL, e.g. https://zabbix.example.com" }
   token: { required: true, secret: true, description: "API token as a secret reference" }

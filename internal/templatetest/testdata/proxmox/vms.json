@@ -1,0 +1,5 @@
+{"data":[
+ {"id":"qemu/100","type":"qemu","vmid":100,"node":"pve1","name":"web","status":"running","cpu":0.02,"maxcpu":2,"mem":1073741824,"maxmem":2147483648},
+ {"id":"qemu/101","type":"qemu","vmid":101,"node":"pve1","name":"db","status":"stopped","cpu":0,"maxcpu":2,"mem":0,"maxmem":4294967296},
+ {"id":"lxc/200","type":"lxc","vmid":200,"node":"pve2","name":"dns","status":"running","cpu":0.01,"maxcpu":1,"mem":134217728,"maxmem":536870912}
+]}

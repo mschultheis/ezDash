@@ -1,5 +1,13 @@
 ezdash_template: 1
 description: Ports up, traffic, CPU and temperature of a MikroTik device scraped by mktxp, via Prometheus
+meta:
+  name: MikroTik via mktxp
+  category: network
+  icon: mikrotik
+  docs: https://github.com/akpw/mktxp
+  verified: docs
+  hints:
+    no_value: "No mktxp_* series with this routerboard_name: check the router param and that mktxp is scraped."
 params:
   url:    { required: true, description: "Prometheus-compatible base URL, e.g. http://vmsingle-vm.monitoring.svc:8428" }
   router: { required: true, description: "value of the routerboard_name label, e.g. mikrotik-sw1" }

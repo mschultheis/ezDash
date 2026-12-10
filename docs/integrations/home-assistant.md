@@ -17,6 +17,7 @@ Shows the state of up to three entities.
   `sources.yaml` and query `/api/states/weather.home $.attributes.temperature`.
 - Source: Home Assistant REST API docs (https://developers.home-assistant.io/docs/api/rest/),
   checked 2026-12-08.
+- Verification: `docs` (`meta.verified`); see Source above.
 
 ```yaml
 - template: home-assistant

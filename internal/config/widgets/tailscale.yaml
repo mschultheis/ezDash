@@ -1,5 +1,15 @@
 ezdash_template: 1
 description: Device, online and update counts of a tailnet
+meta:
+  name: Tailscale
+  category: network
+  icon: tailscale
+  docs: https://tailscale.com/api
+  verified: docs
+  href: "https://login.tailscale.com/admin/machines"
+  hints:
+    auth: "Create an API access token (Settings, Keys); it expires after at most 90 days."
+    forbidden: "The token needs the scope devices:core:read."
 params:
   url:     { required: true, description: "Tailscale API base URL, normally https://api.tailscale.com" }
   token:   { required: true, secret: true, description: "API access token (scope devices:core:read) as a secret reference" }

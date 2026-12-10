@@ -27,6 +27,12 @@ var builtinWant = map[string]struct {
 	"nfsensei-probes":   {"list", 4},
 	"mikrotik-mktxp":    {"list", 4},
 	"fritzbox-exporter": {"list", 4},
+	"proxmox":           {"list", 4},
+	"traefik":           {"list", 4},
+	"opnsense":          {"list", 4},
+	"synology":          {"list", 4},
+
+	"kubernetes-cluster-prometheus": {"list", 5},
 }
 
 // TestBuiltinTemplatesValid loads every built-in template with all of its
