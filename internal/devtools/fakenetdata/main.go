@@ -145,11 +145,16 @@ func handleData(w http.ResponseWriter, r *http.Request) {
 		text(w, http.StatusBadRequest, "invalid after/before/points")
 		return
 	}
-	points = min(points, maxPoints)
+	if points > maxPoints {
+		points = maxPoints
+	}
 	step := (before - after) / points
 	if step < 1 {
 		step = 1
-		points = min(before-after, maxPoints)
+		points = before - after
+	}
+	if points > maxPoints {
+		points = maxPoints
 	}
 	opts := "," + q.Get("options") + ","
 	abs, pct := strings.Contains(opts, ",abs,"), strings.Contains(opts, ",percentage,")
@@ -158,7 +163,7 @@ func handleData(w http.ResponseWriter, r *http.Request) {
 	for _, d := range sel {
 		labels = append(labels, d.name)
 	}
-	data := make([][]any, 0, min(points, maxPoints))
+	data := make([][]any, 0, points)
 	for i := int64(0); i < points; i++ { // newest first
 		data = append(data, c.row(id, sel, float64(before-i*step), abs, pct))
 	}
