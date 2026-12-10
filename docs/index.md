@@ -12,6 +12,8 @@ hide:
 
 <div class="ez-hero__text" markdown>
 
+<div class="ez-hero__logo"><img src="images/logo.svg" alt="">ezDash</div>
+
 # Your homelab at a glance
 
 ezDash is a small, self-hosted dashboard. It shows live tiles – numbers,
@@ -26,9 +28,13 @@ YAML files, edited by hand or in the browser.
 
 </div>
 
-<div class="ez-hero__shot" markdown>
-![ezDash dashboard, light theme](images/dashboard-light.png#only-light)
-![ezDash dashboard, dark theme](images/dashboard-dark.png#only-dark)
+<div class="ez-hero__shot">
+<video class="ez-only-light" autoplay muted loop playsinline preload="metadata" poster="images/dashboard-light.png" aria-label="ezDash dashboard with live graphs, light theme">
+<source src="images/dashboard-light.mp4" type="video/mp4">
+</video>
+<video class="ez-only-dark" autoplay muted loop playsinline preload="metadata" poster="images/dashboard-dark.png" aria-label="ezDash dashboard with live graphs, dark theme">
+<source src="images/dashboard-dark.mp4" type="video/mp4">
+</video>
 </div>
 
 </div>

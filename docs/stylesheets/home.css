@@ -6,6 +6,16 @@
   align-items: center;
   margin: 1.5rem 0 2rem;
 }
+.ez-hero__logo {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1.2rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--md-default-fg-color);
+}
+.ez-hero__logo img { width: 3.2rem; height: 3.2rem; }
 .ez-hero h1 {
   font-size: 2.6rem;
   font-weight: 700;
@@ -15,6 +25,15 @@
 }
 .ez-hero__text p { font-size: 0.95rem; }
 .ez-hero__text .md-button { margin: 0.4rem 0.4rem 0 0; }
+.ez-hero__shot video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 12 / 7;
+}
+[data-md-color-scheme="default"] .ez-only-dark,
+[data-md-color-scheme="slate"] .ez-only-light { display: none; }
+.ez-hero__shot video,
 .ez-hero__shot img {
   border-radius: 0.6rem;
   box-shadow: 0 0.6rem 2.2rem rgba(0, 0, 0, 0.25);
