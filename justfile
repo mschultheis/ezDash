@@ -55,3 +55,7 @@ chart-lint:
     helm template t charts/ezdash -f charts/ezdash/ci/full-values.yaml | kubeconform -strict -summary -ignore-missing-schemas
     helm lint charts/ezdash --strict -f charts/ezdash/ci/discovery-namespaced-values.yaml
     helm template t charts/ezdash -f charts/ezdash/ci/discovery-namespaced-values.yaml | kubeconform -strict -summary
+
+# Write CHANGELOG.md for the next release (run before tagging): just changelog v0.3.0
+changelog version:
+    git cliff --tag {{version}} -o CHANGELOG.md

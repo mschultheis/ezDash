@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Stage 1: frontend (runs on the build host; output is architecture independent)
-FROM --platform=$BUILDPLATFORM node:26-alpine AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -9,7 +9,7 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: Go binary, cross-compiled natively (no QEMU)
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=""
@@ -26,7 +26,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 RUN mkdir -p /out/config
 
 # Stage 3: runtime (Alpine for sh, curl and jq in scripts; tini reaps script children)
-FROM alpine:3.25.0
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 LABEL org.opencontainers.image.title="ezDash" \
       org.opencontainers.image.description="Homelab dashboard with live tiles from Prometheus/VictoriaMetrics, HTTP/JSON APIs and scripts, and health checks" \
       org.opencontainers.image.source="https://github.com/mschultheis/ezDash" \
