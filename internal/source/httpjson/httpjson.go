@@ -25,6 +25,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/jsonpath"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
+	"github.com/mschultheis/ezdash/internal/source/oauth"
 )
 
 const defaultTimeout = 10 * time.Second
@@ -46,7 +47,8 @@ type Client struct {
 	shared  *source.Shared[any]
 	now     func() time.Time
 
-	login *login // nil = no login step
+	login *login         // nil = no login step
+	oauth *oauth.Fetcher // nil = no oauth2 block
 	sess  session
 	sidMu sync.Mutex
 	sids  []string // recent session ids (and encodings), redacted like secrets
@@ -118,6 +120,11 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
+	if cfg.OAuth2 != nil {
+		if c.oauth, err = oauth.New(cfg.Name, cfg.OAuth2, r, timeout); err != nil {
+			return nil, err
+		}
+	}
 	c.http = &http.Client{
 		Timeout: timeout,
 		// Never follow redirects: custom headers (API keys) would be
@@ -152,10 +159,19 @@ func secretValues(s string, r secrets.Resolver) []string {
 }
 
 func (c *Client) redact(s string) string {
-	if c.login == nil {
+	if c.login == nil && c.oauth == nil {
 		return secrets.Redact(s, c.secrets...)
 	}
-	return secrets.Redact(s, slices.Concat(c.secrets, c.sessionIDs())...)
+	return secrets.Redact(s, c.dynamicSecrets()...)
+}
+
+// dynamicSecrets are the static secrets plus the session ids or access
+// tokens (and token files) seen so far.
+func (c *Client) dynamicSecrets() []string {
+	if c.oauth != nil {
+		return slices.Concat(c.secrets, c.oauth.Secrets())
+	}
+	return slices.Concat(c.secrets, c.sessionIDs())
 }
 
 // transportErr turns a transport-level error (whose text contains the full
@@ -183,13 +199,17 @@ func (c *Client) transportOK() {
 // fetch downloads and decodes the document at key (relative path + query,
 // "" for the base URL), logging in first if the source has a login step.
 func (c *Client) fetch(ctx context.Context, key string) (any, error) {
-	if c.login != nil {
+	switch {
+	case c.login != nil:
 		return c.fetchWithLogin(ctx, key)
+	case c.oauth != nil:
+		return c.fetchWithOAuth(ctx, key)
 	}
 	return c.fetchOnce(ctx, key, "")
 }
 
-// fetchOnce sends one query request with session id sid ("" = none).
+// fetchOnce sends one query request with credential sid ("" = none): the
+// session id of a login, or the access token of an oauth2 block.
 func (c *Client) fetchOnce(ctx context.Context, key, sid string) (any, error) {
 	u, rel, err := c.resolve(key) // rel: query-free path for errors
 	if err != nil {
@@ -220,6 +240,9 @@ func (c *Client) fetchOnce(ctx context.Context, key, sid string) (any, error) {
 	c.basic.apply(req)
 	if c.login != nil {
 		c.setSession(req, sid)
+	}
+	if c.oauth != nil && sid != "" {
+		req.Header.Set("Authorization", "Bearer "+sid)
 	}
 	tr := source.TraceFrom(ctx)
 	step := c.newStep(tr, source.StepRequest, req)
@@ -318,7 +341,7 @@ func (c *Client) excerpt(body []byte) string { return source.Excerpt(body, c.red
 // escaped forms (percent-encoded, JSON, quoted). Every string of a trace
 // step passes through it.
 func (c *Client) redactAll(s string) string {
-	return c.redact(secrets.RedactAll(s, slices.Concat(c.secrets, c.sessionIDs())))
+	return c.redact(secrets.RedactAll(s, c.dynamicSecrets()))
 }
 
 // bodyKey is the trace key of the answer to the query request for key.

@@ -21,6 +21,7 @@ import (
 	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/secrets"
 	"github.com/mschultheis/ezdash/internal/source"
+	"github.com/mschultheis/ezdash/internal/source/oauth"
 )
 
 const defaultTimeout = 10 * time.Second
@@ -38,6 +39,7 @@ type Client struct {
 	token   string
 	secrets []string // expanded values to redact from errors
 	http    *http.Client
+	oauth   *oauth.Fetcher // nil = no oauth2 block
 
 	logMu   sync.Mutex
 	lastLog string // short text of the last logged transport error
@@ -103,6 +105,11 @@ func New(kind string, cfg config.SourceConfig, r secrets.Resolver) (*Client, err
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
+	if cfg.OAuth2 != nil {
+		if c.oauth, err = oauth.New(cfg.Name, cfg.OAuth2, r, timeout); err != nil {
+			return nil, err
+		}
+	}
 	c.http = &http.Client{
 		Timeout: timeout,
 		// Never follow redirects: custom headers and tokens would be
@@ -133,13 +140,51 @@ func (c *Client) Token() string { return c.token }
 
 // Redact removes all known secret values from err's text.
 func (c *Client) Redact(err error) error {
+	if c.oauth != nil {
+		return errors.New(secrets.RedactAll(err.Error(), append(c.oauth.Secrets(), c.secrets...)))
+	}
 	return errors.New(secrets.Redact(err.Error(), c.secrets...))
 }
 
 // Do performs one request. Configured headers are set first, then hdr
 // overrides them. Any HTTP status is returned as-is (callers decide); only
-// transport and read failures yield an error.
+// transport and read failures yield an error. With an oauth2 block the
+// request carries the access token; a 401 to a token that has worked before
+// is retried once with a new token.
 func (c *Client) Do(ctx context.Context, method string, u *url.URL, body []byte, hdr http.Header) (int, []byte, error) {
+	if c.oauth == nil {
+		return c.do(ctx, method, u, body, hdr, "")
+	}
+	tok, err := c.oauth.Token(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	status, data, err := c.do(ctx, method, u, body, hdr, tok)
+	if err != nil || status != http.StatusUnauthorized {
+		if err == nil && status >= 200 && status <= 299 {
+			c.oauth.Accept(tok)
+		}
+		return status, data, err
+	}
+	if c.oauth.Reject(tok, source.ClassifyStatus(status, u.Path)) {
+		return status, data, nil
+	}
+	if tok, err = c.oauth.Token(ctx); err != nil {
+		return 0, nil, err
+	}
+	status, data, err = c.do(ctx, method, u, body, hdr, tok)
+	switch {
+	case err != nil:
+	case status == http.StatusUnauthorized:
+		c.oauth.Reject(tok, source.ClassifyStatus(status, u.Path))
+	case status >= 200 && status <= 299:
+		c.oauth.Accept(tok)
+	}
+	return status, data, err
+}
+
+// do performs one request with access token tok ("" = none).
+func (c *Client) do(ctx context.Context, method string, u *url.URL, body []byte, hdr http.Header, tok string) (int, []byte, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -153,6 +198,9 @@ func (c *Client) Do(ctx context.Context, method string, u *url.URL, body []byte,
 	}
 	for k, vs := range hdr {
 		req.Header[http.CanonicalHeaderKey(k)] = append([]string(nil), vs...)
+	}
+	if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {

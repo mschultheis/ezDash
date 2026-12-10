@@ -47,6 +47,8 @@ type tplSource struct {
 	Body        string     `yaml:"body"`
 	InsecureTLS bool       `yaml:"insecure_tls"`
 	Format      string     `yaml:"format"`
+	// http and influxdb.
+	OAuth2 *rawOAuth2 `yaml:"oauth2"`
 	// influxdb only.
 	Database string `yaml:"database"`
 }
@@ -170,7 +172,7 @@ func checkTemplateText(t *template) error {
 		}
 		for _, m := range placeholderRe.FindAllStringSubmatch(f.value, -1) {
 			if p, ok := t.Params[m[1]]; ok && p.Secret {
-				return fmt.Errorf("%s: param %q is secret and may only be used in sources (url, token, headers, body, basic_auth, login)", f.path, m[1])
+				return fmt.Errorf("%s: param %q is secret and may only be used in sources (url, token, headers, body, basic_auth, login, oauth2)", f.path, m[1])
 			}
 		}
 	}
@@ -226,6 +228,7 @@ func templateFields(t *template) []tplField {
 			add(pre+"basic_auth.password", s.BasicAuth.Password, true)
 		}
 		fields = append(fields, loginFields(pre+"login.", s.Login)...)
+		fields = append(fields, oauth2Fields(pre+"oauth2.", s.OAuth2)...)
 	}
 	tt := t.Tile
 	for _, f := range []struct{ n, v string }{
@@ -313,6 +316,7 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 			s.BasicAuth = &BasicAuth{User: sub(ts.BasicAuth.User), Password: sub(ts.BasicAuth.Password)}
 		}
 		s.Login = substLogin(ts.Login, sub, vals)
+		s.OAuth2 = substOAuth2(ts.OAuth2, sub, vals)
 		if ts.Headers != nil {
 			s.Headers = make(map[string]string, len(ts.Headers))
 			for h, v := range ts.Headers {
@@ -510,6 +514,10 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 	if err != nil {
 		return SourceConfig{}, err
 	}
+	oauth, err := buildOAuth2(s.Type, s.OAuth2, s.Headers, s.Token, s.BasicAuth, s.Login, r)
+	if err != nil {
+		return SourceConfig{}, err
+	}
 	if err := checkDatabase(s.Type, s.Database); err != nil {
 		return SourceConfig{}, err
 	}
@@ -532,9 +540,10 @@ func implicitSource(tpl, local string, s tplSource, r secrets.Resolver) (SourceC
 		fmt.Fprintf(h, "|database=%s", s.Database)
 	}
 	hashLogin(h, s.Login)
+	hashOAuth2(h, s.OAuth2)
 	name := fmt.Sprintf("tpl:%s:%s:%08x", tpl, local, h.Sum64()>>32)
 	return SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
-		HTTP: httpOpts, BasicAuth: s.BasicAuth, Login: login, Database: s.Database}, nil
+		HTTP: httpOpts, BasicAuth: s.BasicAuth, Login: login, OAuth2: oauth, Database: s.Database}, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

@@ -139,8 +139,10 @@ unknown formats.
   param. This is checked again after substitution, so a reference assembled
   from parts (e.g. a param `$` followed by `{EZDASH_SECRET_X}`) is rejected too.
 - A secret param may only be used in a source's `token`, `headers` values,
-  `url`, `body`, `basic_auth`, `login.body`, `login.headers` values or the
-  query part of `login.path` (after the first `?`) - not in other login fields,
+  `url`, `body`, `basic_auth`, `login.body`, `login.headers` values, the
+  query part of `login.path` (after the first `?`), or `oauth2.client_secret`,
+  `oauth2.client_assertion`, `oauth2.subject_token`, `oauth2.assertion` and
+  `oauth2.params` values - not in other login or oauth2 fields,
   tile fields (title, href, queries, labels, `when`, ...) or in other params'
   defaults. The source must also send it only to the
   user's own URL, see [Where secrets may go](#where-secrets-may-go).
@@ -153,10 +155,10 @@ need quotes inside flow style (`{ ... }`), e.g. `"{{host}}:system.cpu.util"`.
 ## Where secrets may go
 
 A template source that uses a secret param anywhere (`url`, `token`, a header
-value, `body`, a `basic_auth` field or `login.path`/`login.body`/a
-`login.headers` value) must send it only to the URL the dashboard user gave
-(the login request always goes to the source's own scheme and host, so it
-needs no rule of its own):
+value, `body`, a `basic_auth` field, `login.path`/`login.body`/a
+`login.headers` value or an `oauth2` credential or `params` value) must send it
+only to the URL the dashboard user gave (the login request always goes to the
+source's own scheme and host, so it needs no rule of its own):
 
 1. Its `url` must **start with** `{{p}}` (whitespace inside the braces is fine),
    where `p` is a param with `required: true` (so it has no default) that is not
@@ -175,6 +177,10 @@ needs no rule of its own):
    server with a self-signed certificate, define the source in `sources.yaml`
    instead.
 5. Templates may not set the `Host` header (any case), secret or not.
+6. With an `oauth2` block, the credentials go to `oauth2.token_url`, so rules
+   1 to 3 apply to it as well, with its own required, non-secret url param
+   (`token_url: "{{idp}}/oauth2/token"`). `oauth2.insecure_tls` and
+   `oauth2.allow_http` are not allowed.
 
 Scheme and host are compared with ASCII-only case folding, so look-alike
 Unicode characters (e.g. the Kelvin sign U+212A for `k`) count as a different
@@ -275,7 +281,7 @@ widgets/t.yaml: params.url: required and default are mutually exclusive
 widgets/t.yaml: params.Host: invalid param name (use [a-z_][a-z0-9_]*)
 widgets/t.yaml: sources.zbx.url: secret references must come from a param marked secret: true
 widgets/t.yaml: sources.s.headers.Host: templates may not set the Host header
-widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (url, token, headers, body, basic_auth, login)
+widgets/t.yaml: tile.title: param "token" is secret and may only be used in sources (url, token, headers, body, basic_auth, login, oauth2)
 ```
 
 ## Query syntax

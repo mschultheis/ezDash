@@ -46,7 +46,7 @@ func checkHostHeaders(t *template) error {
 
 // secretParamsIn returns the secret params a template source inserts
 // anywhere (url, token, header values, body, basic_auth, login path, body
-// and header values), sorted.
+// and header values, oauth2 credentials and params), sorted.
 func secretParamsIn(t *template, s tplSource) []string {
 	texts := []string{s.URL, s.Token, s.Body}
 	for _, h := range sortedKeys(s.Headers) {
@@ -61,6 +61,7 @@ func secretParamsIn(t *template, s tplSource) []string {
 			texts = append(texts, l.Headers[h])
 		}
 	}
+	texts = append(texts, oauth2SecretTexts(s.OAuth2)...)
 	used := map[string]bool{}
 	for _, v := range texts {
 		for _, m := range placeholderRe.FindAllStringSubmatch(v, -1) {
@@ -106,6 +107,9 @@ func checkSecretDestinations(t *template, vals map[string]string, subst map[stri
 		if !sameScheme || !asciiEqualFold(final.Host, base.Host) {
 			return fmt.Errorf("%surl host changed by the template (%s → %s)", pre,
 				hostLabel(base, !sameScheme), hostLabel(final, !sameScheme))
+		}
+		if err := checkOAuth2Destination(t, ln, secret[0], vals, subst); err != nil {
+			return err
 		}
 	}
 	return nil

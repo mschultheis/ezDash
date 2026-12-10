@@ -116,6 +116,8 @@ Never put tokens or passwords into `config.files`. Reference them:
   which puts the values into your values file).
 - `${file:/secrets/<key>}`: a key of `secretFiles.existingSecret`, mounted
   read-only at `/secrets`.
+- `${file:/secrets/tokens/<name>}`: a projected service account token from
+  `secretFiles.serviceAccountTokens`, rotated by the kubelet (keyless OAuth2).
 
 Prefer an existing Secret managed by a secret operator (External Secrets,
 1Password, Sealed Secrets, ...).
@@ -174,6 +176,7 @@ is lost when the pod is replaced.
 | `secrets.existingSecret` | `""` | Secret with `EZDASH_SECRET_*` keys, loaded as environment. |
 | `secrets.values` | `{}` | Let the chart create that Secret. |
 | `secretFiles.existingSecret` | `""` | Secret mounted at `/secrets`. |
+| `secretFiles.serviceAccountTokens` | `[]` | Projected service account tokens (`name`, `audience`, optional `expirationSeconds`) at `/secrets/tokens/<name>`, for keyless [OAuth2](https://mschultheis.github.io/ezDash/sources/oauth2/). |
 | `persistence.enabled` | `true` | Persistent config volume. |
 | `persistence.existingClaim` | `""` | Use an existing PVC. |
 | `persistence.storageClass` | `""` | Storage class; `-` for none. |

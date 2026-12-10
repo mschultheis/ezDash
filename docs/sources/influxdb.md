@@ -15,8 +15,10 @@ sources:
 ```
 
 Instead of `token` you can set `basic_auth` (`user` and `password`, each a
-literal or a secret reference); the two cannot be combined, and `basic_auth`
-cannot be combined with an `Authorization` header. The fields `method`,
+literal or a secret reference) or an [`oauth2`](http.md#oauth2-workload-identity)
+block (a bearer token from your identity provider, for an InfluxDB behind an
+SSO proxy); only one of the three, and none of them with an `Authorization`
+header. The fields `method`,
 `body`, `format`, `insecure_tls`, `command`, `args` and `env` are not allowed
 for this type.
 
@@ -56,6 +58,7 @@ series:
 ## Templates
 
 Template sources accept `database` (only for `influxdb`) next to `url`,
-`token` and `basic_auth`. A secret param may be used in `token` and
-`basic_auth` under the usual rules for secret destinations, but not in
+`token`, `basic_auth` and `oauth2`. A secret param may be used in `token`,
+`basic_auth` and the `oauth2` credentials under the usual rules for secret
+destinations, but not in
 `database`. See [Widget templates](../widget-templates.md).

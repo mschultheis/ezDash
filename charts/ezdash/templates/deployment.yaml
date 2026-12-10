@@ -166,7 +166,7 @@ spec:
             - name: data
               mountPath: /data
             {{- end }}
-            {{- if .Values.secretFiles.existingSecret }}
+            {{- if or .Values.secretFiles.existingSecret .Values.secretFiles.serviceAccountTokens }}
             - name: secret-files
               mountPath: /secrets
               readOnly: true
@@ -198,10 +198,22 @@ spec:
           persistentVolumeClaim:
             claimName: {{ include "ezdash.dataClaimName" . }}
         {{- end }}
-        {{- if .Values.secretFiles.existingSecret }}
+        {{- if or .Values.secretFiles.existingSecret .Values.secretFiles.serviceAccountTokens }}
+        # One projected volume, so the Secret's keys and the service account
+        # tokens (tokens/<name>) all live below /secrets.
         - name: secret-files
-          secret:
-            secretName: {{ .Values.secretFiles.existingSecret }}
+          projected:
+            sources:
+              {{- with .Values.secretFiles.existingSecret }}
+              - secret:
+                  name: {{ . }}
+              {{- end }}
+              {{- range .Values.secretFiles.serviceAccountTokens }}
+              - serviceAccountToken:
+                  path: tokens/{{ .name }}
+                  audience: {{ .audience | quote }}
+                  expirationSeconds: {{ .expirationSeconds | default 3600 }}
+              {{- end }}
         {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}

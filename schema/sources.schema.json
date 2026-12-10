@@ -152,6 +152,105 @@
               "type": "string",
               "x-ezdash-label": "Method"
             },
+            "oauth2": {
+              "additionalProperties": false,
+              "properties": {
+                "allow_http": {
+                  "type": "boolean",
+                  "x-ezdash-label": "Allow http token endpoint"
+                },
+                "assertion": {
+                  "type": "string",
+                  "x-ezdash-label": "Assertion (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "audience": {
+                  "type": "string",
+                  "x-ezdash-label": "Audience"
+                },
+                "client_assertion": {
+                  "type": "string",
+                  "x-ezdash-label": "Client assertion (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "client_auth": {
+                  "enum": [
+                    "basic",
+                    "post",
+                    "jwt",
+                    "none"
+                  ],
+                  "type": "string",
+                  "x-ezdash-label": "Client authentication"
+                },
+                "client_id": {
+                  "type": "string",
+                  "x-ezdash-label": "Client ID"
+                },
+                "client_secret": {
+                  "type": "string",
+                  "x-ezdash-label": "Client secret (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "grant": {
+                  "enum": [
+                    "client_credentials",
+                    "token_exchange",
+                    "jwt_bearer",
+                    "urn:ietf:params:oauth:grant-type:token-exchange",
+                    "urn:ietf:params:oauth:grant-type:jwt-bearer"
+                  ],
+                  "type": "string",
+                  "x-ezdash-label": "Grant"
+                },
+                "insecure_tls": {
+                  "type": "boolean",
+                  "x-ezdash-label": "Skip TLS verification (token endpoint)"
+                },
+                "params": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "x-ezdash-label": "Extra token request parameters"
+                },
+                "requested_token_type": {
+                  "type": "string",
+                  "x-ezdash-label": "Requested token type"
+                },
+                "resource": {
+                  "type": "string",
+                  "x-ezdash-label": "Resource"
+                },
+                "scope": {
+                  "type": "string",
+                  "x-ezdash-label": "Scope"
+                },
+                "subject_token": {
+                  "type": "string",
+                  "x-ezdash-label": "Subject token (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "subject_token_type": {
+                  "type": "string",
+                  "x-ezdash-label": "Subject token type"
+                },
+                "token_url": {
+                  "type": "string",
+                  "x-ezdash-label": "Token endpoint URL"
+                },
+                "ttl": {
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+                  "type": "string",
+                  "x-ezdash-label": "Token lifetime"
+                }
+              },
+              "required": [
+                "token_url"
+              ],
+              "type": "object",
+              "x-ezdash-label": "OAuth2 / workload identity"
+            },
             "timeout": {
               "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
               "type": "string",
@@ -205,6 +304,105 @@
               "type": "object",
               "x-ezdash-label": "Headers",
               "x-ezdash-secret-keys": "(?i)authorization|token|key|secret|pass|cookie|auth"
+            },
+            "oauth2": {
+              "additionalProperties": false,
+              "properties": {
+                "allow_http": {
+                  "type": "boolean",
+                  "x-ezdash-label": "Allow http token endpoint"
+                },
+                "assertion": {
+                  "type": "string",
+                  "x-ezdash-label": "Assertion (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "audience": {
+                  "type": "string",
+                  "x-ezdash-label": "Audience"
+                },
+                "client_assertion": {
+                  "type": "string",
+                  "x-ezdash-label": "Client assertion (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "client_auth": {
+                  "enum": [
+                    "basic",
+                    "post",
+                    "jwt",
+                    "none"
+                  ],
+                  "type": "string",
+                  "x-ezdash-label": "Client authentication"
+                },
+                "client_id": {
+                  "type": "string",
+                  "x-ezdash-label": "Client ID"
+                },
+                "client_secret": {
+                  "type": "string",
+                  "x-ezdash-label": "Client secret (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "grant": {
+                  "enum": [
+                    "client_credentials",
+                    "token_exchange",
+                    "jwt_bearer",
+                    "urn:ietf:params:oauth:grant-type:token-exchange",
+                    "urn:ietf:params:oauth:grant-type:jwt-bearer"
+                  ],
+                  "type": "string",
+                  "x-ezdash-label": "Grant"
+                },
+                "insecure_tls": {
+                  "type": "boolean",
+                  "x-ezdash-label": "Skip TLS verification (token endpoint)"
+                },
+                "params": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "x-ezdash-label": "Extra token request parameters"
+                },
+                "requested_token_type": {
+                  "type": "string",
+                  "x-ezdash-label": "Requested token type"
+                },
+                "resource": {
+                  "type": "string",
+                  "x-ezdash-label": "Resource"
+                },
+                "scope": {
+                  "type": "string",
+                  "x-ezdash-label": "Scope"
+                },
+                "subject_token": {
+                  "type": "string",
+                  "x-ezdash-label": "Subject token (secret reference)",
+                  "x-ezdash-secret": true
+                },
+                "subject_token_type": {
+                  "type": "string",
+                  "x-ezdash-label": "Subject token type"
+                },
+                "token_url": {
+                  "type": "string",
+                  "x-ezdash-label": "Token endpoint URL"
+                },
+                "ttl": {
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+                  "type": "string",
+                  "x-ezdash-label": "Token lifetime"
+                }
+              },
+              "required": [
+                "token_url"
+              ],
+              "type": "object",
+              "x-ezdash-label": "OAuth2 / workload identity"
             },
             "timeout": {
               "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",

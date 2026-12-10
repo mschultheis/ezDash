@@ -106,7 +106,7 @@ var DefaultHints = map[string]string{
 	ClassRedirect:    "The URL is probably incomplete or uses http instead of https (redirects are never followed).",
 	ClassAuth:        "Check the secret; see the integration's token setup.",
 	ClassForbidden:   "The token lacks a permission; see the integration's required permissions.",
-	ClassLogin:       "Check user and password; the login path may differ in this service version.",
+	ClassLogin:       "Check the credentials (user and password, or the OAuth2 client and token endpoint); the login path may differ in this service version.",
 	ClassNotFound:    "The service version may not have this endpoint.",
 	ClassFormat:      "The URL points to a web UI or a login page, not the API.",
 	ClassNoValue:     "The service may have changed its API, or the object does not exist.",

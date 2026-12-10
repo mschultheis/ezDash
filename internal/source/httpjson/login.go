@@ -415,6 +415,9 @@ func (c *Client) loginAnswer(status int, data []byte, rel string) (string, error
 // (best effort, short timeout), and waits for pending logouts. The client
 // does not log in again afterwards.
 func (c *Client) Close() error {
+	if c.oauth != nil {
+		c.oauth.Close()
+	}
 	if c.login == nil {
 		return nil
 	}

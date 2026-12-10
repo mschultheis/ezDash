@@ -169,6 +169,7 @@ func httpSource() obj {
 		"format":       obj{"type": "string", "enum": []any{"json", "prometheus"}, "x-ezdash-label": "Response format"},
 		"basic_auth":   basicAuth(true),
 		"login":        login(duration("Session lifetime")),
+		"oauth2":       oauth2(true, duration("Token lifetime")),
 	}, "url")
 }
 
@@ -232,6 +233,55 @@ func login(ttl obj) obj {
 	}
 }
 
+// oauth2 is the oauth2 block of an http or influxdb source; ttl is its
+// schema (a duration in sources.yaml, any string in templates). In
+// sources.yaml the credential fields take only secret references (secret);
+// in templates they are {{params}}.
+func oauth2(secret bool, ttl obj) obj {
+	cred := func(label string) obj {
+		if secret {
+			return obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": label + " (secret reference)"}
+		}
+		return str(label)
+	}
+	grant := obj{"type": "string", "x-ezdash-label": "Grant",
+		"enum": []any{"client_credentials", "token_exchange", "jwt_bearer",
+			"urn:ietf:params:oauth:grant-type:token-exchange", "urn:ietf:params:oauth:grant-type:jwt-bearer"}}
+	clientAuth := obj{"type": "string", "enum": []any{"basic", "post", "jwt", "none"}, "x-ezdash-label": "Client authentication"}
+	if !secret {
+		grant, clientAuth = str("Grant"), str("Client authentication")
+	}
+	return obj{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required":             []any{"token_url"},
+		"x-ezdash-label":       "OAuth2 / workload identity",
+		"properties": obj{
+			"token_url":            str("Token endpoint URL"),
+			"grant":                grant,
+			"client_id":            str("Client ID"),
+			"client_auth":          clientAuth,
+			"client_secret":        cred("Client secret"),
+			"client_assertion":     cred("Client assertion"),
+			"subject_token":        cred("Subject token"),
+			"subject_token_type":   str("Subject token type"),
+			"requested_token_type": str("Requested token type"),
+			"assertion":            cred("Assertion"),
+			"scope":                str("Scope"),
+			"audience":             str("Audience"),
+			"resource":             str("Resource"),
+			"params": obj{
+				"type":                 "object",
+				"additionalProperties": obj{"type": "string"},
+				"x-ezdash-label":       "Extra token request parameters",
+			},
+			"ttl":          ttl,
+			"insecure_tls": obj{"type": "boolean", "x-ezdash-label": "Skip TLS verification (token endpoint)"},
+			"allow_http":   obj{"type": "boolean", "x-ezdash-label": "Allow http token endpoint"},
+		},
+	}
+}
+
 // scriptSource is read-only in the editor: scripts run on the server, so
 // they are only configured by hand.
 func scriptSource() obj {
@@ -260,6 +310,7 @@ func influxSource() obj {
 		"database":   str("Database"),
 		"token":      obj{"type": "string", "x-ezdash-secret": true, "x-ezdash-label": "API token (secret reference)"},
 		"basic_auth": basicAuth(true),
+		"oauth2":     oauth2(true, duration("Token lifetime")),
 	}, "url")
 }
 
@@ -567,6 +618,8 @@ func templateFile() obj {
 			"format":       str("Response format"),
 			"basic_auth":   basicAuth(false),
 			"login":        login(str("Session lifetime")),
+			// http and influxdb.
+			"oauth2": oauth2(false, str("Token lifetime")),
 			// influxdb only.
 			"database": str("Database"),
 		},
