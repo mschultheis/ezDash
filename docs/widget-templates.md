@@ -225,9 +225,10 @@ inside the braces is ignored. Inserted values are not scanned again. Using a nam
 that is not a declared param is an error. Placeholders do not work in `widget`,
 `sparkline`, numbers (`decimals`, `warn`, `crit`, `max`) or booleans (`insecure_tls`).
 
-A source header whose value uses a param that is empty (an unset optional
-param, e.g. `Authorization: "Bearer {{token}}"`) is left out of the source, and
-sources never send a header whose final value is empty.
+A source header or `login.headers` entry whose value uses a param that is
+empty (an unset optional param, e.g. `Authorization: "Bearer {{token}}"`) is
+left out of the source, and sources never send a header (login headers
+included) whose final value is empty.
 
 ## Overrides
 

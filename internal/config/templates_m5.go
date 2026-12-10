@@ -226,8 +226,9 @@ func loginFields(pre string, l *rawLogin) []tplField {
 	return fields
 }
 
-// substLogin applies sub to every string of a login block.
-func substLogin(l *rawLogin, sub func(string) string) *rawLogin {
+// substLogin applies sub to every string of a login block. A header whose
+// value uses an empty param is left out, as for source headers.
+func substLogin(l *rawLogin, sub func(string) string, vals map[string]string) *rawLogin {
 	if l == nil {
 		return nil
 	}
@@ -236,6 +237,9 @@ func substLogin(l *rawLogin, sub func(string) string) *rawLogin {
 	if l.Headers != nil {
 		out.Headers = make(map[string]string, len(l.Headers))
 		for h, v := range l.Headers {
+			if emptyParamRef(v, vals) {
+				continue
+			}
 			out.Headers[h] = sub(v)
 		}
 	}

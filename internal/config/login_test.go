@@ -164,3 +164,25 @@ func TestLoginChangesImplicitSourceName(t *testing.T) {
 	testutil.Require(t, plain != a && a != b, "login must be part of the source name hash")
 	testutil.Eq(t, name(""), plain)
 }
+
+// m2: a login header whose value uses an empty param is left out, as for
+// source headers.
+func TestLoginHeaderWithEmptyParamOmitted(t *testing.T) {
+	tpl := "params:\n  url: { required: true }\n  tenant: {}\n" +
+		"sources:\n  s: { type: http, url: \"{{url}}\", login: { path: /a, headers: { X-Tenant: \"t-{{tenant}}\", X-Fixed: f }, " +
+		"session: \"$.sid\", send_as: { header: X } } }\n" + m5Tile
+	for params, want := range map[string]map[string]string{
+		`url: "http://pihole"`:              {"X-Fixed": "f"},
+		`url: "http://pihole", tenant: "a"`: {"X-Fixed": "f", "X-Tenant": "t-a"},
+	} {
+		c, err := m5Load(t, tpl, params)
+		testutil.Require(t, err == nil, err)
+		var got map[string]string
+		for n, s := range c.Sources {
+			if strings.HasPrefix(n, "tpl:") {
+				got = s.Login.Headers
+			}
+		}
+		testutil.Eq(t, got, want)
+	}
+}

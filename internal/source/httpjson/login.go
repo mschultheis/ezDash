@@ -79,9 +79,14 @@ func newLogin(lo *config.LoginOptions, r secrets.Resolver) (*login, []string, er
 	}
 	redact := append(secretValues(lo.Path, r), secretValues(lo.Body, r)...)
 	for k, v := range lo.Headers {
-		if l.headers[k], err = r.Expand(v); err != nil {
+		ev, err := r.Expand(v)
+		if err != nil {
 			return nil, nil, fmt.Errorf("login.headers.%s: %w", k, err)
 		}
+		if strings.TrimSpace(ev) == "" {
+			continue // an empty header (unset optional secret) is not sent
+		}
+		l.headers[k] = ev
 		redact = append(redact, secretValues(v, r)...)
 	}
 	return l, redact, nil

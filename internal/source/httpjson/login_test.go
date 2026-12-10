@@ -559,3 +559,12 @@ func TestLoginBodyEscaping(t *testing.T) {
 	testutil.Eq(t, got[len(got)-1], "text/xml|<pw>"+trickyPW+"</pw>")
 	mu.Unlock()
 }
+
+// m2: a login header whose value expands to nothing is not sent.
+func TestLoginEmptyHeaderNotSent(t *testing.T) {
+	lo := piholeLogin()
+	lo.Headers = map[string]string{"Content-Type": "application/json", "X-Opt": "${EZDASH_SECRET_EMPTY}"}
+	l, _, err := newLogin(lo, resolver(map[string]string{"EZDASH_SECRET_EMPTY": "", "EZDASH_SECRET_PW": loginPW}))
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, l.headers, map[string]string{"Content-Type": "application/json"})
+}

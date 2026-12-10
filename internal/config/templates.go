@@ -312,7 +312,7 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 		if ts.BasicAuth != nil {
 			s.BasicAuth = &BasicAuth{User: sub(ts.BasicAuth.User), Password: sub(ts.BasicAuth.Password)}
 		}
-		s.Login = substLogin(ts.Login, sub)
+		s.Login = substLogin(ts.Login, sub, vals)
 		if ts.Headers != nil {
 			s.Headers = make(map[string]string, len(ts.Headers))
 			for h, v := range ts.Headers {

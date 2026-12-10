@@ -6,7 +6,7 @@ Fetches a JSON document over HTTP and selects values from it with the [JSON path
 sources:
   - name: argocd
     type: http
-    url: https://argocd.example.lan/api/v1
+    url: https://argocd.home.example/api/v1
     headers:
       Authorization: "Bearer ${EZDASH_SECRET_ARGOCD}"
     timeout: 5s
@@ -45,13 +45,13 @@ $.monitor_status[?(@.labels.monitor_name == "web")].value
 sources:
   opn:
     type: http
-    url: https://opnsense.example.lan
+    url: https://opnsense.home.example
     basic_auth:
       user: ${EZDASH_SECRET_OPN_KEY}
       password: ${EZDASH_SECRET_OPN_SECRET}
 ```
 
-`basic_auth` sends an `Authorization: Basic ...` header. `user` and `password` may be literals or secret references. `user` may be empty (for example Uptime Kuma takes the API key as the password); at least one of the two must be set. Both values are redacted from errors and logs. It is allowed only on `type: http` and cannot be combined with an `Authorization` header (any case). In a [widget template](../widget-templates.md) the same block works with params, and secret params in it follow [Where secrets may go](../widget-templates.md#where-secrets-may-go).
+`basic_auth` sends an `Authorization: Basic ...` header. `user` and `password` may be literals or secret references. `user` may be empty (for example Uptime Kuma takes the API key as the password); at least one of the two must be set. Both values are redacted from errors and logs. It is allowed on `type: http` and `type: influxdb` (see [InfluxDB](influxdb.md)) and cannot be combined with an `Authorization` header (any case). In a [widget template](../widget-templates.md) the same block works with params, and secret params in it follow [Where secrets may go](../widget-templates.md#where-secrets-may-go).
 
 ## Session login
 
@@ -61,7 +61,7 @@ Some services exchange a password for a session id (Pi-hole v6, Synology DSM). T
 sources:
   pihole:
     type: http
-    url: https://pihole.example.lan
+    url: https://pihole.home.example
     login:
       path: /api/auth                       # appended to url, like query paths
       method: POST                          # GET or POST, default POST
