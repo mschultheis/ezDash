@@ -22,6 +22,11 @@ const (
 // paramKey is the key prefix (after the label prefix) of template params.
 const paramKey = "param."
 
+// paramForbidden are characters a param value from a label may not hold:
+// templates put params into query strings and JSON paths, and whoever can
+// label a container is less trusted than the dashboard.yaml author.
+const paramForbidden = "'\"\\`\n\r"
+
 // FromLabels reads the discovery labels of one object. ok is false if the
 // object is not enabled for ezDash (and, with homepageCompat, carries no
 // Homepage labels either). defaultHref is the object's own link (e.g. the
@@ -81,6 +86,9 @@ func FromLabels(prefix string, labels map[string]string, ref config.ObjectRef, d
 			}
 			if p == "" {
 				return d, false, fmt.Errorf("%s: missing param name", k)
+			}
+			if strings.ContainsAny(v, paramForbidden) {
+				return d, false, fmt.Errorf("%s: must not contain quotes, backslashes, backticks or line breaks", k)
 			}
 			if d.Params == nil {
 				d.Params = map[string]string{}

@@ -75,6 +75,18 @@ func TestFromLabelsUnknownKey(t *testing.T) {
 	testutil.Require(t, err != nil, "empty param name accepted")
 }
 
+// m1: param values from labels must not carry quotes, backslashes,
+// backticks or newlines (they end up inside template strings and queries).
+func TestFromLabelsParamCharacters(t *testing.T) {
+	for _, v := range []string{"a'b", `a"b`, `a\b`, "a`b", "a\nb", "a\rb"} {
+		_, _, err := FromLabels(DockerPrefix, map[string]string{"ezdash.enable": "true", "ezdash.param.host": v}, ctrRef, "", false)
+		testutil.Require(t, err != nil && strings.Contains(err.Error(), "ezdash.param.host: must not contain quotes, backslashes, backticks or line breaks"), v, ": ", err)
+	}
+	d, ok, err := FromLabels(DockerPrefix, map[string]string{"ezdash.enable": "true", "ezdash.param.host": "nas-1.home.example:9100"}, ctrRef, "", false)
+	testutil.Require(t, err == nil && ok, err)
+	testutil.Eq(t, d.Params["host"], "nas-1.home.example:9100")
+}
+
 func TestFromLabelsCheck(t *testing.T) {
 	cases := []struct {
 		check, href string

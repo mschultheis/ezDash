@@ -79,6 +79,10 @@ the prefix `ezdash.`, Kubernetes `ezdash.io/` (for example
 | `template` | integration name; without it the tile is a `link` tile |
 | `param.<name>` | a template param, for example `ezdash.param.url` |
 
+Param values from labels and annotations must not contain quotes (`'`,
+`"`), backslashes, backticks or line breaks; templates place them in query
+strings and paths. `dashboard.yaml` params have no such limit.
+
 An unknown key or an invalid value (`order: x`) skips the object and is
 reported in the Discovery panel and in the log with the key at fault.
 
@@ -213,9 +217,12 @@ whole poll instead, so the last good tiles stay.
 
 ## Secrets in discovered tiles
 
-Anyone who can annotate an Ingress or start a labelled container must not
-be able to read ezDash's secrets. Discovered tiles therefore follow stricter
-rules than `dashboard.yaml`:
+Anyone who can annotate an Ingress or start a labelled container can make
+the ezDash server request any URL it can reach and show values extracted
+from the answer on the dashboard. Only enable discovery where the authors of
+labels and annotations are trusted. Secrets stay protected: such a person
+must not be able to read ezDash's secrets, so discovered tiles follow
+stricter rules than `dashboard.yaml`:
 
 - A secret param accepts only `${EZDASH_SECRET_<NAME>}` references that are
   listed in `discovery.secrets.allow`. `${file:...}` is never accepted. The
