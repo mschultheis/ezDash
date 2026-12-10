@@ -139,6 +139,13 @@ func TestStatusAndFormat(t *testing.T) {
 	_, err := newClient(t, config.SourceConfig{URL: srv.URL}).Instant(context.Background(), "select 1")
 	var se *source.Error
 	testutil.Require(t, asErr(err, &se) && se.Class == source.ClassAuth, err)
+	// I3: the status wins over a JSON error field, so the auth hint shows.
+	srv = serve(t, 401, `{"error":"authorization failed"}`, &req)
+	_, err = newClient(t, config.SourceConfig{URL: srv.URL}).Instant(context.Background(), "select 1")
+	testutil.Require(t, asErr(err, &se) && se.Class == source.ClassAuth, err)
+	srv = serve(t, 403, `{"error":"insufficient permissions"}`, &req)
+	_, err = newClient(t, config.SourceConfig{URL: srv.URL}).Instant(context.Background(), "select 1")
+	testutil.Require(t, asErr(err, &se) && se.Class == source.ClassForbidden, err)
 	srv = serve(t, 200, `<html>`, &req)
 	_, err = newClient(t, config.SourceConfig{URL: srv.URL}).Instant(context.Background(), "select 1")
 	testutil.Require(t, asErr(err, &se) && se.Class == source.ClassFormat, err)

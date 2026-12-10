@@ -74,6 +74,11 @@ func (c *Client) run(ctx context.Context, q string) (*response, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 401 and 403 first: their JSON "error" text ("authorization failed")
+	// would hide the auth hint.
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		return nil, source.ClassifyStatus(status, u.Path)
+	}
 	var resp response
 	jsonErr := json.Unmarshal(body, &resp)
 	// InfluxDB reports query errors as JSON, usually with HTTP 400.
