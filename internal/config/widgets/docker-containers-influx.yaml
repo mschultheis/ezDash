@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: docker
   docs: https://github.com/influxdata/telegraf/tree/master/plugins/inputs/docker
-  verified: docs
+  service_version: "1.40"
+  verified: live
   family: docker-containers
   backend: influx
   hints:

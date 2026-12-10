@@ -5,7 +5,8 @@ meta:
   category: storage
   icon: paperless-ngx
   docs: https://docs.paperless-ngx.com/api/
-  verified: docs
+  service_version: "3.5"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "The API token was rejected: create it under My Profile > API Auth Token in Paperless-ngx and put it into the token secret."

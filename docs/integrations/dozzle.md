@@ -12,7 +12,7 @@ tile opens Dozzle and shows green while `<url>/healthcheck` answers with a 2xx s
   or the Kubernetes readiness probes, not from this HTTP check (an explicit
   `ezdash.check` label still wins). The HTTP check is the default for tiles
   in `dashboard.yaml` without `check: { docker: ... }`.
-- Verification: `docs`. `GET /healthcheck` returns 200 while Dozzle can reach a Docker host and 500 otherwise, see https://dozzle.dev/guide/healthcheck, checked 2026-12-10.
+- Verification: `live` (`meta.verified`), against Dozzle v11.6.1, 2026-12-10.
 
 ```yaml
 - template: dozzle

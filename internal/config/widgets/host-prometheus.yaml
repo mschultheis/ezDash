@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: prometheus
   docs: https://github.com/prometheus/node_exporter
-  verified: docs
+  service_version: "1.13"
+  verified: live
   family: host
   backend: prometheus
   hints:

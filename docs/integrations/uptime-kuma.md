@@ -14,10 +14,7 @@ Kuma's Prometheus metrics (a `list` tile).
   [Prometheus text format](../sources/http.md#prometheus-text-format)). The
   tile counts the samples of `monitor_status` by value: `1` up, `0` down, `2`
   pending (`3` is maintenance and counted only in the total).
-- Verification: `docs`. Metric names and values come from Uptime Kuma's
-  `server/prometheus.js` and the project wiki
-  (https://github.com/louislam/uptime-kuma/wiki/Prometheus-Integration),
-  checked 2026-12-10. The fixture is written from them, not from an instance.
+- Verification: `live` (`meta.verified`), against Uptime Kuma 2.5.13, 2026-12-10.
 
 ```yaml
 - template: uptime-kuma

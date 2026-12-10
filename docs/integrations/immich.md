@@ -15,11 +15,7 @@ Shows the number of photos and videos and the storage used of an Immich server
 - Requests (all `GET`): `/api/server/statistics` (`photos`, `videos`, `usage`
   in bytes). Servers older than v1.118 used `/api/server-info/statistics`, so
   the template needs a current version.
-- Verification: `source`. The route, the admin and permission requirement
-  (`Permission.ServerStatistics`) and the answer fields come from the Immich
-  server source (`server/src/controllers/server.controller.ts`,
-  `server/src/dtos/server.dto.ts`), checked 2026-12-10. The fixture is written
-  from those sources, not from a server.
+- Verification: `live` (`meta.verified`), against Immich v3.4.2, with an API key that only has `server.statistics`, 2026-12-10.
 
 ```yaml
 - template: immich

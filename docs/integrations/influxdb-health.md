@@ -16,10 +16,7 @@ is the same endpoint. For querying data use the
   `X-Influxdb-Version` header) and no `/health` body. ezDash does not read
   headers, so use a link tile with a check instead:
   `{ id: influx, title: InfluxDB, widget: link, href: "http://influxdb.home.example:8086", check: { http: "http://influxdb.home.example:8086/ping" } }`.
-- Verification: `source`. The response schema is `HealthCheck` in the InfluxDB
-  OpenAPI contract
-  (https://github.com/influxdata/openapi, `contracts/ref/oss.yml`), checked
-  2026-12-10. The fixtures are written from it, not from a server.
+- Verification: `live` (`meta.verified`), against InfluxDB v2.10.3, 2026-12-10.
 
 ```yaml
 - template: influxdb-health

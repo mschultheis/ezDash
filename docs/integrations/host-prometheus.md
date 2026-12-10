@@ -12,9 +12,7 @@ Family `host`, backend `prometheus`. CPU, RAM and 1-minute load of a Linux host 
   - `node_load1{job="node",instance=~"<host>(:[0-9]+)?"}`
 - Sparkline: the tile has `sparkline: true`, so the same queries run as range
   queries for the graph (no separate `series`).
-- Verification: `docs`. Metric names come from the node_exporter cpu, meminfo and loadavg collectors. Checked 2026-12-10. The tests serve fixtures and
-  compare the exact queries sent, including one range query; no live server was
-  queried.
+- Verification: `live` (`meta.verified`), against node_exporter 1.13.1 in Prometheus 3.16.0, 2026-12-10.
 
 ```yaml
 - template: host-prometheus

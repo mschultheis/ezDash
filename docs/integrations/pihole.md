@@ -26,9 +26,7 @@ blocked share and the size of the blocklist of a Pi-hole (a `list` tile).
 - Requests (all `GET`): `/api/dns/blocking` (`blocking`) and
   `/api/stats/summary` (`queries.total`, `queries.blocked`,
   `queries.percent_blocked`, `gravity.domains_being_blocked`).
-- Verification: `docs`. Fields and the auth flow follow the FTL API
-  documentation (https://ftl.pi-hole.net/master/docs/), checked 2026-12-10.
-  The fixtures are written from that spec, not from a running Pi-hole.
+- Verification: `live` (`meta.verified`), against Pi-hole core v6.6, FTL v6.9, 2026-12-10.
 
 ```yaml
 - template: pihole

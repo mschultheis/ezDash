@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: portainer
   docs: https://docs.portainer.io/api/access
-  verified: docs
+  service_version: "2.45"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "The access token was rejected: create one under My account > Access tokens in Portainer and put it into the token secret."

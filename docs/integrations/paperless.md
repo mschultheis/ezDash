@@ -16,10 +16,8 @@ of a Paperless-ngx instance (a `list` tile).
   `/api/documents/?is_in_inbox=true&page_size=1`, `/api/tags/?page_size=1` and
   `/api/correspondents/?page_size=1`; the value is the `count` field of the
   paginated answer.
-- Verification: `docs`. The token header and the paginated `count` follow the
-  Paperless-ngx REST API documentation (https://docs.paperless-ngx.com/api/),
-  checked 2026-12-10. The `is_in_inbox` filter only honours the literal `true` or `false`. The fixtures are written from the documented shapes, not from an
-  instance.
+- The `is_in_inbox` filter only honours the literal `true` or `false`.
+- Verification: `live` (`meta.verified`), against Paperless-ngx 3.5.1, 2026-12-10.
 
 ```yaml
 - template: paperless

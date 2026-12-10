@@ -5,7 +5,8 @@ meta:
   category: monitoring
   icon: influxdb
   docs: https://docs.influxdata.com/influxdb/v2/api/#operation/GetHealth
-  verified: source
+  service_version: "2.10"
+  verified: live
   href: "{{url}}"
   check: { http: "{{url}}/health" }
   hints:

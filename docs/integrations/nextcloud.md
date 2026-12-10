@@ -18,11 +18,11 @@ Nextcloud server, read from the `serverinfo` app (a `list` tile).
   `ocs.data.activeUsers.last24hours`, `ocs.data.nextcloud.system.version`).
   The endpoint throttles failed attempts, so a wrong token locks itself out
   for a while.
-- Verification: `source`. Header handling is taken from the serverinfo app's
-  `ApiController` (token compared with `hash_equals`, admin session as the
-  fallback) and the field names from its README and the Homepage project's
-  Nextcloud widget, checked 2026-12-10. The fixture is written from those
-  sources, not from a server.
+- The user and file counts are not live: serverinfo updates them in its
+  background job (`UpdateStorageStats`), so they lag behind until Nextcloud's
+  cron has run. A user created with occ who had not logged in yet was not
+  counted in the test.
+- Verification: `live` (`meta.verified`), against Nextcloud 35.0.3 with serverinfo 7.0.0, 2026-12-10.
 
 ```yaml
 - template: nextcloud

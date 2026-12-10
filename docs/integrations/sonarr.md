@@ -15,10 +15,7 @@ series and the number of health issues of Sonarr (a `list` tile).
   transferred), `/api/v3/series` (the number of entries; the full series list
   is transferred) and `/api/v3/health` (the number of entries). The health
   value turns to warning at 1.
-- Verification: `docs`. Endpoints, header and paging fields follow the Sonarr
-  API documentation (https://sonarr.tv/docs/api/) and the Homepage project's
-  Sonarr widget, which validates `totalRecords`; checked 2026-12-10. The
-  fixtures are written from those sources, not from a server.
+- Verification: `live` (`meta.verified`), against Sonarr 4.0.20, 2026-12-10.
 
 ```yaml
 - template: sonarr

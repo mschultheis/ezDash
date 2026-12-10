@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: influxdb
   docs: https://github.com/influxdata/telegraf/tree/master/plugins/inputs/system
-  verified: docs
+  service_version: "1.40"
+  verified: live
   family: host
   backend: influx
   hints:

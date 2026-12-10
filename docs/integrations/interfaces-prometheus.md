@@ -13,9 +13,7 @@ Family `interfaces`, backend `prometheus`. Link state, traffic and input errors 
   - `rate(ifInErrors{...}[5m])`
 - Sparkline: the tile has `sparkline: true`, so the same queries run as range
   queries for the graph (no separate `series`).
-- Verification: `docs`. Metric and label names come from the snmp_exporter generator defaults for IF-MIB. Checked 2026-12-10. The tests serve fixtures and
-  compare the exact queries sent, including one range query; no live server was
-  queried.
+- Verification: `live` (`meta.verified`), against snmp_exporter 0.31.0 (if_mib) and Net-SNMP 5.9.5 in Prometheus 3.16.0, 2026-12-10.
 
 ```yaml
 - template: interfaces-prometheus
