@@ -8,11 +8,11 @@ meta:
   verified: docs
   href: "https://login.tailscale.com/admin/machines"
   hints:
-    auth: "Create an API access token (Settings, Keys); it expires after at most 90 days."
-    forbidden: "The token needs the scope devices:core:read."
+    auth: "Create an API access token (Settings, Keys; it expires after at most 90 days) and check the secret."
+    forbidden: "The token lacks access to the devices: an OAuth client access token needs the scope devices:core:read."
 params:
   url:     { required: true, description: "Tailscale API base URL, normally https://api.tailscale.com" }
-  token:   { required: true, secret: true, description: "API access token (scope devices:core:read) as a secret reference" }
+  token:   { required: true, secret: true, description: "API access token (or OAuth access token with scope devices:core:read) as a secret reference" }
   tailnet: { default: "-", description: "tailnet name; - means the default tailnet of the token" }
   title:   { default: "Tailscale", description: tile title }
 sources:

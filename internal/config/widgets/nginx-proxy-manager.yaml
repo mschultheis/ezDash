@@ -1,0 +1,27 @@
+ezdash_template: 1
+description: Version and update status of Nginx Proxy Manager, from its public API endpoints
+meta:
+  name: Nginx Proxy Manager
+  category: infrastructure
+  icon: nginx-proxy-manager
+  docs: https://github.com/NginxProxyManager/nginx-proxy-manager/tree/develop/backend/schema
+  service_version: "2.17"
+  verified: source
+  href: "{{url}}"
+  check: { http: "{{url}}/api/" }
+  hints:
+    not_found: "Use the admin UI URL of Nginx Proxy Manager (port 81 by default); the version check needs 2.13.5 or later."
+params:
+  url:   { required: true, description: "Nginx Proxy Manager admin URL, e.g. http://npm.home.example:81" }
+  title: { default: "Nginx Proxy Manager", description: tile title }
+sources:
+  npm:
+    type: http
+    url: "{{url}}"
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x1
+  values:
+    - { label: Version, source: npm, query: "/api/version/check $.current" }
+    - { label: Update available, source: npm, query: "/api/version/check $.update_available", warn: 0 }

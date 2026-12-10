@@ -1,0 +1,30 @@
+ezdash_template: 1
+description: Nodes, online nodes, users and version of a Headscale control server
+meta:
+  name: Headscale
+  category: network
+  icon: headscale
+  docs: https://headscale.net/stable/ref/api/
+  service_version: "0.29"
+  verified: source
+  hints:
+    auth: "The API key was rejected or has expired (keys last 90 days by default): create one with 'headscale apikeys create' and check the secret."
+    not_found: "Use the Headscale server URL (the server_url, without /api/v1). The version needs Headscale 0.27 or later."
+params:
+  url:     { required: true, description: "Headscale server URL, e.g. https://headscale.home.example" }
+  api_key: { required: true, secret: true, description: "API key (headscale apikeys create) as a secret reference" }
+  title:   { default: "Headscale", description: tile title }
+sources:
+  hs:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{api_key}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Nodes, source: hs, query: "/api/v1/node $.nodes[*] | count", decimals: 0 }
+    - { label: Online, source: hs, query: "/api/v1/node $.nodes[?(@.online == true)] | count", decimals: 0 }
+    - { label: Users, source: hs, query: "/api/v1/user $.users[*] | count", decimals: 0 }
+    - { label: Version, source: hs, query: "/version $.version" }

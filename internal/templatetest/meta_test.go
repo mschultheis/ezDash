@@ -14,8 +14,9 @@ import (
 // opendtu and zigbee2mqtt have no icon with a licence that allows bundling
 // (zigbee2mqtt's is a badge that renders as a blob in the mono mask).
 // speedtest-tracker has only a PNG in homarr-labs/dashboard-icons, and the
-// bundled set is SVG only.
-var noIcon = map[string]bool{"nfsensei": true, "opendtu": true, "zigbee2mqtt": true, "speedtest-tracker": true}
+// bundled set is SVG only. komodo's SVG only wraps an embedded 115 KB raster
+// image, which renders as a blob in the mono mask.
+var noIcon = map[string]bool{"nfsensei": true, "opendtu": true, "zigbee2mqtt": true, "speedtest-tracker": true, "komodo": true}
 
 // TestBuiltinMetaComplete requires name, category, icon, docs and verified on
 // every built-in template.

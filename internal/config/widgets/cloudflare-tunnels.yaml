@@ -1,0 +1,33 @@
+ezdash_template: 1
+description: Healthy, degraded and down Cloudflare Tunnels of an account, from the Cloudflare API
+meta:
+  name: Cloudflare Tunnels (API)
+  category: network
+  icon: cloudflared
+  docs: https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/subresources/cloudflared/methods/list/
+  service_version: "API v4"
+  verified: docs
+  href: "https://one.dash.cloudflare.com/"
+  hints:
+    auth: "The API token was rejected: create a token with the account permission 'Cloudflare One Connector: cloudflared Read' (or 'Cloudflare Tunnel Read') and check the secret."
+    forbidden: "The token lacks the account permission 'Cloudflare One Connector: cloudflared Read' (or 'Cloudflare Tunnel Read') for this account, or the account_id is wrong."
+    not_found: "Use https://api.cloudflare.com as url and check the account_id (dashboard, Account home, Account ID)."
+params:
+  url:        { required: true, description: "Cloudflare API base URL, normally https://api.cloudflare.com" }
+  token:      { required: true, secret: true, description: "API token (account permission Cloudflare One Connector: cloudflared Read) as a secret reference" }
+  account_id: { required: true, description: "Cloudflare account ID" }
+  title:      { default: "Cloudflare Tunnels", description: tile title }
+sources:
+  cf:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Healthy, source: cf, query: '/client/v4/accounts/{{account_id}}/cfd_tunnel?is_deleted=false&per_page=1000 $.result[?(@.status == "healthy")] | count', decimals: 0 }
+    - { label: Degraded, source: cf, query: '/client/v4/accounts/{{account_id}}/cfd_tunnel?is_deleted=false&per_page=1000 $.result[?(@.status == "degraded")] | count', decimals: 0, warn: 0 }
+    - { label: Down, source: cf, query: '/client/v4/accounts/{{account_id}}/cfd_tunnel?is_deleted=false&per_page=1000 $.result[?(@.status == "down")] | count', decimals: 0, crit: 0 }
+    - { label: Tunnels, source: cf, query: '/client/v4/accounts/{{account_id}}/cfd_tunnel?is_deleted=false&per_page=1000 $.result[*] | count', decimals: 0 }
