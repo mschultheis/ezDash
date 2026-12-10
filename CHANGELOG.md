@@ -2,7 +2,54 @@
 
 All notable changes to ezDash are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/).
+[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.1](https://github.com/mschultheis/ezDash/releases/tag/v0.2.1) - 2026-12-10
+
+### Bug fixes
+
+- **version:** Report the plain SemVer version without the tag's v (#8)
+- **devtools:** Bound the fake Netdata allocation explicitly (#9)
+
+### Documentation
+
+- Add the OpenSSF Best Practices badge (#11)
+
+### Build
+
+- **deps:** Bump golang.org/x/crypto from 0.57.0 to 0.60.0 (#1)
+
+### CI
+
+- OpenSSF Scorecard workflow and badge (#10)
+- Pin dependencies, sign release provenance and fuzz weekly (#12)
+
+## [0.2.0](https://github.com/mschultheis/ezDash/releases/tag/v0.2.0) - 2026-12-10
+
+### Features
+
+- Integration catalog with Docker and Kubernetes discovery (#7)
+
+## [0.1.1](https://github.com/mschultheis/ezDash/releases/tag/v0.1.1) - 2026-12-09
+
+### Features
+
+- **deploy:** Helm chart, published as OCI chart on GHCR (#4)
+
+### Documentation
+
+- **integrations:** One page per integration in the docs menu
+- **examples:** Generic demo data in the dev dashboard
+- Screenshots and kiosk GIF with generic demo data
+- **readme:** Lean start page with names, links and health dots
+
+### CI
+
+- Golangci-lint as its own workflow, badge replaces Go Report Card
+- Run the PR title check on pull_request (#3)
+- Upload Go coverage to Codecov (#5)
+- **deps:** Hold TypeScript at 6 until svelte-check supports 7 (#6)
+
 ## [0.1.0](https://github.com/mschultheis/ezDash/releases/tag/v0.1.0) - 2026-12-09
 
 ### Features
@@ -148,6 +195,7 @@ All notable changes to ezDash are listed here. The format follows
 - Publish the docs to GitHub Pages with Zensical
 - **readme:** Badges, AI setup prompt, release image tags and contributing
 - Changelog generated from Conventional Commits
+- Update changelog
 
 ### Build
 
@@ -157,3 +205,4 @@ All notable changes to ezDash are listed here. The format follows
 
 - GitHub Actions for tests, lint, images, releases, CodeQL and secret scans
 - **release:** Build Unix binaries only
+
