@@ -7,7 +7,7 @@ header = """
 
 All notable changes to ezDash are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/).
+[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 """
 body = """
 {% if version %}\
@@ -24,7 +24,7 @@ body = """
 {% endfor %}
 {% endfor %}
 """
-trim = true
+trim = false
 
 [git]
 conventional_commits = true
