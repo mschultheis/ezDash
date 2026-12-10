@@ -34,7 +34,8 @@ Built-in templates:
 | `fritzbox-exporter` | `url` (required), `title`                                                                      | Uptime, WAN in/out, DSL sync      |
 
 Setup details for the service templates (tokens, permissions, examples) are in
-[Integrations](integrations/index.md).
+[Integrations](integrations/index.md). To write one yourself, see
+[Write your own integration](integrations/custom.md).
 
 Your own templates live in `<config dir>/widgets/<name>.yaml`. A file of the
 same name there takes precedence over a built-in template. Template names match

@@ -18,6 +18,11 @@ merged quickly.
   the easiest contributions to review.
   Document each one on its own page `docs/integrations/<template>.md`, list
   it in `docs/integrations/index.md` and add it to `nav` in `mkdocs.yml`.
+  Open an issue with the
+  [integration request](https://github.com/mschultheis/ezDash/issues/new?template=integration-request.yml)
+  form first. The full guide, checklist and the rules for changing an
+  existing integration without breaking users are in
+  [Write your own integration](docs/integrations/custom.md#contribute-an-integration).
 
 ## Development setup
 

@@ -9,6 +9,8 @@ the host of the `url` you give (see
 [Where secrets may go](../widget-templates.md#where-secrets-may-go)). Error texts
 never contain the token, the host or the query string.
 
+Missing your service? [Write your own integration](custom.md) or contribute it.
+
 ## Error classes and hints
 
 Every source error of an `http` source is classified. The tile shows the short

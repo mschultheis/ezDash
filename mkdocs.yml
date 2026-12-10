@@ -72,6 +72,7 @@ nav:
       - History: history.md
   - Integrations:
       - integrations/index.md
+      - Write your own: integrations/custom.md
       - Argo CD: integrations/argocd.md
       - Grafana alerts: integrations/grafana-alerts.md
       - Home Assistant: integrations/home-assistant.md

@@ -272,6 +272,7 @@ All documentation lives in [`docs/`](docs/README.md) and is published at
 | Config files, tiles, widgets, secrets | [Configuration](docs/configuration.md) |
 | Data sources | [Prometheus](docs/sources/prometheus.md), [Zabbix](docs/sources/zabbix.md), [Netdata](docs/sources/netdata.md), [HTTP](docs/sources/http.md), [Script](docs/sources/script.md), [JSONPath](docs/sources/jsonpath.md) |
 | Reusable tiles | [Widget templates](docs/widget-templates.md), [Integrations](docs/integrations/index.md) |
+| Write, use and contribute an integration | [Write your own integration](docs/integrations/custom.md) |
 | Sign-in, roles, editor, rollback | [Authentication and editor](docs/auth-and-editor.md) |
 | Phone, kiosk, look | [Mobile](docs/mobile.md), [Kiosk](docs/kiosk.md), [Theming](docs/theming.md) |
 | History store | [History](docs/history.md) |
