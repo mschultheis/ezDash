@@ -44,7 +44,7 @@ Your own templates are files in the config directory:
 ```text
 <config dir>/
   dashboard.yaml
-  sources.yaml
+  sources.yaml         # must exist, but can be empty: sources: {}
   widgets/
     shelfwatch.yaml      # template name = file name without .yaml
   icons/
@@ -69,7 +69,9 @@ Your own templates are files in the config directory:
   error is logged.
 - Icons: `meta.icon` names the icon of the catalog card. ezDash serves icons
   from `<config dir>/icons/<name>.svg` or `.png` first, then from the bundled
-  set.
+  set, then (unless `icons.remote: false` in `ezdash.yaml`) from the
+  dashboard-icons CDN, which the server fetches and caches. See also
+  [Icon colour](../widget-templates.md#icon-colour).
 
 ## Anatomy of a template
 
@@ -204,7 +206,8 @@ in the container environment, or point at a file with
 `token: ${file:/run/secrets/shelfwatch}`. Give the service token the least
 privilege the service offers (here: a read-only stats scope).
 
-`sources.yaml` needs no entry: the source declared in the template is created
+`sources.yaml` must exist (ezDash refuses to load without it), but it can be
+empty: `sources: {}`. It needs no entry for Shelfwatch: the source declared in the template is created
 automatically (`tpl:shelfwatch:shelf:<hash>`), and ten Shelfwatch tiles for one
 server share it.
 
@@ -316,7 +319,7 @@ your own template and what you see:
 | Mistake | What you see |
 | --- | --- |
 | no `ezdash_template` | `widgets/shelfwatch.yaml: missing ezdash_template (current format version is 1)` |
-| unknown or misspelled key | `yaml: unmarshal errors: line 34: field colour not found in type config.tplBinding` |
+| unknown or misspelled key | `yaml: unmarshal errors: line 34: field colour not found in type config.tplBinding` (the type is `config.tplTile` for a tile key, `config.tplSource` for a source key) |
 | unknown `meta.category` | `meta.category: unknown category "tools"` |
 | unknown error class in `meta.hints` | `meta.hints.authn: unknown error class` |
 | a `${...}` reference in the template | `sources.shelf.headers.Authorization: secret references must come from a param marked secret: true` |
@@ -383,7 +386,10 @@ to an existing one or an extension of one are all welcome.
 - [ ] Icon: only an SVG or PNG whose licence allows redistribution (the bundled
       set is [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons),
       Apache-2.0). Record the source and licence in `LICENSES.md`. No
-      icon is better than an unlicensed one.
+      icon is better than an unlicensed one. Unbundled names still resolve
+      from the dashboard-icons CDN unless `icons.remote: false` is set, so
+      `meta.icon` may name such an icon in your own template; built-ins need
+      a bundled one (`TestBuiltinMetaComplete`).
 - [ ] Docs page `docs/integrations/<name>.md` in the style of the existing
       ones (supported versions, params, authentication and the least-privilege
       token, requests and fields used, verification, a copyable tile), a row in
@@ -418,8 +424,8 @@ their config loading and their tile working:
   template name, not a rewrite of the old one.
 - For a fix, add a fixture and test that fail without it, and update
   `verified`/`service_version` and the docs page.
-- Anything the PR changes in behaviour goes into the PR description and, when
-  users must act, into the commit footer as `BREAKING CHANGE:`.
+- Anything the PR changes in behaviour goes into the PR description and,
+  when users must act, into the commit footer as `BREAKING CHANGE:`.
 
 If a template has a bug, a local file with the same name in `widgets/` is a
 quick workaround while the fix is under review.
