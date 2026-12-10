@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/mschultheis/ezdash/internal/config"
+	"github.com/mschultheis/ezdash/internal/engine"
 	"github.com/mschultheis/ezdash/internal/source"
 	"github.com/mschultheis/ezdash/internal/testutil"
 )
@@ -67,6 +69,13 @@ func fixture(t *testing.T, name string) []byte {
 // promBackend serves the instant and range fixtures of a Prometheus API.
 func promBackend(t *testing.T) (*httptest.Server, *recorder) {
 	t.Helper()
+	return promBackendBy(t, nil)
+}
+
+// promBackendBy is promBackend; an instant query containing a key of by
+// answers with that value instead of the fixture's 42.
+func promBackendBy(t *testing.T, by map[string]float64) (*httptest.Server, *recorder) {
+	t.Helper()
 	rec := &recorder{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var file string
@@ -81,6 +90,12 @@ func promBackend(t *testing.T) (*httptest.Server, *recorder) {
 		}
 		rec.add(r.URL.Path, r.FormValue("query"), r.Header.Get("Authorization"), "")
 		w.Header().Set("Content-Type", "application/json")
+		for k, v := range by {
+			if strings.Contains(r.FormValue("query"), k) && r.URL.Path == "/api/v1/query" {
+				_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1700000000,"` + strconv.FormatFloat(v, 'f', -1, 64) + `"]}]}}`))
+				return
+			}
+		}
 		_, _ = w.Write(fixture(t, file))
 	}))
 	t.Cleanup(srv.Close)
@@ -90,6 +105,13 @@ func promBackend(t *testing.T) (*httptest.Server, *recorder) {
 // influxBackend serves the InfluxDB fixture on /query.
 func influxBackend(t *testing.T) (*httptest.Server, *recorder) {
 	t.Helper()
+	return influxBackendBy(t, nil)
+}
+
+// influxBackendBy is influxBackend; a query containing a key of by answers
+// with that one value instead of the fixture's series.
+func influxBackendBy(t *testing.T, by map[string]float64) (*httptest.Server, *recorder) {
+	t.Helper()
 	rec := &recorder{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/query" {
@@ -98,6 +120,12 @@ func influxBackend(t *testing.T) (*httptest.Server, *recorder) {
 		}
 		rec.add(r.URL.Path, r.FormValue("q"), r.Header.Get("Authorization"), r.FormValue("db"))
 		w.Header().Set("Content-Type", "application/json")
+		for k, v := range by {
+			if strings.Contains(r.FormValue("q"), k) {
+				_, _ = w.Write([]byte(`{"results":[{"series":[{"columns":["time","v"],"values":[[1700000000,` + strconv.FormatFloat(v, 'f', -1, 64) + `]]}]}]}`))
+				return
+			}
+		}
 		_, _ = w.Write(fixture(t, "influx.json"))
 	}))
 	t.Cleanup(srv.Close)
@@ -116,7 +144,7 @@ func zabbixBackend(t *testing.T) (*httptest.Server, *recorder) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		var req struct {
-			Method string `json:"method"`
+			Method string          `json:"method"`
 			Params json.RawMessage `json:"params"` // [] for apiinfo.version
 			ID     int             `json:"id"`
 		}
@@ -380,7 +408,7 @@ func TestInterfacesZabbix(t *testing.T) {
 	srv, rec := zabbixBackend(t)
 	tile := "template: interfaces-zabbix\nparams:\n  url: " + srv.URL + "\n  token: \"${" + tokenName + "}\"\n  host: nas01\n  interface: eth0\n"
 	tl, srcs := load(t, tile, map[string]string{tokenName: goodToken})
-	eqMap(t, values(t, tl, srcs), map[string]string{"Link": "1", "In": "8000000", "Out": "2000000", "Errors": "0.5"})
+	eqMap(t, values(t, tl, srcs), map[string]string{"Link": "6", "In": "8000000", "Out": "2000000", "Errors": "0.5"})
 	wantQueries(t, rec.queries(),
 		`nas01:vfs.file.contents["/sys/class/net/eth0/operstate"]`,
 		`nas01:net.if.in["eth0"]`,
@@ -495,5 +523,57 @@ func TestFamilyParamsConsistent(t *testing.T) {
 			found = found || ti.Name == name
 		}
 		testutil.Require(t, found, "exception for unknown template", name)
+	}
+}
+
+// statusOf returns the engine status of the value labelled label of tile tl
+// when the source answered v: it applies the template's warn, crit and below
+// to v exactly as the engine does.
+func statusOf(t *testing.T, tl config.Tile, label string, v float64) string {
+	t.Helper()
+	for _, b := range tl.Values {
+		if b.Label == label {
+			return engine.ValueStatus(b, &v)
+		}
+	}
+	t.Fatalf("tile %q has no value %q", tl.Title, label)
+	return ""
+}
+
+func TestHostPrometheusDistinctValues(t *testing.T) {
+	srv, _ := promBackendBy(t, map[string]float64{"node_cpu_seconds_total": 11, "node_memory_MemAvailable_bytes": 22, "node_load1": 33})
+	tl, srcs := promTile(t, "host-prometheus", srv.URL, "  host: nas01\n", nil)
+	eqMap(t, values(t, tl, srcs), map[string]string{"CPU": "11", "RAM": "22", "Load": "33"})
+}
+
+func TestHostInfluxDistinctValues(t *testing.T) {
+	srv, _ := influxBackendBy(t, map[string]float64{`"cpu"`: 11, `"mem"`: 22, `"system"`: 33})
+	tl, srcs := load(t, "template: host-influx\nparams:\n  url: "+srv.URL+"\n  host: nas01\n", nil)
+	eqMap(t, values(t, tl, srcs), map[string]string{"CPU": "11", "RAM": "22", "Load": "33"})
+}
+
+func TestInterfaceLinkThresholds(t *testing.T) {
+	// Prometheus ifOperStatus: 1 up, 2 down.
+	for v, want := range map[float64]string{1: "ok", 2: "error"} {
+		srv, _ := promBackendBy(t, map[string]float64{"ifOperStatus": v})
+		tl, srcs := promTile(t, "interfaces-prometheus", srv.URL, "  host: 192.0.2.10\n  interface: eth0\n", nil)
+		got := values(t, tl, srcs)["Link"]
+		testutil.Eq(t, got, strconv.FormatFloat(v, 'f', -1, 64))
+		testutil.Eq(t, statusOf(t, tl, "Link", v), want)
+	}
+	// Zabbix operstate: 6 up, 2 down, 0 unknown.
+	tl, _ := load(t, "template: interfaces-zabbix\nparams:\n  url: http://zbx.home.example\n  token: \"${"+tokenName+"}\"\n  host: nas01\n  interface: eth0\n",
+		map[string]string{tokenName: goodToken})
+	for v, want := range map[float64]string{6: "ok", 2: "error", 0: "error"} {
+		testutil.Eq(t, statusOf(t, tl, "Link", v), want)
+	}
+}
+
+func TestArrHealthIssuesThreshold(t *testing.T) {
+	for _, tpl := range []string{"sonarr", "radarr"} {
+		tl, _ := load(t, "template: "+tpl+"\nparams:\n  url: http://arr.home.example\n  api_key: \"${"+tokenName+"}\"\n",
+			map[string]string{tokenName: goodToken})
+		testutil.Eq(t, statusOf(t, tl, "Health issues", 0), "ok")
+		testutil.Eq(t, statusOf(t, tl, "Health issues", 1), "warn")
 	}
 }

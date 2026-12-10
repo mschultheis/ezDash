@@ -29,7 +29,7 @@ tile:
   size: 2x2
   sparkline: true
   values:
-    - { label: Link, source: prom, query: 'ifOperStatus{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}', decimals: 0, crit: 2 }
+    - { label: Link, source: prom, query: 'ifOperStatus{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}', decimals: 0, crit: 1 }
     - { label: In, source: prom, query: 'rate(ifHCInOctets{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}[5m]) * 8', unit: "bit/s", decimals: 1 }
     - { label: Out, source: prom, query: 'rate(ifHCOutOctets{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}[5m]) * 8', unit: "bit/s", decimals: 1 }
     - { label: Errors, source: prom, query: 'rate(ifInErrors{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",ifName="{{interface}}"}[5m])', decimals: 2, warn: 0.01 }

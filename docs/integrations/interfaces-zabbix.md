@@ -6,7 +6,7 @@ Family `interfaces`, backend `zabbix`. Link state, traffic and input errors of o
 
 - Params: `url` (required), `token` (required, secret API token), `host` (required, technical host name), `interface` (required, the discovered name, e.g. `eth0`), `title`.
 - Needs the template "Linux by Zabbix agent" (network interface discovery). Items are read through the [`zabbix` source](../sources/zabbix.md); the token needs read access to the host group.
-- The link state item must be numeric; the template maps `operstate` to the `ifOperStatus` numbers (1 = up). If your Zabbix version keeps it as text, the tile shows an error for that value only.
+- Link is the `operstate` item, which the template preprocesses to numbers (unknown 0, notpresent 1, down 2, lowerlayerdown 3, testing 4, dormant 5, up 6, as in the Zabbix 7.0 template). The value turns red when it is below 6 (`below: true`, `crit: 6`). Zabbix before 6.0 or a custom template may keep it as text; the tile then shows an error for that value only.
 - Queries (sent as they are; `$timeFilter` and `$interval` are filled by ezDash):
   - `<host>:vfs.file.contents["/sys/class/net/<interface>/operstate"]`
   - `<host>:net.if.in["<interface>"]`

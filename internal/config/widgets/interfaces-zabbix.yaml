@@ -26,7 +26,7 @@ tile:
   size: 2x2
   sparkline: true
   values:
-    - { label: Link, source: zbx, query: '{{host}}:vfs.file.contents["/sys/class/net/{{interface}}/operstate"]', decimals: 0, crit: 2 }
+    - { label: Link, source: zbx, query: '{{host}}:vfs.file.contents["/sys/class/net/{{interface}}/operstate"]', decimals: 0, below: true, crit: 6 }
     - { label: In, source: zbx, query: '{{host}}:net.if.in["{{interface}}"]', unit: "bit/s", decimals: 1 }
     - { label: Out, source: zbx, query: '{{host}}:net.if.out["{{interface}}"]', unit: "bit/s", decimals: 1 }
     - { label: Errors, source: zbx, query: '{{host}}:net.if.in["{{interface}}",errors]', decimals: 2, warn: 0.01 }

@@ -2,7 +2,7 @@
   {"host":"nas01","itemid":"101","name":"CPU utilization","key_":"system.cpu.util","value_type":"0","units":"%","lastvalue":"12.5","lastclock":"1700000100"},
   {"host":"nas01","itemid":"102","name":"Memory utilization","key_":"vm.memory.utilization","value_type":"0","units":"%","lastvalue":"48.25","lastclock":"1700000100"},
   {"host":"nas01","itemid":"103","name":"Load average (1m avg)","key_":"system.cpu.load[all,avg1]","value_type":"0","units":"","lastvalue":"0.75","lastclock":"1700000100"},
-  {"host":"nas01","itemid":"201","name":"Interface eth0: Operational status","key_":"vfs.file.contents[\"/sys/class/net/eth0/operstate\"]","value_type":"3","units":"","lastvalue":"1","lastclock":"1700000100"},
+  {"host":"nas01","itemid":"201","name":"Interface eth0: Operational status","key_":"vfs.file.contents[\"/sys/class/net/eth0/operstate\"]","value_type":"3","units":"","lastvalue":"6","lastclock":"1700000100"},
   {"host":"nas01","itemid":"202","name":"Interface eth0: Bits received","key_":"net.if.in[\"eth0\"]","value_type":"3","units":"bps","lastvalue":"8000000","lastclock":"1700000100"},
   {"host":"nas01","itemid":"203","name":"Interface eth0: Bits sent","key_":"net.if.out[\"eth0\"]","value_type":"3","units":"bps","lastvalue":"2000000","lastclock":"1700000100"},
   {"host":"nas01","itemid":"204","name":"Interface eth0: Inbound packets with errors","key_":"net.if.in[\"eth0\",errors]","value_type":"0","units":"pps","lastvalue":"0.5","lastclock":"1700000100"}

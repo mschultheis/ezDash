@@ -5,7 +5,7 @@ Template: `interfaces-prometheus` · [All integrations](index.md) · [Family `in
 Family `interfaces`, backend `prometheus`. Link state, traffic and input errors of one network interface of a device scraped by [snmp_exporter](https://github.com/prometheus/snmp_exporter) with the `if_mib` module (a `list` tile with sparkline).
 
 - Params: `url` (required), `host` (required, the `instance` label without the port, e.g. `192.0.2.10`), `interface` (required, the `ifName` label), `job` (default `snmp`), `token` (optional, secret; sent as `Authorization: Bearer <token>`), `title`.
-- Link is `ifOperStatus` (1 = up, 2 = down); the tile turns red from 2.
+- Link is `ifOperStatus` (1 = up, 2 = down, 7 = lowerLayerDown); the value turns red when it is above 1 (`crit: 1`).
 - Queries (sent as they are; `$timeFilter` and `$interval` are filled by ezDash):
   - `ifOperStatus{job="snmp",instance=~"<host>(:[0-9]+)?",ifName="<interface>"}`
   - `rate(ifHCInOctets{...}[5m]) * 8`
