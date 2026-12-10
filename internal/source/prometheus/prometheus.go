@@ -111,7 +111,8 @@ func (c *Client) redact(err error) error {
 func (c *Client) transportErr(err error) error {
 	short := "prometheus: " + netdesc.Describe(err)
 	c.logMu.Lock()
-	if short != c.lastLog {
+	// A canceled request (viewer gone, config reload) is not a failure.
+	if short != c.lastLog && !errors.Is(err, context.Canceled) {
 		c.lastLog = short
 		slog.Warn("source request failed", "source", c.name, "err", c.redact(err).Error())
 	}

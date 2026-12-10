@@ -176,7 +176,8 @@ func (c *Client) transportErr(err error) error {
 	e.Msg = c.Kind + ": " + e.Msg
 	short := e.Msg
 	c.logMu.Lock()
-	if short != c.lastLog {
+	// A canceled request (viewer gone, config reload) is not a failure.
+	if short != c.lastLog && !errors.Is(err, context.Canceled) {
 		c.lastLog = short
 		slog.Warn("source request failed", "source", c.Name, "err", c.Redact(err).Error())
 	}
