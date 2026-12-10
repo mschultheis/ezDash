@@ -21,6 +21,7 @@
   <a href="https://codecov.io/gh/mschultheis/ezDash"><img src="https://codecov.io/gh/mschultheis/ezDash/branch/main/graph/badge.svg" alt="Coverage"></a>
   <a href="https://github.com/mschultheis/ezDash/actions/workflows/lint.yml"><img src="https://github.com/mschultheis/ezDash/actions/workflows/lint.yml/badge.svg?branch=main" alt="golangci-lint"></a>
   <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&amp;logoColor=white" alt="Svelte 5"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/mschultheis/ezDash"><img src="https://api.scorecard.dev/projects/github.com/mschultheis/ezDash/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://www.conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?logo=conventionalcommits&amp;logoColor=white" alt="Conventional Commits"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/mschultheis/ezDash?color=blue" alt="License: Apache 2.0"></a>
 </p>
