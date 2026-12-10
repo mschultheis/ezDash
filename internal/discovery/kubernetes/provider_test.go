@@ -6,9 +6,11 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -322,18 +324,61 @@ func mustObject(t *testing.T, s string) object {
 	return o
 }
 
+// I2: answers that say nothing about the kind (401, 429, 5xx) fail the
+// poll, so the manager keeps the last snapshot instead of dropping tiles.
+func TestTransientStatusFailsPoll(t *testing.T) {
+	for _, code := range []int{http.StatusUnauthorized, http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusServiceUnavailable} {
+		f := newFakeAPI(t, "tok")
+		f.status["/api/v1/services"] = code
+		tiles, issues, err := f.provider(func() string { return "tok" }, allKinds(), false).List(context.Background())
+		if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("HTTP %d", code)) || tiles != nil || issues != nil {
+			t.Errorf("%d: err=%v tiles=%d issues=%v", code, err, len(tiles), issues)
+		}
+	}
+	// 401 knows its fix.
+	f := newFakeAPI(t, "tok")
+	f.status["/api/v1/services"] = http.StatusUnauthorized
+	_, _, err := f.provider(func() string { return "tok" }, allKinds(), false).List(context.Background())
+	if hint := discovery.ErrorHint(err); !strings.Contains(hint, "token") {
+		t.Errorf("401 hint = %q", hint)
+	}
+}
+
+// I2: other refusals stay kind-level issues.
 func TestGenericStatusIsIssue(t *testing.T) {
 	f := newFakeAPI(t, "tok")
-	f.status["/api/v1/services"] = http.StatusInternalServerError
+	f.status["/api/v1/services"] = http.StatusBadRequest
 	_, issues, err := f.provider(func() string { return "tok" }, allKinds(), false).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	var found bool
 	for _, is := range issues {
-		found = found || is.Error == "kind service: HTTP 500"
+		found = found || is.Error == "kind service: HTTP 400"
 	}
 	if !found {
+		t.Errorf("issues = %+v", issues)
+	}
+}
+
+// I2: a 403 in one configured namespace is an issue for that namespace; the
+// other namespaces are still listed.
+func TestForbiddenNamespaceKeepsOthers(t *testing.T) {
+	f := newFakeAPI(t, "tok")
+	f.status["/apis/networking.k8s.io/v1/namespaces/zzz/ingresses"] = http.StatusForbidden
+	cfg := allKinds()
+	cfg.Kinds = []string{"ingress"}
+	cfg.Namespaces = []string{"media", "zzz"}
+	tiles, issues, err := f.provider(func() string { return "tok" }, cfg, false).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := byID(tiles, "k8s.ingress.media.jellyfin"); !ok {
+		t.Errorf("media tiles missing: %+v", tiles)
+	}
+	want := config.DiscoveryIssue{Ref: config.ObjectRef{Provider: config.ProviderKubernetes, Kind: "ingress", Namespace: "zzz"},
+		Error: "kind ingress in namespace zzz: forbidden (apply deploy/kubernetes/discovery-rbac.yaml)"}
+	if !slices.Contains(issues, want) {
 		t.Errorf("issues = %+v", issues)
 	}
 }

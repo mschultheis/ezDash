@@ -206,7 +206,10 @@ provides access, the config file switches discovery on. See the
 The IngressRoute kind needs the Traefik CRDs. If they are not installed, that
 kind is skipped (the Discovery panel shows `kind ingressroute: CRD not
 installed`) and the other kinds are listed as usual. A kind the account may
-not list (`403`) is skipped the same way.
+not list (`403`) is skipped the same way; with `kubernetes.namespaces` set,
+only the refusing namespace is skipped (`kind ingress in namespace tools:
+forbidden ...`). An API server that answers `401`, `429` or `5xx` fails the
+whole poll instead, so the last good tiles stay.
 
 ## Secrets in discovered tiles
 
@@ -329,6 +332,8 @@ Secrets are never logged.
 | `discovery provider unavailable ... error="kubernetes discovery: not running in a cluster (no service account token)"` | `discovery.kubernetes.enabled` outside Kubernetes. Run ezDash in the cluster or disable it. |
 | `... error="kubernetes discovery: service account token unreadable"` | The token is not mounted. Set `automountServiceAccountToken: true` and `serviceAccountName` (raw manifests) or `discovery.kubernetes.enabled: true` (Helm). |
 | `discovery provider failed ... error="kubernetes discovery: API server unreachable"` | Egress to the API server is blocked. Allow it in the NetworkPolicy. |
+| `discovery provider failed ... error="kubernetes discovery: HTTP 401 (token rejected)"` | The API server rejects the service account token. Check `automountServiceAccountToken` and the pod's ServiceAccount. |
+| `discovery provider failed ... error="kubernetes discovery: API server answered HTTP 503"` | The API server is overloaded or restarting (also `429`, other `5xx`). The last good tiles stay; it recovers on its own. |
 | `discovery provider failed ... error="kubernetes discovery: response too large"` | Too many objects in one answer. Limit `kubernetes.namespaces` or `kinds`. |
 | `discovery skipped object provider=kubernetes ... error="kind ingressroute: CRD not installed"` | The Traefik CRDs are missing. Harmless; remove `ingressroute` from `kubernetes.kinds` to silence it. |
 | `... error="kind ingress: forbidden (apply deploy/kubernetes/discovery-rbac.yaml)"` | The service account may not `list` that kind. Apply the RBAC file, or the namespaced Roles for every namespace in `kubernetes.namespaces`. |

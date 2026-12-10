@@ -76,9 +76,10 @@ var kinds = []kindSpec{
 	{"service", "/api/v1", "services", nil},
 }
 
-// List implements discovery.Provider. A transport failure fails the whole
-// poll (the manager keeps the last snapshot); a refused kind is an issue and
-// the other kinds are still listed.
+// List implements discovery.Provider. A failure that says nothing about a
+// kind (transport error, HTTP 401, 429 or 5xx) fails the whole poll, so the
+// manager keeps the last snapshot; a refused kind (HTTP 403, a missing CRD,
+// another 4xx) is an issue and the other kinds are still listed.
 func (p *Provider) List(ctx context.Context) ([]config.DiscoveredTile, []config.DiscoveryIssue, error) {
 	var tiles []config.DiscoveredTile
 	var issues []config.DiscoveryIssue
@@ -86,16 +87,11 @@ func (p *Provider) List(ctx context.Context) ([]config.DiscoveredTile, []config.
 		if len(p.cfg.Kinds) > 0 && !slices.Contains(p.cfg.Kinds, k.kind) {
 			continue
 		}
-		items, kindIssue, err := p.listKind(ctx, k)
+		items, kindIssues, err := p.listKind(ctx, k)
 		if err != nil {
 			return nil, nil, err
 		}
-		if kindIssue != "" {
-			issues = append(issues, config.DiscoveryIssue{
-				Ref:   config.ObjectRef{Provider: config.ProviderKubernetes, Kind: k.kind},
-				Error: kindIssue})
-			continue
-		}
+		issues = append(issues, kindIssues...)
 		for _, o := range items {
 			t, is, ok := p.tile(k, o)
 			if is != nil {
@@ -109,28 +105,42 @@ func (p *Provider) List(ctx context.Context) ([]config.DiscoveredTile, []config.
 	return tiles, issues, nil
 }
 
-// listKind lists one kind in all namespaces or in the configured ones.
-func (p *Provider) listKind(ctx context.Context, k kindSpec) ([]object, string, error) {
-	paths := []string{k.group + "/" + k.plural}
+// listKind lists one kind in all namespaces or in the configured ones. A
+// namespace that refuses the list becomes an issue for that namespace and
+// the other namespaces are still listed.
+func (p *Provider) listKind(ctx context.Context, k kindSpec) ([]object, []config.DiscoveryIssue, error) {
+	namespaces := []string{""}
 	if len(p.cfg.Namespaces) > 0 {
-		paths = paths[:0]
-		for _, ns := range p.cfg.Namespaces {
-			paths = append(paths, k.group+"/namespaces/"+url.PathEscape(ns)+"/"+k.plural)
-		}
+		namespaces = p.cfg.Namespaces
 	}
 	var all []object
-	for _, path := range paths {
+	var issues []config.DiscoveryIssue
+	for _, ns := range namespaces {
+		path := k.group + "/" + k.plural
+		scope := "kind " + k.kind
+		if ns != "" {
+			path = k.group + "/namespaces/" + url.PathEscape(ns) + "/" + k.plural
+			scope += " in namespace " + ns
+		}
 		items, err := p.c.getList(ctx, path)
 		var se *statusError
-		switch {
-		case errors.As(err, &se) && se.code == http.StatusForbidden:
-			return nil, fmt.Sprintf("kind %s: forbidden (apply deploy/kubernetes/discovery-rbac.yaml)", k.kind), nil
-		case errors.As(err, &se) && se.code == http.StatusNotFound && k.kind == "ingressroute":
-			return nil, "kind ingressroute: CRD not installed", nil
-		case errors.As(err, &se):
-			return nil, fmt.Sprintf("kind %s: %s", k.kind, se), nil
-		case err != nil:
-			return nil, "", err
+		if err != nil && !errors.As(err, &se) {
+			return nil, nil, err
+		}
+		if se != nil {
+			if fatal := pollError(se); fatal != nil {
+				return nil, nil, fatal
+			}
+			if se.code == http.StatusNotFound && k.kind == "ingressroute" {
+				// The CRD is cluster-wide: one issue, no other namespaces.
+				return nil, []config.DiscoveryIssue{kindIssue(k.kind, "", "kind ingressroute: CRD not installed")}, nil
+			}
+			msg := scope + ": " + se.Error()
+			if se.code == http.StatusForbidden {
+				msg = scope + ": forbidden (apply deploy/kubernetes/discovery-rbac.yaml)"
+			}
+			issues = append(issues, kindIssue(k.kind, ns, msg))
+			continue
 		}
 		all = append(all, items...)
 	}
@@ -141,7 +151,25 @@ func (p *Provider) listKind(ctx context.Context, k kindSpec) ([]object, string, 
 		}
 		return a.Name < b.Name
 	})
-	return all, "", nil
+	return all, issues, nil
+}
+
+func kindIssue(kind, ns, msg string) config.DiscoveryIssue {
+	return config.DiscoveryIssue{Ref: config.ObjectRef{Provider: config.ProviderKubernetes, Kind: kind, Namespace: ns}, Error: msg}
+}
+
+// pollError turns API answers that say nothing about the listed kind into a
+// poll failure: 401 (token rejected), 429 (throttled) and 5xx. It returns
+// nil for the others.
+func pollError(se *statusError) error {
+	switch {
+	case se.code == http.StatusUnauthorized:
+		return &hintError{msg: "kubernetes discovery: " + se.Error() + " (token rejected)",
+			hint: "the service account token was rejected; check automountServiceAccountToken and the ServiceAccount of the ezDash pod"}
+	case se.code == http.StatusTooManyRequests || se.code >= 500:
+		return fmt.Errorf("kubernetes discovery: API server answered %w", se)
+	}
+	return nil
 }
 
 func (p *Provider) tile(k kindSpec, o object) (config.DiscoveredTile, *config.DiscoveryIssue, bool) {
