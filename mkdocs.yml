@@ -119,6 +119,7 @@ nav:
       - Cloudflare Tunnel (cloudflared): integrations/cloudflared.md
       - Cloudflare Tunnels (API): integrations/cloudflare-tunnels.md
       - Nginx Proxy Manager: integrations/nginx-proxy-manager.md
+      - Homebridge: integrations/homebridge.md
       - ntfy: integrations/ntfy.md
       - Paperless-ngx: integrations/paperless.md
       - TrueNAS: integrations/truenas.md

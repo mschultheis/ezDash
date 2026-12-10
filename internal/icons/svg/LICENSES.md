@@ -17,6 +17,7 @@ All files in this directory are taken from [homarr-labs/dashboard-icons](https:/
 | `glances.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/glances.svg | Apache-2.0 (fetched 2026-12-11) |
 | `grafana.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/grafana.svg | Apache-2.0 |
 | `headscale.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/headscale.svg | Apache-2.0 (fetched 2026-12-11) |
+| `homebridge.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/homebridge.svg | Apache-2.0 (fetched 2026-12-11) |
 | `healthchecks.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/healthchecks.svg | Apache-2.0 (fetched 2026-12-11) |
 | `home-assistant.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/home-assistant.svg | Apache-2.0 |
 | `idrac.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/idrac.svg | Apache-2.0 |

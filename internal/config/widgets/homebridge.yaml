@@ -1,0 +1,38 @@
+ezdash_template: 1
+description: Homebridge status, CPU load, plugin updates and child bridges that are not running, from the Homebridge UI API
+meta:
+  name: Homebridge
+  category: home
+  icon: homebridge
+  docs: https://github.com/homebridge/homebridge-config-ui-x/wiki/API-Reference
+  service_version: "Homebridge UI 5.30"
+  verified: source
+  href: "{{url}}"
+  hints:
+    login: "Login failed: check user and password. Turn off two-factor authentication for this user (the login cannot send a code); after 10 failures Homebridge UI blocks the user for 5 minutes."
+    not_found: "Use the Homebridge UI URL (port 8581 by default), without /api."
+params:
+  url:      { required: true, description: "Homebridge UI URL, e.g. http://homebridge.home.example:8581" }
+  user:     { required: true, description: "Homebridge UI user name (a non-admin user is enough)" }
+  password: { required: true, secret: true, description: "password of that user as a secret reference" }
+  title:    { default: "Homebridge", description: tile title }
+sources:
+  hb:
+    type: http
+    url: "{{url}}"
+    login:
+      path: /api/auth/login
+      method: POST
+      body: '{"username":"{{user}}","password":"{{password}}"}'
+      session: "$.access_token"
+      send_as: { header: Authorization, prefix: "Bearer " }
+      ttl: 7h
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Status, source: hb, query: "/api/status/homebridge $.status" }
+    - { label: CPU, source: hb, query: "/api/status/cpu $.currentLoad", unit: "%", decimals: 1 }
+    - { label: Plugin updates, source: hb, query: "/api/plugins $[?(@.updateAvailable == true)] | count", decimals: 0, warn: 0 }
+    - { label: Child bridges down, source: hb, query: '/api/status/homebridge/child-bridges $[?(@.status != "ok")] | count', decimals: 0, crit: 0 }

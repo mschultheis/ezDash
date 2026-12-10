@@ -214,7 +214,8 @@ func loginFields(pre string, l *rawLogin) []tplField {
 	fields := []tplField{
 		{pre + "path", l.Path, true}, {pre + "method", l.Method, false}, {pre + "body", l.Body, true},
 		{pre + "session", l.Session, false}, {pre + "send_as.header", l.SendAs.Header, false},
-		{pre + "send_as.query", l.SendAs.Query, false}, {pre + "ttl", l.TTL, false},
+		{pre + "send_as.query", l.SendAs.Query, false}, {pre + "send_as.prefix", l.SendAs.Prefix, false},
+		{pre + "ttl", l.TTL, false},
 	}
 	for _, h := range sortedKeys(l.Headers) {
 		fields = append(fields, tplField{pre + "headers." + h, l.Headers[h], true})
@@ -233,7 +234,7 @@ func substLogin(l *rawLogin, sub func(string) string, vals map[string]string) *r
 		return nil
 	}
 	out := &rawLogin{Path: sub(l.Path), Method: sub(l.Method), Body: sub(l.Body), Session: sub(l.Session),
-		SendAs: LoginSendAs{Header: sub(l.SendAs.Header), Query: sub(l.SendAs.Query)}, TTL: sub(l.TTL)}
+		SendAs: LoginSendAs{Header: sub(l.SendAs.Header), Query: sub(l.SendAs.Query), Prefix: sub(l.SendAs.Prefix)}, TTL: sub(l.TTL)}
 	if l.Headers != nil {
 		out.Headers = make(map[string]string, len(l.Headers))
 		for h, v := range l.Headers {
@@ -257,6 +258,9 @@ func hashLogin(h hash.Hash64, l *rawLogin) {
 	}
 	fmt.Fprintf(h, "|login=%s|%s|%s|%s|%s|%s|%s", l.Path, l.Method, l.Body, l.Session,
 		l.SendAs.Header, l.SendAs.Query, l.TTL)
+	if l.SendAs.Prefix != "" {
+		fmt.Fprintf(h, "|login_prefix=%s", l.SendAs.Prefix)
+	}
 	for _, k := range sortedKeys(l.Headers) {
 		fmt.Fprintf(h, "|login_h=%s=%s", k, l.Headers[k])
 	}

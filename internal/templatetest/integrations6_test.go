@@ -3,7 +3,11 @@ package templatetest
 import (
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/mschultheis/ezdash/internal/testutil"
@@ -128,32 +132,136 @@ func TestCloudflareTunnels(t *testing.T) {
 	}
 }
 
-func TestNginxProxyManager(t *testing.T) {
-	for name, tc := range map[string]struct {
-		file string
-		want map[string]string
-	}{
-		"ok": {"nginx-proxy-manager/version-check.json", map[string]string{"Version": "v2.17.1", "Update available": "1"}},
-		// NPM answers 200 with nulls when it cannot reach GitHub.
-		"check failed": {"nginx-proxy-manager/version-check-failed.json", nil},
-	} {
-		t.Run(name, func(t *testing.T) {
-			// Both endpoints are public: the tile sends no credentials.
-			srv := newDocsFake(t, map[string]string{
-				"/api/version/check": tc.file,
-				"/api/":              "nginx-proxy-manager/api.json",
-			}, headerIs("Authorization", ""), http.StatusForbidden, "")
-			tl, srcs := load(t, "template: nginx-proxy-manager\nparams:\n  url: "+srv.URL+"\n", nil)
-			got := values(t, tl, srcs)
-			testutil.Eq(t, tl.Check.HTTP, srv.URL+"/api/")
-			if tc.want != nil {
-				eqMap(t, got, tc.want)
-				testutil.Eq(t, statusOf(t, tl, "Update available", 1), "warn")
+// loginFake serves a JSON login at loginPath: the body must contain
+// wantBody, else it answers loginDeny with loginDenyFile; on success it
+// answers loginFile. Every other path needs "Authorization: Bearer <tok>"
+// (else queryDeny with queryDenyFile) unless public; it answers from routes.
+type loginFake struct {
+	*httptest.Server
+	mu     sync.Mutex
+	logins int
+}
+
+func newLoginFake(t *testing.T, loginPath, wantBody, loginFile string, loginDeny int, loginDenyFile string,
+	tok string, queryDeny int, queryDenyFile string, public map[string]bool, routes map[string]string) *loginFake {
+	t.Helper()
+	f := &loginFake{}
+	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		write := func(status int, file string) {
+			w.WriteHeader(status)
+			if file != "" {
+				data, _ := os.ReadFile(filepath.Join("testdata", file))
+				_, _ = w.Write(data)
+			}
+		}
+		if r.URL.Path == loginPath {
+			f.mu.Lock()
+			f.logins++
+			f.mu.Unlock()
+			body, _ := io.ReadAll(r.Body)
+			if r.Method != http.MethodPost || string(body) != wantBody {
+				write(loginDeny, loginDenyFile)
 				return
 			}
-			// current: null is no value (an empty row), not an error.
-			eqMap(t, got, map[string]string{"Version": "", "Update available": "0"})
+			write(http.StatusOK, loginFile)
+			return
+		}
+		if !public[r.URL.Path] && r.Header.Get("Authorization") != "Bearer "+tok {
+			write(queryDeny, queryDenyFile)
+			return
+		}
+		file, ok := routes[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		write(http.StatusOK, file)
+	}))
+	t.Cleanup(f.Close)
+	return f
+}
+
+func (f *loginFake) loginCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.logins
+}
+
+func TestNginxProxyManager(t *testing.T) {
+	const tok = "eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.e30.fixture-session"
+	srv := func(t *testing.T, versionFile string) *loginFake {
+		// Login: POST /api/tokens {identity, secret}; a wrong password is a 400.
+		// Without "Bearer <token>" the API answers 403 "Permission Denied".
+		return newLoginFake(t, "/api/tokens", `{"identity":"dash@home.example","secret":"`+goodToken+`"}`,
+			"nginx-proxy-manager/login.json", http.StatusBadRequest, "nginx-proxy-manager/invalid-auth.json",
+			tok, http.StatusForbidden, "", map[string]bool{"/api/version/check": true, "/api/": true},
+			map[string]string{
+				"/api/reports/hosts":     "nginx-proxy-manager/reports-hosts.json",
+				"/api/nginx/proxy-hosts": "nginx-proxy-manager/proxy-hosts.json",
+				"/api/version/check":     versionFile,
+			})
+	}
+	tile := func(url string) string {
+		return "template: nginx-proxy-manager\nparams:\n  url: " + url +
+			"\n  email: dash@home.example\n  password: \"${EZDASH_SECRET_NPM}\"\n"
+	}
+
+	s := srv(t, "nginx-proxy-manager/version-check.json")
+	tl, srcs := load(t, tile(s.URL), map[string]string{"EZDASH_SECRET_NPM": goodToken})
+	// The disabled host without nginx_online is not counted as offline.
+	eqMap(t, values(t, tl, srcs), map[string]string{"Proxy hosts": "3", "Hosts offline": "1", "Version": "v2.17.1", "Update available": "1"})
+	testutil.Eq(t, statusOf(t, tl, "Hosts offline", 1), "error")
+	testutil.Eq(t, statusOf(t, tl, "Update available", 1), "warn")
+	testutil.Eq(t, tl.Check.HTTP, s.URL+"/api/")
+	testutil.Eq(t, s.loginCount(), 1)
+
+	// NPM answers 200 with nulls when it cannot reach GitHub: an empty row.
+	s = srv(t, "nginx-proxy-manager/version-check-failed.json")
+	tl, srcs = load(t, tile(s.URL), map[string]string{"EZDASH_SECRET_NPM": goodToken})
+	got := values(t, tl, srcs)
+	testutil.Eq(t, got["Version"], "")
+	testutil.Eq(t, got["Update available"], "0")
+
+	// A wrong password fails the login (class login) without leaking it.
+	tl, srcs = load(t, tile(s.URL), map[string]string{"EZDASH_SECRET_NPM": badToken})
+	for l, v := range values(t, tl, srcs) {
+		if !strings.Contains(v, "login failed: HTTP 400") || strings.Contains(v, badToken) || strings.Contains(v, goodToken) {
+			t.Errorf("%s = %q, want a login error without the password", l, v)
+		}
+	}
+	if !strings.Contains(tl.Hints["login"], "two-factor") {
+		t.Errorf("hints = %v", tl.Hints)
+	}
+}
+
+func TestHomebridge(t *testing.T) {
+	const tok = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.fixture-session"
+	// Login: POST /api/auth/login {username, password}; a wrong password is
+	// a 403, a query without "Bearer <token>" a 401.
+	s := newLoginFake(t, "/api/auth/login", `{"username":"dash","password":"`+goodToken+`"}`,
+		"homebridge/login.json", http.StatusForbidden, "homebridge/forbidden.json",
+		tok, http.StatusUnauthorized, "", nil, map[string]string{
+			"/api/status/homebridge":               "homebridge/status.json",
+			"/api/status/cpu":                      "homebridge/cpu.json",
+			"/api/plugins":                         "homebridge/plugins.json",
+			"/api/status/homebridge/child-bridges": "homebridge/child-bridges.json",
 		})
+	tile := "template: homebridge\nparams:\n  url: " + s.URL + "\n  user: dash\n  password: \"${EZDASH_SECRET_HB}\"\n"
+	tl, srcs := load(t, tile, map[string]string{"EZDASH_SECRET_HB": goodToken})
+	eqMap(t, values(t, tl, srcs), map[string]string{"Status": "ok", "CPU": "12.34", "Plugin updates": "1", "Child bridges down": "1"})
+	testutil.Eq(t, statusOf(t, tl, "Plugin updates", 1), "warn")
+	testutil.Eq(t, statusOf(t, tl, "Child bridges down", 1), "error")
+	testutil.Eq(t, s.loginCount(), 1)
+
+	tl, srcs = load(t, tile, map[string]string{"EZDASH_SECRET_HB": badToken})
+	for l, v := range values(t, tl, srcs) {
+		if !strings.Contains(v, "login failed: HTTP 403") || strings.Contains(v, badToken) || strings.Contains(v, goodToken) {
+			t.Errorf("%s = %q, want a login error without the password", l, v)
+		}
+	}
+	if !strings.Contains(tl.Hints["login"], "two-factor") {
+		t.Errorf("hints = %v", tl.Hints)
 	}
 }
 

@@ -82,6 +82,19 @@ func TestLoginSendAsExactlyOne(t *testing.T) {
 	}
 }
 
+func TestLoginSendAsPrefix(t *testing.T) {
+	_, err := baLoad(t, loginSrc(`{ path: /a, session: "$.sid", send_as: { header: Authorization, prefix: "Bearer " } }`))
+	testutil.Require(t, err == nil, err)
+	for name, tc := range map[string]struct{ sendAs, want string }{
+		"with query": {`{ query: sid, prefix: "Bearer " }`, "login.send_as.prefix: only allowed with header"},
+		"secret":     {`{ header: X, prefix: "${EZDASH_SECRET_PW}" }`, "login.send_as: secret references are not allowed"},
+		"newline":    {`{ header: X, prefix: "a\nb" }`, "login.send_as.prefix: must not contain line breaks"},
+	} {
+		_, err := baLoad(t, loginSrc(`{ path: /a, session: "$.sid", send_as: `+tc.sendAs+` }`))
+		m5WantErr(t, name, err, tc.want)
+	}
+}
+
 func TestLoginBadSessionPath(t *testing.T) {
 	_, err := baLoad(t, loginSrc(`{ path: /a, session: "$.[", send_as: { header: X } }`))
 	m5WantErr(t, "parse", err, "sources.ph: login.session: ")

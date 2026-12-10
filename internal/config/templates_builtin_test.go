@@ -66,7 +66,8 @@ var builtinWant = map[string]struct {
 	"caddy":               {"list", 3},
 	"cloudflared":         {"list", 4},
 	"cloudflare-tunnels":  {"list", 4},
-	"nginx-proxy-manager": {"list", 2},
+	"nginx-proxy-manager": {"list", 4},
+	"homebridge":          {"list", 4},
 	"ntfy":                {"list", 3},
 
 	"kubernetes-cluster-prometheus": {"list", 5},
