@@ -1,0 +1,16 @@
+{
+ "cpucore": 16,
+ "ctx_switches": 22476026,
+ "guest": 0.0,
+ "idle": 93.0,
+ "interrupts": 13354950,
+ "iowait": 0.3,
+ "irq": 0.0,
+ "nice": 0.0,
+ "soft_interrupts": 6510717,
+ "steal": 0.0,
+ "syscalls": 0,
+ "system": 3.5,
+ "total": 5.6,
+ "user": 3.2
+}

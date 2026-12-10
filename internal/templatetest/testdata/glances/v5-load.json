@@ -1,0 +1,17 @@
+{
+ "_levels": {
+  "min15": {
+   "level": "ok",
+   "prominent": true
+  },
+  "min5": {
+   "level": "ok",
+   "prominent": false
+  }
+ },
+ "cpucore": 16,
+ "min1": 0.43701171875,
+ "min15": 0.65966796875,
+ "min5": 0.642578125,
+ "time_since_update": 1.5289870509996035
+}

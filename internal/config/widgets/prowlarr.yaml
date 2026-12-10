@@ -1,0 +1,31 @@
+ezdash_template: 1
+description: Enabled indexers, indexers with a failure status, health issues and version of Prowlarr
+meta:
+  name: Prowlarr
+  category: downloads
+  icon: prowlarr
+  docs: https://prowlarr.com/docs/api/
+  service_version: "3.1"
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "The API key was rejected: copy it from Settings > General > Security > API Key into the api_key secret."
+    not_found: "Wrong base path: include the URL Base (Settings > General) in the url param; Prowlarr answers under /api/v1."
+params:
+  url:     { required: true, description: "Prowlarr base URL including a URL Base if set, e.g. http://prowlarr.home.example:9696" }
+  api_key: { required: true, secret: true, description: "Prowlarr API key as a secret reference" }
+  title:   { default: "Prowlarr", description: tile title }
+sources:
+  prowlarr:
+    type: http
+    url: "{{url}}"
+    headers: { X-Api-Key: "{{api_key}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Indexers, source: prowlarr, query: "/api/v1/indexer $[?(@.enable == true)] | count", decimals: 0 }
+    - { label: Failing, source: prowlarr, query: "/api/v1/indexerstatus $[*] | count", decimals: 0, warn: 0 }
+    - { label: Health issues, source: prowlarr, query: "/api/v1/health $[*] | count", decimals: 0, warn: 0 }
+    - { label: Version, source: prowlarr, query: "/api/v1/system/status $.version" }

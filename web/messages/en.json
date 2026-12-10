@@ -337,6 +337,7 @@
   "catalog_backend_zabbix": "Zabbix",
   "catalog_backend_netdata": "Netdata",
   "catalog_backend_influx": "InfluxDB",
+  "catalog_backend_glances": "Glances",
   "catalog_secret_hint": "Secret: enter a reference, {env} (environment variable) or {file} (file), never the value itself.",
   "catalog_required": "Required.",
   "catalog_secret_invalid": "Use a reference like {env} or {file}.",

@@ -99,7 +99,7 @@ meta:
   service), `source` (service source code) or `docs` (documentation only).
 - `family` and `backend`: set together to group templates that show the same
   thing from different backends (file name `<family>-<backend>`). `backend` is
-  one of `prometheus`, `zabbix`, `netdata`, `influx`.
+  one of `prometheus`, `zabbix`, `netdata`, `influx`, `glances`.
 - `href`, `check`: defaults for the tile. They apply only when `tile.href` or
   `tile.check` is empty, and a dashboard tile's own `href` and `check` still
   win. Placeholders are substituted; a secret param is not allowed here (same

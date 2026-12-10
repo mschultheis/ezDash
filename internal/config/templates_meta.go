@@ -18,7 +18,7 @@ var HintClasses = []string{"unreachable", "tls", "redirect", "auth", "forbidden"
 	"not_found", "format", "no_value", "server"}
 
 // metaBackends are the allowed values of meta.backend (template families).
-var metaBackends = []string{"prometheus", "zabbix", "netdata", "influx"}
+var metaBackends = []string{"prometheus", "zabbix", "netdata", "influx", "glances"}
 
 // tplMeta is the optional meta block of a template: catalogue data for the
 // integrations view plus defaults for the tile (href, check, hints).

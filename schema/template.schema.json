@@ -22,7 +22,8 @@
             "prometheus",
             "zabbix",
             "netdata",
-            "influx"
+            "influx",
+            "glances"
           ],
           "type": "string",
           "x-ezdash-label": "Backend"

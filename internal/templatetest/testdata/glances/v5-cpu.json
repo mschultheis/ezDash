@@ -1,0 +1,43 @@
+{
+ "_levels": {
+  "ctx_switches": {
+   "level": "ok",
+   "prominent": false
+  },
+  "iowait": {
+   "level": "ok",
+   "prominent": false
+  },
+  "steal": {
+   "level": "ok",
+   "prominent": false
+  },
+  "system": {
+   "level": "ok",
+   "prominent": false
+  },
+  "total": {
+   "level": "ok",
+   "prominent": true
+  },
+  "user": {
+   "level": "ok",
+   "prominent": false
+  }
+ },
+ "cpucore": 16,
+ "ctx_switches": 3193.8375856106586,
+ "guest": 0.0,
+ "idle": 97.4,
+ "interrupts": 2119.0756070045563,
+ "iowait": 0.2,
+ "irq": 0.0,
+ "nice": 0.0,
+ "soft_interrupts": 1365.6408986749022,
+ "steal": 0.0,
+ "syscalls": 0.0,
+ "system": 1.7,
+ "time_since_update": 1.5435975899999903,
+ "total": 2.6,
+ "user": 0.7
+}
