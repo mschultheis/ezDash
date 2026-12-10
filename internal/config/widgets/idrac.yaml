@@ -1,0 +1,35 @@
+ezdash_template: 1
+description: Power state, health, inlet temperature and power draw of a Dell iDRAC (Redfish)
+meta:
+  name: Dell iDRAC
+  category: infrastructure
+  icon: idrac
+  docs: https://github.com/dell/iDRAC-Redfish-Scripting
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "Check the iDRAC user name and password (iDRAC Settings > Users)."
+    forbidden: "Give the user the Read Only role."
+    not_found: "The system or chassis id may differ: set the id param (Dell uses System.Embedded.1; open /redfish/v1/Systems to list the ids)."
+    no_value: "No inlet temperature sensor matched: this firmware may name the sensor differently (look at /redfish/v1/Chassis/<id>/Thermal, PhysicalContext Intake)."
+    tls: "iDRAC uses a self-signed certificate by default: upload a trusted one (iDRAC Settings > Services > Web Server) or use a sources.yaml source with insecure_tls."
+params:
+  url:      { required: true, description: "iDRAC base URL, https, e.g. https://idrac.home.example" }
+  user:     { required: true, description: "iDRAC user name (Read Only role)" }
+  password: { required: true, secret: true, description: "user password as a secret reference" }
+  id:       { default: "System.Embedded.1", description: "Redfish system and chassis id" }
+  title:    { default: "iDRAC", description: tile title }
+sources:
+  idrac:
+    type: http
+    url: "{{url}}"
+    basic_auth: { user: "{{user}}", password: "{{password}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Power state, source: idrac, query: "/redfish/v1/Systems/{{id}} $.PowerState" }
+    - { label: Health, source: idrac, query: "/redfish/v1/Systems/{{id}} $.Status.HealthRollup" }
+    - { label: Inlet, source: idrac, query: "/redfish/v1/Chassis/{{id}}/Thermal $.Temperatures[?(@.PhysicalContext == \"Intake\")].ReadingCelsius", unit: "°C", decimals: 0, warn: 35, crit: 42 }
+    - { label: Power draw, source: idrac, query: "/redfish/v1/Chassis/{{id}}/Power $.PowerControl[0].PowerConsumedWatts", unit: W, decimals: 0 }

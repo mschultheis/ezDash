@@ -1,0 +1,17 @@
+ezdash_template: 1
+description: Link tile for Zigbee2MQTT with a liveness check (no values, Zigbee2MQTT has no polling-friendly data API)
+meta:
+  name: Zigbee2MQTT
+  category: home
+  icon: ""
+  docs: https://www.zigbee2mqtt.io/guide/configuration/frontend.html
+  verified: docs
+  href: "{{url}}"
+  check: { http: "{{url}}" }
+params:
+  url:   { required: true, description: "Zigbee2MQTT base URL, e.g. http://zigbee2mqtt.home.example:8080" }
+  title: { default: "Zigbee2MQTT", description: tile title }
+tile:
+  title: "{{title}}"
+  widget: link
+  href: "{{url}}"

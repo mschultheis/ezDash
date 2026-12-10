@@ -65,6 +65,15 @@ error class once, not every poll.
 | [Sonarr](sonarr.md) | `sonarr` | Download queue, missing episodes, series and health issues (a `list` tile). |
 | [Radarr](radarr.md) | `radarr` | Download queue, missing movies, movies and health issues (a `list` tile). |
 | [Paperless-ngx](paperless.md) | `paperless` | Documents, inbox, tags and correspondents (a `list` tile). |
+| [TrueNAS](truenas.md) | `truenas` | Version, uptime, pools, unhealthy pools and open alerts from the REST API v2.0 (a `list` tile; REST is deprecated since 25.04 and removed in 27). |
+| [MikroTik RouterOS](mikrotik-routeros.md) | `mikrotik-routeros` | Version, CPU load, free RAM, uptime and running interfaces from the RouterOS v7 REST API (a `list` tile). |
+| [Vaultwarden](vaultwarden.md) | `vaultwarden` | Version and liveness from the unauthenticated endpoints, no admin token (a `list` tile). |
+| [OpenDTU](opendtu.md) | `opendtu` | Power, yield today and total and reachable inverters of Hoymiles inverters (a `list` tile). |
+| [Dell iDRAC](idrac.md) | `idrac` | Power state, health, inlet temperature and power draw from Redfish (a `list` tile). |
+| [InfluxDB health](influxdb-health.md) | `influxdb-health` | Status, version and message from `/health` of InfluxDB 2.x (a `list` tile). |
+| [Zigbee2MQTT](zigbee2mqtt.md) | `zigbee2mqtt` | Link tile with a liveness check (no polling API). |
+| [Dozzle](dozzle.md) | `dozzle` | Link tile with a liveness check (no polling API). |
+| [Cockpit](cockpit.md) | `cockpit` | Link tile with a liveness check (no polling API). |
 | [Kubernetes cluster (Prometheus)](kubernetes-cluster-prometheus.md) | `kubernetes-cluster-prometheus` | Nodes ready, running and failed pods, CPU and RAM from kube-state-metrics and node_exporter (a `list` tile). |
 | [Zabbix host](zabbix-host.md) | `zabbix-host` | CPU and RAM utilisation of a host monitored by Zabbix (a `stat` tile). |
 | [Netdata host](netdata-host.md) | `netdata-host` | CPU, RAM and load of a Netdata agent (a `stat` tile). |

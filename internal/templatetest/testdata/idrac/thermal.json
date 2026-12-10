@@ -1,0 +1,6 @@
+{"@odata.id":"/redfish/v1/Chassis/System.Embedded.1/Thermal","@odata.type":"#Thermal.v1_5_0.Thermal","Id":"Thermal","Name":"Thermal",
+"Temperatures":[
+ {"@odata.id":"/redfish/v1/Chassis/System.Embedded.1/Sensors/Temperatures/iDRAC.Embedded.1%23SystemBoardInletTemp","MemberId":"iDRAC.Embedded.1#SystemBoardInletTemp","Name":"System Board Inlet Temp","PhysicalContext":"Intake","ReadingCelsius":23,"Status":{"Health":"OK","State":"Enabled"},"UpperThresholdCritical":42,"UpperThresholdNonCritical":38},
+ {"@odata.id":"/redfish/v1/Chassis/System.Embedded.1/Sensors/Temperatures/iDRAC.Embedded.1%23CPU1Temp","MemberId":"iDRAC.Embedded.1#CPU1Temp","Name":"CPU1 Temp","PhysicalContext":"CPU","ReadingCelsius":47,"Status":{"Health":"OK","State":"Enabled"}},
+ {"@odata.id":"/redfish/v1/Chassis/System.Embedded.1/Sensors/Temperatures/iDRAC.Embedded.1%23SystemBoardExhaustTemp","MemberId":"iDRAC.Embedded.1#SystemBoardExhaustTemp","Name":"System Board Exhaust Temp","PhysicalContext":"Exhaust","ReadingCelsius":36,"Status":{"Health":"OK","State":"Enabled"}}
+]}

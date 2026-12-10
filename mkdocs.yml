@@ -98,6 +98,15 @@ nav:
       - Sonarr: integrations/sonarr.md
       - Radarr: integrations/radarr.md
       - Paperless-ngx: integrations/paperless.md
+      - TrueNAS: integrations/truenas.md
+      - MikroTik RouterOS: integrations/mikrotik-routeros.md
+      - Vaultwarden: integrations/vaultwarden.md
+      - OpenDTU: integrations/opendtu.md
+      - Dell iDRAC: integrations/idrac.md
+      - InfluxDB health: integrations/influxdb-health.md
+      - Zigbee2MQTT: integrations/zigbee2mqtt.md
+      - Dozzle: integrations/dozzle.md
+      - Cockpit: integrations/cockpit.md
       - Kubernetes cluster (Prometheus): integrations/kubernetes-cluster-prometheus.md
       - Zabbix host: integrations/zabbix-host.md
       - Netdata host: integrations/netdata-host.md

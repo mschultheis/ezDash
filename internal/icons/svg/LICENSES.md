@@ -6,10 +6,13 @@ All files in this directory are taken from [homarr-labs/dashboard-icons](https:/
 | --- | --- | --- |
 | `adguard-home.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/adguard-home.svg | Apache-2.0 |
 | `argo-cd.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/argo-cd.svg | Apache-2.0 |
+| `cockpit.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/cockpit.svg | Apache-2.0 |
 | `docker.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/docker.svg | Apache-2.0 |
+| `dozzle.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/dozzle.svg | Apache-2.0 |
 | `fritzbox.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/fritzbox.svg | Apache-2.0 |
 | `grafana.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/grafana.svg | Apache-2.0 |
 | `home-assistant.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/home-assistant.svg | Apache-2.0 |
+| `idrac.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/idrac.svg | Apache-2.0 |
 | `immich.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/immich.svg | Apache-2.0 |
 | `influxdb.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/influxdb.svg | Apache-2.0 |
 | `jellyfin.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/jellyfin.svg | Apache-2.0 |
@@ -31,8 +34,10 @@ All files in this directory are taken from [homarr-labs/dashboard-icons](https:/
 | `tailscale.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/tailscale.svg | Apache-2.0 |
 | `technitium.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/technitium.svg | Apache-2.0 |
 | `traefik.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/traefik.svg | Apache-2.0 |
+| `truenas.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/truenas.svg | Apache-2.0 |
 | `unifi.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/unifi.svg | Apache-2.0 |
 | `uptime-kuma.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/uptime-kuma.svg | Apache-2.0 |
+| `vaultwarden.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/vaultwarden.svg | Apache-2.0 |
 | `zabbix.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/zabbix.svg | Apache-2.0 |
 
 ## dashboard-icons license

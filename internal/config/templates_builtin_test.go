@@ -42,6 +42,15 @@ var builtinWant = map[string]struct {
 	"sonarr":            {"list", 4},
 	"radarr":            {"list", 4},
 	"paperless":         {"list", 4},
+	"truenas":           {"list", 5},
+	"mikrotik-routeros": {"list", 5},
+	"vaultwarden":       {"list", 2},
+	"opendtu":           {"list", 5},
+	"idrac":             {"list", 4},
+	"influxdb-health":   {"list", 3},
+	"zigbee2mqtt":       {"link", 0},
+	"dozzle":            {"link", 0},
+	"cockpit":           {"link", 0},
 
 	"kubernetes-cluster-prometheus": {"list", 5},
 }
