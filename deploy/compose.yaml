@@ -1,6 +1,6 @@
 services:
   ezdash:
-    image: ghcr.io/mschultheis/ezdash:0.2  # newest 0.2.x release; pin 0.2.2 for full control
+    image: ghcr.io/mschultheis/ezdash:0.2  # newest 0.2.x release; pin 0.2.3 for full control
     ports:
       - "8080:8080"
       # Metrics listener (unauthenticated, /metrics and /healthz only): publish

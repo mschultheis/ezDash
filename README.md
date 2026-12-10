@@ -140,7 +140,7 @@ docker run -d --name ezdash -p 8080:8080 -v ezdash:/config ghcr.io/mschultheis/e
 
 Images for amd64 and arm64 are on
 [GHCR](https://github.com/mschultheis/ezDash/pkgs/container/ezdash): `latest`
-and version tags (`0.2.2`, `0.2`) from [releases](https://github.com/mschultheis/ezDash/releases),
+and version tags (`0.2.3`, `0.2`) from [releases](https://github.com/mschultheis/ezDash/releases),
 `edge` from the newest `main`. Binaries for Linux and macOS are
 attached to every release.
 
