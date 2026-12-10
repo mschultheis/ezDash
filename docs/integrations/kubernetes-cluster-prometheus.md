@@ -22,10 +22,7 @@ cluster (a `list` tile), read from Prometheus or a compatible server
 - The tile has `sparkline: true`: the same queries run as range queries for the graph.
 - CPU and RAM cover every node_exporter target of the server, not only cluster
   nodes. Write your own tile with a `prometheus` source to narrow that down.
-- Verification: `docs`. Metric names and labels come from the
-  kube-state-metrics documentation (node and pod metrics) and the node_exporter
-  CPU and memory collectors, checked 2026-12-10. The tests check the exact
-  PromQL sent, not a live server.
+- Verification: `live` (`meta.verified`), against kube-state-metrics v2.19.1 and node_exporter v1.11.1 with VictoriaMetrics, 4-node cluster, 2026-12-10.
 
 ```yaml
 - template: kubernetes-cluster-prometheus

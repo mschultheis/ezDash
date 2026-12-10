@@ -5,7 +5,8 @@ meta:
   category: network
   icon: zabbix
   docs: https://www.zabbix.com/documentation/current/en/manual/api
-  verified: docs
+  service_version: "7.0"
+  verified: live
   family: interfaces
   backend: zabbix
   href: "{{url}}"

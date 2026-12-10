@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: argo-cd
   docs: https://argo-cd.readthedocs.io/en/stable/developer-guide/api-docs/
-  verified: docs
+  service_version: "3.6"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "Create a token for a local account with the policy applications, get (argocd account generate-token)."
@@ -24,7 +25,7 @@ tile:
   widget: list
   size: 2x2
   values:
-    - { label: Apps, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[*] | count", decimals: 0 }
-    - { label: Synced, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.sync.status == \"Synced\")] | count", decimals: 0 }
-    - { label: OutOfSync, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.sync.status == \"OutOfSync\")] | count", decimals: 0, warn: 0 }
-    - { label: Degraded, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health.status $.items[?(@.status.health.status == \"Degraded\")] | count", decimals: 0, crit: 0 }
+    - { label: Apps, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health $.items[*] | count", decimals: 0 }
+    - { label: Synced, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health $.items[?(@.status.sync.status == \"Synced\")] | count", decimals: 0 }
+    - { label: OutOfSync, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health $.items[?(@.status.sync.status == \"OutOfSync\")] | count", decimals: 0, warn: 0 }
+    - { label: Degraded, source: argo, query: "/api/v1/applications?fields=items.status.sync.status,items.status.health $.items[?(@.status.health.status == \"Degraded\")] | count", decimals: 0, crit: 0 }

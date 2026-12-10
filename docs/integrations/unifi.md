@@ -37,7 +37,10 @@ number of adopted devices (a `list` tile).
   `X-API-KEY` header, `/proxy/network` prefix, `/api/s/{site}/stat/health`),
   checked 2026-12-08. `stat/health` is not part of Ubiquiti's official
   documented API and its fields may change between Network versions.
-- Verification: `docs` (`meta.verified`); see Source above.
+- Verification: `live` (`meta.verified`), against UniFi Network 10.6.109 (UniFi OS, access points only), 2026-12-10.
+- Without a UniFi gateway or switch the controller reports the `wan` and
+  `lan` subsystems as `unknown` with no user count, so WAN and LAN users show
+  as unknown; WLAN users and Devices still work.
 
 ```yaml
 - template: unifi

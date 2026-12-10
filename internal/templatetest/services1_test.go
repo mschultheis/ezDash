@@ -55,7 +55,7 @@ func allUnauthorized(t *testing.T, got map[string]string, n int, secrets ...stri
 
 func TestArgoCD(t *testing.T) {
 	srv := fake(t, map[string]fakeRoute{
-		"/api/v1/applications": {File: "argocd/applications.json", WantQuery: "fields=items.status.sync.status,items.status.health.status", WantHeader: map[string]string{"Authorization": "Bearer " + goodToken}},
+		"/api/v1/applications": {File: "argocd/applications.json", WantQuery: "fields=items.status.sync.status,items.status.health", WantHeader: map[string]string{"Authorization": "Bearer " + goodToken}},
 	})
 	tile := "template: argocd\nparams:\n  url: " + srv.URL + "\n  token: \"${EZDASH_SECRET_ARGO}\"\n"
 	tl, srcs := load(t, tile, map[string]string{"EZDASH_SECRET_ARGO": goodToken})
