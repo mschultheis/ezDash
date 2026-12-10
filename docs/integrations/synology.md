@@ -13,6 +13,9 @@ usage of a DiskStation (a `list` tile).
   takes `$.data.sid` and sends it as `_sid` with every query; the session is
   renewed every 30 minutes and ended with `method=logout` when the source is
   closed.
+- DSM's login is a `GET` with the password in the query string, so a reverse
+  proxy in front of DSM may log it. Use a dedicated low-privilege account for
+  ezDash and never your own.
 - Account: use a dedicated account without 2-step verification (it cannot log
   in this way). The system and storage APIs normally need a member of the
   `administrators` group; deny the account every application and all shared

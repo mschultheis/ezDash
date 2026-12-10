@@ -316,6 +316,9 @@ func expandTemplate(dir string, c *Config, r secrets.Resolver, rt rawTile, cache
 		if ts.Headers != nil {
 			s.Headers = make(map[string]string, len(ts.Headers))
 			for h, v := range ts.Headers {
+				if emptyParamRef(v, vals) {
+					continue
+				}
 				s.Headers[h] = sub(v)
 			}
 		}
@@ -442,6 +445,18 @@ func paramValues(t *template, given map[string]string, r secrets.Resolver) (map[
 		vals[n] = v
 	}
 	return vals, nil
+}
+
+// emptyParamRef reports whether s references a param whose value is empty.
+// A header that does so is left out of the source, so an unset optional
+// secret does not send a bare "Authorization:" or "Bearer " header.
+func emptyParamRef(s string, vals map[string]string) bool {
+	for _, m := range placeholderRe.FindAllStringSubmatch(s, -1) {
+		if v, ok := vals[m[1]]; ok && v == "" {
+			return true
+		}
+	}
+	return false
 }
 
 // substitute replaces every {{name}} in s in a single pass; inserted values

@@ -251,3 +251,13 @@ func TestAPIErrorKept(t *testing.T) {
 	testutil.Require(t, err != nil, "expected error")
 	testutil.Eq(t, err.Error(), "prometheus: parse error at char 5")
 }
+
+func TestEmptyHeaderNotSent(t *testing.T) {
+	srv, req := serve(t, `{"status":"success","data":{"resultType":"vector","result":[]}}`)
+	c := newClient(t, srv.URL, nil, map[string]string{"Authorization": "", "X-Keep": "yes"}, 0, nil)
+	_, err := c.Instant(context.Background(), "up")
+	testutil.Require(t, err == nil, err)
+	_, has := req.Header["Authorization"]
+	testutil.Require(t, !has, "empty Authorization header was sent")
+	testutil.Eq(t, req.Header.Get("X-Keep"), "yes")
+}

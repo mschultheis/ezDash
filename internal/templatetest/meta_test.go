@@ -29,7 +29,7 @@ func TestBuiltinMetaComplete(t *testing.T) {
 				testutil.Require(t, icons.Has(ti.Icon), "icon not bundled:", ti.Icon)
 			}
 			testutil.Require(t, strings.HasPrefix(ti.Docs, "https://"), "meta.docs", ti.Docs)
-			testutil.Require(t, ti.Verified != "", "meta.verified missing")
+			testutil.Require(t, slices.Contains([]string{"live", "source", "docs"}, ti.Verified), "meta.verified", ti.Verified)
 		})
 	}
 }

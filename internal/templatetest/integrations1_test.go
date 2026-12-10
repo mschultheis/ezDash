@@ -2,6 +2,7 @@ package templatetest
 
 import (
 	"encoding/base64"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -40,6 +41,30 @@ func pveFake(t *testing.T, auth string) *httptest.Server {
 	return srv
 }
 
+// noAuthHeader serves file at path and answers 400 when the request carries an
+// Authorization header (even an empty one).
+func noAuthHeader(t *testing.T, path, file string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := r.Header["Authorization"]; ok {
+			http.Error(w, "unexpected Authorization header", http.StatusBadRequest)
+			return
+		}
+		if r.URL.Path != path {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := os.ReadFile(filepath.Join("testdata", file))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write(data)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
 func TestProxmox(t *testing.T) {
 	srv := pveFake(t, "PVEAPIToken="+pveID+"="+pveSecret)
 	tile := "template: proxmox\nparams:\n  url: " + srv.URL + "\n  token_id: \"" + pveID + "\"\n  token_secret: \"${EZDASH_SECRET_PVE}\"\n"
@@ -66,7 +91,7 @@ func TestProxmoxHint(t *testing.T) {
 
 func TestTraefik(t *testing.T) {
 	const basic = "Basic dGVzdDp0ZXN0"
-	srv := fake(t, map[string]fakeRoute{"/api/overview": {File: "traefik/overview.json"}})
+	srv := noAuthHeader(t, "/api/overview", "traefik/overview.json")
 	tl, srcs := load(t, "template: traefik\nparams:\n  url: "+srv.URL+"\n", nil)
 	eqMap(t, values(t, tl, srcs), map[string]string{"Routers": "24", "Router errors": "2", "Services": "30", "Service errors": "1"})
 
@@ -118,6 +143,7 @@ type dsmFake struct {
 	srv             *httptest.Server
 	mu              sync.Mutex
 	logins, logouts int
+	logoutSID       string
 }
 
 func newDSM(t *testing.T) *dsmFake {
@@ -150,6 +176,7 @@ func newDSM(t *testing.T) *dsmFake {
 		case "SYNO.API.Auth/logout":
 			d.mu.Lock()
 			d.logouts++
+			d.logoutSID = q.Get("_sid")
 			d.mu.Unlock()
 			_, _ = w.Write([]byte(`{"success":true}`))
 			return
@@ -186,6 +213,17 @@ func TestSynology(t *testing.T) {
 	d.mu.Unlock()
 	if logins != 1 {
 		t.Errorf("logins = %d, want 1 (session reused)", logins)
+	}
+	for _, s := range srcs {
+		if c, ok := s.(io.Closer); ok {
+			_ = c.Close()
+		}
+	}
+	d.mu.Lock()
+	logouts, sid := d.logouts, d.logoutSID
+	d.mu.Unlock()
+	if logouts != 1 || sid != "SID-0123456789-GOOD" {
+		t.Errorf("logouts = %d with _sid %q, want 1 with the session id", logouts, sid)
 	}
 
 	tl, srcs = load(t, tile+"  volume: volume_2\n", map[string]string{"EZDASH_SECRET_DSM": "pw&=1"})
@@ -224,6 +262,16 @@ func TestKubernetesClusterPrometheus(t *testing.T) {
 	}
 }
 
+func TestKubernetesClusterPrometheusNoToken(t *testing.T) {
+	srv := noAuthHeader(t, "/api/v1/query", "k8s/query.json")
+	tl, srcs := load(t, "template: kubernetes-cluster-prometheus\nparams:\n  url: "+srv.URL+"\n", nil)
+	for l, v := range values(t, tl, srcs) {
+		if v != "3" {
+			t.Errorf("%s = %q", l, v)
+		}
+	}
+}
+
 func TestKubernetesClusterPrometheusToken(t *testing.T) {
 	var mu sync.Mutex
 	var auth []string
@@ -240,7 +288,7 @@ func TestKubernetesClusterPrometheusToken(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	for _, a := range auth {
-		if a != "Bearer "+goodToken {
+		if a != "Bearer "+goodToken { // exact header with the param set
 			t.Errorf("Authorization = %q", a)
 		}
 	}

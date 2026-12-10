@@ -351,3 +351,19 @@ func TestEmptyMultiValuedIsNotAnError(t *testing.T) {
 	var se *source.Error
 	testutil.Require(t, errors.As(err, &se) && se.Class == source.ClassNoValue, err)
 }
+
+func TestEmptyHeaderNotSent(t *testing.T) {
+	var got http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		_, _ = w.Write([]byte(`{"a":1}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := newClient(t, config.SourceConfig{Name: "h", Type: "http", URL: srv.URL,
+		Headers: map[string]string{"Authorization": "  ", "X-Keep": "yes"}}, nil)
+	_, err := c.Instant(context.Background(), "$.a")
+	testutil.Require(t, err == nil, err)
+	_, has := got["Authorization"]
+	testutil.Require(t, !has, "empty Authorization header was sent")
+	testutil.Eq(t, got.Get("X-Keep"), "yes")
+}

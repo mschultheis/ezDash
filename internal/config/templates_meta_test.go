@@ -203,3 +203,23 @@ func TestIconSettings(t *testing.T) {
 		m5WantErr(t, in, err, want)
 	}
 }
+
+func TestOptionalSecretHeaderOmitted(t *testing.T) {
+	tpl := "params:\n  url: { required: true }\n  token: { secret: true, default: \"\" }\n" +
+		"sources:\n  s:\n    type: http\n    url: \"{{url}}\"\n    headers:\n      Authorization: \"Bearer {{token}}\"\n      X-Static: fixed\n" +
+		"tile:\n  title: T\n  widget: stat\n  values:\n    - { label: A, source: s, query: \"$.a\" }\n"
+	c, err := m5Load(t, tpl, `url: "http://svc:8080"`)
+	testutil.Require(t, err == nil, err)
+	var h map[string]string
+	for _, sc := range c.Sources {
+		h = sc.Headers
+	}
+	testutil.Eq(t, h, map[string]string{"X-Static": "fixed"})
+
+	c, err = m5Load(t, tpl, `url: "http://svc:8080", token: "${EZDASH_SECRET_X}"`)
+	testutil.Require(t, err == nil, err)
+	for _, sc := range c.Sources {
+		h = sc.Headers
+	}
+	testutil.Eq(t, h, map[string]string{"Authorization": "Bearer ${EZDASH_SECRET_X}", "X-Static": "fixed"})
+}

@@ -90,6 +90,9 @@ func New(cfg config.SourceConfig, r secrets.Resolver) (*Client, error) {
 		if err != nil {
 			return nil, fmt.Errorf("source %q: header %s: %w", cfg.Name, k, err)
 		}
+		if strings.TrimSpace(ev) == "" {
+			continue // an empty header (unset optional secret) is not sent
+		}
 		c.headers[k] = ev
 		c.secrets = append(c.secrets, secretValues(v, r)...)
 	}

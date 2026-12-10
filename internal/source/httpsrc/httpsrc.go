@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -65,6 +66,9 @@ func New(kind string, cfg config.SourceConfig, r secrets.Resolver) (*Client, err
 		ev, err := r.Expand(v)
 		if err != nil {
 			return nil, fmt.Errorf("source %q: header %s: %w", cfg.Name, k, err)
+		}
+		if strings.TrimSpace(ev) == "" {
+			continue // an empty header (unset optional secret) is not sent
 		}
 		c.headers[k] = ev
 		c.secrets = append(c.secrets, secretValues(v, r)...)
