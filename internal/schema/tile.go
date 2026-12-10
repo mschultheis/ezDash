@@ -181,9 +181,11 @@ func templateTile() obj {
 	}
 }
 
-// checkSchema is a tile check: exactly one of http, tcp, docker (container
-// name) or kubernetes (<namespace>/<service>). Template checks may hold
-// {{param}} placeholders, so they get no patterns.
+// checkSchema is a tile check: one of http, tcp, docker (container name) or
+// kubernetes (<namespace>/<service>). The loader enforces "exactly one";
+// the schema does not, as dashboard.yaml files of older releases may set
+// http and tcp together or leave the check empty (loaded with a warning).
+// Template checks may hold {{param}} placeholders, so they get no patterns.
 func checkSchema(patterns bool) obj {
 	docker := str("Docker container")
 	kube := str("Kubernetes Service (namespace/name)")
@@ -194,8 +196,6 @@ func checkSchema(patterns bool) obj {
 	return obj{
 		"type":                 "object",
 		"additionalProperties": false,
-		"minProperties":        1,
-		"maxProperties":        1,
 		"x-ezdash-label":       "Check",
 		"properties": obj{
 			"http":       str("HTTP URL"),

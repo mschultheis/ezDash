@@ -25,20 +25,44 @@ func TestCheckExactlyOneKind(t *testing.T) {
 		testutil.Eq(t, *c.Pages[0].Groups[0].Tiles[0].Check, want)
 	}
 	bad := map[string]string{
-		", check: {}": "exactly one of http, tcp, docker or kubernetes",
-		", check: {http: \"https://x.test\", tcp: \"x:1\"}": "exactly one of http, tcp, docker or kubernetes",
-		", check: {docker: a, kubernetes: b/c}":             "exactly one of http, tcp, docker or kubernetes",
-		", check: {docker: \"/a\"}":                         "check.docker: must be a container name",
-		", check: {docker: \"a b\"}":                        "check.docker: must be a container name",
-		", check: {kubernetes: jellyfin}":                   "check.kubernetes: must be <namespace>/<service>",
-		", check: {kubernetes: \"Media/jellyfin\"}":         "check.kubernetes: must be <namespace>/<service>",
-		", check: {kubernetes: \"media/a/b\"}":              "check.kubernetes: must be <namespace>/<service>",
-		", check: {ping: x}":                                "ping",
+		", check: {docker: a, kubernetes: b/c}":          "exactly one of http, tcp, docker or kubernetes",
+		", check: {http: \"https://x.test\", docker: a}": "exactly one of http, tcp, docker or kubernetes",
+		", check: {docker: \"/a\"}":                      "check.docker: must be a container name",
+		", check: {docker: \"a b\"}":                     "check.docker: must be a container name",
+		", check: {kubernetes: jellyfin}":                "check.kubernetes: must be <namespace>/<service>",
+		", check: {kubernetes: \"Media/jellyfin\"}":      "check.kubernetes: must be <namespace>/<service>",
+		", check: {kubernetes: \"media/a/b\"}":           "check.kubernetes: must be <namespace>/<service>",
+		", check: {ping: x}":                             "ping",
 	}
 	for extra, want := range bad {
 		_, err := loadDash(t, tileDash(extra))
 		testutil.Require(t, err != nil && strings.Contains(err.Error(), want), extra, ": ", err)
 	}
+}
+
+// TestLegacyDashboardChecks: dashboard.yaml keeps the check forms older
+// releases accepted (http+tcp runs http, an empty check is no check), with
+// a warning naming the tile; the editor's strict load rejects them.
+func TestLegacyDashboardChecks(t *testing.T) {
+	cases := map[string]*Check{
+		", id: both, check: {http: \"https://x.test\", tcp: \"x:1\"}": {HTTP: "https://x.test"},
+		", id: both, check: {}": nil,
+	}
+	for extra, want := range cases {
+		c, err := loadDash(t, tileDash(extra))
+		testutil.Require(t, err == nil, extra, err)
+		testutil.Eq(t, c.Pages[0].Groups[0].Tiles[0].Check, want)
+		testutil.Eq(t, len(c.Warnings), 1)
+		testutil.Require(t, strings.Contains(c.Warnings[0], `id "both"`), c.Warnings[0])
+
+		dir := newDir(t)
+		writeFile(t, filepath.Join(dir, "dashboard.yaml"), tileDash(extra))
+		_, err = LoadStrictWith(dir, testResolver(t))
+		testutil.Require(t, err != nil && strings.Contains(err.Error(), "exactly one of http, tcp, docker or kubernetes"), extra, err)
+	}
+	c, err := loadDash(t, tileDash(", check: {tcp: \"x:1\"}"))
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, len(c.Warnings), 0)
 }
 
 // metaCheckTemplate is a link template with a default HTTP check.

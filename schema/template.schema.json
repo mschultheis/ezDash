@@ -45,8 +45,6 @@
         },
         "check": {
           "additionalProperties": false,
-          "maxProperties": 1,
-          "minProperties": 1,
           "properties": {
             "docker": {
               "type": "string",
@@ -321,8 +319,6 @@
       "properties": {
         "check": {
           "additionalProperties": false,
-          "maxProperties": 1,
-          "minProperties": 1,
           "properties": {
             "docker": {
               "type": "string",

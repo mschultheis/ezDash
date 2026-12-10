@@ -143,7 +143,10 @@ pages:
 A `status` tile does the same, but also shows "reachable · 12 ms" or the
 error in its body.
 
-A `check` sets exactly one of `http`, `tcp`, `docker` or `kubernetes`. With
+A `check` sets exactly one of `http`, `tcp`, `docker` or `kubernetes`.
+For compatibility, `dashboard.yaml` still loads two older forms with a
+warning in the log: `http` and `tcp` together (only `http` runs) and an
+empty `check: {}` (no check). The editor does not save them. With
 `docker: <container name>` or `kubernetes: <namespace>/<service>` the dot
 comes from the container's healthcheck or the Service's ready endpoints
 instead of a probe, which suits services without an API. These two need the

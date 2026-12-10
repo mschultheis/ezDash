@@ -122,8 +122,6 @@
       "properties": {
         "check": {
           "additionalProperties": false,
-          "maxProperties": 1,
-          "minProperties": 1,
           "properties": {
             "docker": {
               "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",

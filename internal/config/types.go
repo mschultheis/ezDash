@@ -9,6 +9,9 @@ type Config struct {
 	Sources  map[string]SourceConfig
 	Pages    []Page
 	Kiosks   map[string]Kiosk
+	// Warnings are non-fatal load findings (already logged), e.g. a
+	// dashboard.yaml tile check in a form only kept for compatibility.
+	Warnings []string
 }
 
 type Settings struct {

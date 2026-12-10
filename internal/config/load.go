@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -114,6 +115,18 @@ func Load(dir string) (*Config, error) { return LoadWith(dir, secrets.FromEnv())
 // source URLs and headers are only checked (syntax and allowed namespace, not
 // existence), never expanded: Config keeps the unexpanded ${...} strings.
 func LoadWith(dir string, r secrets.Resolver) (*Config, error) {
+	return loadWith(dir, r, false)
+}
+
+// LoadStrictWith is LoadWith for configs about to be written by the editor:
+// dashboard.yaml tile checks must set exactly one kind, as for discovered
+// tiles. LoadWith accepts (with a warning) the older forms: http and tcp
+// both set (http wins) and an empty check (no check).
+func LoadStrictWith(dir string, r secrets.Resolver) (*Config, error) {
+	return loadWith(dir, r, true)
+}
+
+func loadWith(dir string, r secrets.Resolver, strict bool) (*Config, error) {
 	c := &Config{}
 	if err := loadSettings(dir, c, r); err != nil {
 		return nil, err
@@ -121,8 +134,11 @@ func LoadWith(dir string, r secrets.Resolver) (*Config, error) {
 	if err := loadSources(dir, c, r); err != nil {
 		return nil, err
 	}
-	if err := loadDashboard(dir, c, r); err != nil {
+	if err := loadDashboard(dir, c, r, strict); err != nil {
 		return nil, err
+	}
+	for _, w := range c.Warnings {
+		log.Printf("config: warning: %s", w)
 	}
 	return c, nil
 }
@@ -260,7 +276,7 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 	return nil
 }
 
-func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
+func loadDashboard(dir string, c *Config, res secrets.Resolver, strict bool) error {
 	var r rawDashboard
 	if _, err := decode(dir, "dashboard.yaml", false, &r); err != nil {
 		return err
@@ -277,6 +293,12 @@ func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
 				rt, err := expandTemplate(dir, c, res, rt, tpls)
 				if err != nil {
 					return fmt.Errorf("%s: %w", path, err)
+				}
+				if !strict {
+					var w string
+					if rt.Check, w = legacyCheck(rt.Check); w != "" {
+						c.Warnings = append(c.Warnings, fmt.Sprintf("%s (%s): %s", path, tileName(rt), w))
+					}
 				}
 				t, err := buildTile(c, rt, fmt.Sprintf("p%d-g%d-t%d", pi, gi, ti))
 				if err != nil && tplName != "" {
@@ -296,6 +318,30 @@ func loadDashboard(dir string, c *Config, res secrets.Resolver) error {
 		c.Pages = append(c.Pages, p)
 	}
 	return buildKiosks(r.Kiosks, c)
+}
+
+// legacyCheck maps the dashboard.yaml check forms older releases accepted
+// onto the strict one-kind form: http and tcp both set run only http, and an
+// empty check is no check. The returned warning is empty if c needed no
+// change. Docker and kubernetes checks are new, so they get no leniency.
+func legacyCheck(c *Check) (*Check, string) {
+	switch {
+	case c == nil || c.Docker != "" || c.Kubernetes != "":
+		return c, ""
+	case c.HTTP != "" && c.TCP != "":
+		return &Check{HTTP: c.HTTP}, "check sets both http and tcp; only http is used, remove tcp"
+	case c.HTTP == "" && c.TCP == "":
+		return nil, "check sets no kind and is ignored; set one of http, tcp, docker or kubernetes or remove it"
+	}
+	return c, ""
+}
+
+// tileName names a tile in a warning: its id, else its title.
+func tileName(r rawTile) string {
+	if r.ID != "" {
+		return "id " + strconv.Quote(r.ID)
+	}
+	return "title " + strconv.Quote(r.Title)
 }
 
 func buildTile(c *Config, r rawTile, autoID string) (Tile, error) {

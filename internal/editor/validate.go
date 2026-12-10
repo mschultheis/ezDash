@@ -21,6 +21,7 @@ var quoted = regexp.MustCompile("`[^`]*`")
 // directory links to the real widgets/ directory, so templates resolve
 // exactly as in production (custom templates, also those shadowing a
 // built-in). Loader errors become *ValidationError.
+// dashboard.yaml is loaded strictly (config.LoadStrictWith).
 func (s *Store) validate(name string, content []byte) (*config.Config, error) {
 	tmp, err := os.MkdirTemp("", "ezdash-validate-")
 	if err != nil {
@@ -45,7 +46,13 @@ func (s *Store) validate(name string, content []byte) (*config.Config, error) {
 			return nil, err
 		}
 	}
-	c, err := config.LoadWith(tmp, s.r)
+	// Writes of dashboard.yaml use the strict loader: tile checks the
+	// loader only keeps for compatibility (with a warning) are not written.
+	load := config.LoadWith
+	if name == "dashboard.yaml" {
+		load = config.LoadStrictWith
+	}
+	c, err := load(tmp, s.r)
 	if err != nil {
 		msg := strings.ReplaceAll(err.Error(), tmp+string(filepath.Separator), "")
 		msg = strings.ReplaceAll(msg, tmp, "")
