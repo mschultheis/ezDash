@@ -1,0 +1,31 @@
+ezdash_template: 1
+description: Users, files, shares, active users and version of a Nextcloud server from the serverinfo app
+meta:
+  name: Nextcloud
+  category: storage
+  icon: nextcloud
+  docs: https://github.com/nextcloud/serverinfo
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "The monitoring token was rejected: set one with occ config:app:set serverinfo token --value <token> (or Administration settings > System) and put it into the token secret."
+    not_found: "Check the base URL (include a sub path such as /nextcloud if Nextcloud lives there) and that the serverinfo app is enabled."
+    forbidden: "Nextcloud rejects the request: add the ezDash host to trusted_domains or check the reverse proxy."
+params:
+  url:   { required: true, description: "Nextcloud base URL, e.g. https://cloud.home.example" }
+  token: { required: true, secret: true, description: "serverinfo monitoring token (NC-Token) as a secret reference" }
+  title: { default: "Nextcloud", description: tile title }
+sources:
+  nextcloud:
+    type: http
+    url: "{{url}}"
+    headers: { NC-Token: "{{token}}", OCS-APIRequest: "true" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Users, source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.nextcloud.storage.num_users", decimals: 0 }
+    - { label: Files, source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.nextcloud.storage.num_files", decimals: 0 }
+    - { label: Active (24 h), source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.activeUsers.last24hours", decimals: 0 }
+    - { label: Version, source: nextcloud, query: "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json $.ocs.data.nextcloud.system.version" }

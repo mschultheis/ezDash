@@ -1,0 +1,32 @@
+ezdash_template: 1
+description: Environments and running and stopped containers of a Portainer Docker environment
+meta:
+  name: Portainer
+  category: infrastructure
+  icon: portainer
+  docs: https://docs.portainer.io/api/access
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "The access token was rejected: create one under My account > Access tokens in Portainer and put it into the token secret."
+    not_found: "Wrong base URL or environment id: use the Portainer address (port 9443 over https, 9000 over http) and the id of the Docker environment in the environment param."
+    tls: "Portainer serves a self-signed certificate by default: install a trusted one or use the http port 9000."
+params:
+  url:         { required: true, description: "Portainer base URL, e.g. https://portainer.home.example:9443" }
+  token:       { required: true, secret: true, description: "Portainer access token as a secret reference" }
+  environment: { default: "1", description: "id of the Docker environment (Environments, URL .../#!/<id>/...)" }
+  title:       { default: "Portainer", description: tile title }
+sources:
+  portainer:
+    type: http
+    url: "{{url}}"
+    headers: { X-API-Key: "{{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Environments, source: portainer, query: "/api/endpoints $[*] | count", decimals: 0 }
+    - { label: Containers, source: portainer, query: "/api/endpoints/{{environment}}/docker/containers/json?all=1 $[*] | count", decimals: 0 }
+    - { label: Running, source: portainer, query: "/api/endpoints/{{environment}}/docker/containers/json?all=1 $[?(@.State == \"running\")] | count", decimals: 0 }
+    - { label: Stopped, source: portainer, query: "/api/endpoints/{{environment}}/docker/containers/json?all=1 $[?(@.State == \"exited\")] | count", decimals: 0 }

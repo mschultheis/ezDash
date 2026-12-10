@@ -1,0 +1,30 @@
+ezdash_template: 1
+description: Download queue, missing movies, movie count and health issues of Radarr
+meta:
+  name: Radarr
+  category: downloads
+  icon: radarr
+  docs: https://radarr.tv/docs/api/
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "The API key was rejected: copy it from Settings > General > Security > API Key into the api_key secret."
+    not_found: "Wrong base path or API version: include the URL Base (Settings > General) in the url param; Radarr v3 and later both answer under /api/v3."
+params:
+  url:     { required: true, description: "Radarr base URL including a URL Base if set, e.g. http://radarr.home.example:7878" }
+  api_key: { required: true, secret: true, description: "Radarr API key as a secret reference" }
+  title:   { default: "Radarr", description: tile title }
+sources:
+  radarr:
+    type: http
+    url: "{{url}}"
+    headers: { X-Api-Key: "{{api_key}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Queue, source: radarr, query: "/api/v3/queue?page=1&pageSize=1 $.totalRecords", decimals: 0 }
+    - { label: Missing, source: radarr, query: "/api/v3/wanted/missing?page=1&pageSize=1 $.totalRecords", decimals: 0 }
+    - { label: Movies, source: radarr, query: "/api/v3/movie $[*] | count", decimals: 0 }
+    - { label: Health issues, source: radarr, query: "/api/v3/health $[*] | count", decimals: 0, warn: 1 }

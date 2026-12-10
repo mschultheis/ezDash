@@ -1,0 +1,1 @@
+{"count":23,"next":"http://paperless.home.example/api/tags/?page=2&page_size=1","previous":null,"all":[],"results":[{"id":1,"name":"inbox","is_inbox_tag":true}]}

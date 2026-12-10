@@ -1,0 +1,5 @@
+[{"Id":"a1","Names":["/web"],"Image":"nginx:1.27","State":"running","Status":"Up 3 days"},
+ {"Id":"b2","Names":["/db"],"Image":"postgres:16","State":"running","Status":"Up 3 days (healthy)"},
+ {"Id":"c3","Names":["/job"],"Image":"alpine:3","State":"exited","Status":"Exited (0) 2 hours ago"},
+ {"Id":"d4","Names":["/old"],"Image":"redis:7","State":"exited","Status":"Exited (137) 5 days ago"},
+ {"Id":"e5","Names":["/tmp"],"Image":"busybox","State":"created","Status":"Created"}]

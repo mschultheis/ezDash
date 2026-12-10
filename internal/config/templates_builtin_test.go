@@ -36,6 +36,12 @@ var builtinWant = map[string]struct {
 	"jellyfin":          {"list", 4},
 	"plex":              {"list", 4},
 	"uptime-kuma":       {"list", 4},
+	"portainer":         {"list", 4},
+	"nextcloud":         {"list", 4},
+	"immich":            {"list", 3},
+	"sonarr":            {"list", 4},
+	"radarr":            {"list", 4},
+	"paperless":         {"list", 4},
 
 	"kubernetes-cluster-prometheus": {"list", 5},
 }

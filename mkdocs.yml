@@ -92,6 +92,12 @@ nav:
       - Jellyfin: integrations/jellyfin.md
       - Plex: integrations/plex.md
       - Uptime Kuma: integrations/uptime-kuma.md
+      - Portainer: integrations/portainer.md
+      - Nextcloud: integrations/nextcloud.md
+      - Immich: integrations/immich.md
+      - Sonarr: integrations/sonarr.md
+      - Radarr: integrations/radarr.md
+      - Paperless-ngx: integrations/paperless.md
       - Kubernetes cluster (Prometheus): integrations/kubernetes-cluster-prometheus.md
       - Zabbix host: integrations/zabbix-host.md
       - Netdata host: integrations/netdata-host.md

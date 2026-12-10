@@ -1,0 +1,1 @@
+[{"Id":1,"Name":"local","Type":1,"URL":"unix:///var/run/docker.sock","Status":1},{"Id":2,"Name":"edge","Type":4,"URL":"tcp://192.0.2.20:9001","Status":1}]
