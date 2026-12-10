@@ -20,7 +20,7 @@ Built-in templates:
 | Name             | Params                                                                                            | Shows                             |
 | ---------------- | ------------------------------------------------------------------------------------------------- | --------------------------------- |
 | `netdata-host`   | `url` (required), `token` (secret), `title`                                                       | CPU, RAM, load (sparkline)        |
-| `zabbix-host`    | `url`, `token` (secret), `host` (all required), `title`                                           | CPU, RAM (sparkline)              |
+| `zabbix-host`    | `url`, `token` (secret), `host` (all required), `title`                                           | CPU, RAM, load (sparkline)        |
 | `argocd`         | `url`, `token` (secret) (required), `title`                                                       | Apps, Synced, OutOfSync, Degraded |
 | `grafana-alerts` | `url`, `token` (secret) (required), `title`                                                       | Firing, Pending alerts            |
 | `home-assistant` | `url`, `token` (secret), `entity_1` (required), `entity_2..3`, `label_1..3`, `unit_1..3`, `title` | up to three entity states         |

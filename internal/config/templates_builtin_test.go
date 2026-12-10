@@ -15,7 +15,7 @@ var builtinWant = map[string]struct {
 	values int
 }{
 	"netdata-host":      {"stat", 3},
-	"zabbix-host":       {"stat", 2},
+	"zabbix-host":       {"stat", 3},
 	"argocd":            {"list", 4},
 	"grafana-alerts":    {"stat", 2},
 	"home-assistant":    {"stat", 3},
@@ -53,6 +53,14 @@ var builtinWant = map[string]struct {
 	"cockpit":           {"link", 0},
 
 	"kubernetes-cluster-prometheus": {"list", 5},
+	"kubernetes-cluster-influx":     {"list", 5},
+	"host-prometheus":               {"stat", 3},
+	"host-influx":                   {"stat", 3},
+	"docker-containers-prometheus":  {"list", 3},
+	"docker-containers-influx":      {"list", 3},
+	"interfaces-prometheus":         {"list", 4},
+	"interfaces-zabbix":             {"list", 4},
+	"interfaces-influx":             {"list", 4},
 }
 
 // TestBuiltinTemplatesValid loads every built-in template with all of its

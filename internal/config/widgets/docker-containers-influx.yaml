@@ -1,0 +1,52 @@
+ezdash_template: 1
+description: Running containers, CPU and RAM of a Docker host, from Telegraf (inputs.docker) in InfluxDB via InfluxQL
+meta:
+  name: Docker containers (InfluxDB)
+  category: infrastructure
+  icon: docker
+  docs: https://github.com/influxdata/telegraf/tree/master/plugins/inputs/docker
+  verified: docs
+  family: docker-containers
+  backend: influx
+  hints:
+    auth: "InfluxDB wants a token (v2/v3) or credentials: set the token param, or use a sources.yaml influxdb source with basic_auth."
+    no_value: "No docker points for this host: check the host param (the host tag), the database param (default telegraf) and that Telegraf runs inputs.docker."
+params:
+  url:      { required: true, description: "InfluxDB base URL, e.g. http://influxdb.home.example:8086" }
+  token:    { secret: true, default: "", description: "optional token as a secret reference (Authorization: Token)" }
+  host:     { required: true, description: "value of the host tag Telegraf writes, e.g. docker01" }
+  database: { default: telegraf, description: "InfluxDB database (v2: a bucket with a DBRP mapping)" }
+  title:    { default: "{{host}}", description: tile title }
+sources:
+  influx: { type: influxdb, url: "{{url}}", token: "{{token}}", database: "{{database}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x1
+  sparkline: true
+  values:
+    - label: Running
+      source: influx
+      decimals: 0
+      query: >-
+        SELECT mean("n_containers_running") FROM "docker"
+        WHERE "host" = '{{host}}' AND $timeFilter
+        GROUP BY time($interval)
+    - label: CPU
+      source: influx
+      unit: "%"
+      decimals: 0
+      query: >-
+        SELECT sum("c") FROM (SELECT mean("usage_percent") AS "c" FROM "docker_container_cpu"
+        WHERE "host" = '{{host}}' AND "cpu" = 'cpu-total' AND $timeFilter
+        GROUP BY "container_name", time($interval))
+        WHERE $timeFilter GROUP BY time($interval)
+    - label: RAM
+      source: influx
+      unit: bbytes
+      decimals: 1
+      query: >-
+        SELECT sum("m") FROM (SELECT mean("usage") AS "m" FROM "docker_container_mem"
+        WHERE "host" = '{{host}}' AND $timeFilter
+        GROUP BY "container_name", time($interval))
+        WHERE $timeFilter GROUP BY time($interval)

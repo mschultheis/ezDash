@@ -1,7 +1,7 @@
 ezdash_template: 1
 description: CPU, RAM and load of a Netdata agent
 meta:
-  name: Netdata host
+  name: Host (Netdata)
   category: infrastructure
   icon: netdata
   docs: https://learn.netdata.cloud/docs/developer-and-contributor-corner/rest-api/queries/

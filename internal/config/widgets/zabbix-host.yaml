@@ -1,7 +1,7 @@
 ezdash_template: 1
 description: CPU and RAM of a host monitored by Zabbix (template "Linux by Zabbix agent")
 meta:
-  name: Zabbix host
+  name: Host (Zabbix)
   category: infrastructure
   icon: zabbix
   docs: https://www.zabbix.com/documentation/current/en/manual/api
@@ -27,3 +27,4 @@ tile:
   values:
     - { label: CPU, source: zbx, query: "{{host}}:system.cpu.util", unit: "%", decimals: 0 }
     - { label: RAM, source: zbx, query: "{{host}}:vm.memory.utilization", unit: "%", decimals: 0 }
+    - { label: Load, source: zbx, query: "{{host}}:system.cpu.load[all,avg1]", decimals: 2 }

@@ -1,0 +1,72 @@
+ezdash_template: 1
+description: Nodes ready, running pods, container restarts, CPU and RAM of a Kubernetes cluster, from Telegraf (inputs.kube_inventory, cpu, mem) in InfluxDB
+meta:
+  name: Kubernetes cluster (InfluxDB)
+  category: infrastructure
+  icon: kubernetes
+  docs: https://github.com/influxdata/telegraf/tree/master/plugins/inputs/kube_inventory
+  verified: docs
+  family: kubernetes-cluster
+  backend: influx
+  hints:
+    auth: "InfluxDB wants a token (v2/v3) or credentials: set the token param, or use a sources.yaml influxdb source with basic_auth."
+    no_value: "No kubernetes_* points: Telegraf needs inputs.kube_inventory (kubernetes_node, kubernetes_pod_container) and inputs.cpu / inputs.mem in the database param (default telegraf)."
+params:
+  url:      { required: true, description: "InfluxDB base URL, e.g. http://influxdb.home.example:8086" }
+  token:    { secret: true, default: "", description: "optional token as a secret reference (Authorization: Token)" }
+  database: { default: telegraf, description: "InfluxDB database (v2: a bucket with a DBRP mapping)" }
+  title:    { default: "Kubernetes", description: tile title }
+sources:
+  influx: { type: influxdb, url: "{{url}}", token: "{{token}}", database: "{{database}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  sparkline: true
+  values:
+    - label: Nodes ready
+      source: influx
+      decimals: 0
+      query: >-
+        SELECT count("r") FROM (SELECT last("status_condition") AS "r" FROM "kubernetes_node"
+        WHERE "condition" = 'Ready' AND "status" = 'True' AND $timeFilter
+        GROUP BY "node_name", time($interval))
+        WHERE $timeFilter GROUP BY time($interval)
+    - label: Pods running
+      source: influx
+      decimals: 0
+      query: >-
+        SELECT count("r") FROM (SELECT last("state_code") AS "r" FROM "kubernetes_pod_container"
+        WHERE "phase" = 'Running' AND $timeFilter
+        GROUP BY "namespace", "pod_name", time($interval))
+        WHERE $timeFilter GROUP BY time($interval)
+    - label: Restarts
+      source: influx
+      decimals: 0
+      query: >-
+        SELECT sum("r") FROM (SELECT last("restarts_total") AS "r" FROM "kubernetes_pod_container"
+        WHERE $timeFilter
+        GROUP BY "namespace", "pod_name", "container_name", time($interval))
+        WHERE $timeFilter GROUP BY time($interval)
+    - label: CPU
+      source: influx
+      unit: "%"
+      decimals: 0
+      warn: 80
+      crit: 90
+      max: 100
+      query: >-
+        SELECT 100 - mean("usage_idle") FROM "cpu"
+        WHERE "cpu" = 'cpu-total' AND $timeFilter
+        GROUP BY time($interval)
+    - label: RAM
+      source: influx
+      unit: "%"
+      decimals: 0
+      warn: 85
+      crit: 95
+      max: 100
+      query: >-
+        SELECT mean("used_percent") FROM "mem"
+        WHERE $timeFilter
+        GROUP BY time($interval)

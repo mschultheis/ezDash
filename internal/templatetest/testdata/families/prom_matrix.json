@@ -1,0 +1,1 @@
+{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"instance":"nas01:9100"},"values":[[1700000000,"40"],[1700000060,"41"],[1700000120,"42"]]}]}}

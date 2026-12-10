@@ -19,6 +19,7 @@ cluster (a `list` tile), read from Prometheus or a compatible server
   - `sum(kube_pod_status_phase{phase=~"Failed|Unknown"}) or vector(0)`
   - `100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))`
   - `100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))`
+- The tile has `sparkline: true`: the same queries run as range queries for the graph.
 - CPU and RAM cover every node_exporter target of the server, not only cluster
   nodes. Write your own tile with a `prometheus` source to narrow that down.
 - Verification: `docs`. Metric names and labels come from the

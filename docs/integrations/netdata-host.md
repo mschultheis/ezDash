@@ -1,4 +1,4 @@
-# Netdata host
+# Host (Netdata)
 
 Template: `netdata-host` · [All integrations](index.md)
 

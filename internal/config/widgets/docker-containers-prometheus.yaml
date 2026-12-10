@@ -1,0 +1,33 @@
+ezdash_template: 1
+description: Running containers, CPU and RAM of a Docker host, from cAdvisor in a Prometheus-compatible server
+meta:
+  name: Docker containers (Prometheus)
+  category: infrastructure
+  icon: docker
+  docs: https://github.com/google/cadvisor/blob/master/docs/storage/prometheus.md
+  verified: docs
+  family: docker-containers
+  backend: prometheus
+  hints:
+    auth: "The Prometheus-compatible server wants a bearer token: set the token param."
+    no_value: "No container_* series with a name label for this host: check the host param (instance label without port), the job param (default cadvisor) and that cAdvisor is scraped."
+params:
+  url:   { required: true, description: "Prometheus-compatible base URL, e.g. http://prometheus.home.example:9090" }
+  token: { secret: true, default: "", description: "optional bearer token as a secret reference" }
+  host:  { required: true, description: "host name or address in the instance label, without the port, e.g. docker01" }
+  job:   { default: cadvisor, description: "job label of the cAdvisor scrape" }
+  title: { default: "{{host}}", description: tile title }
+sources:
+  prom:
+    type: prometheus
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x1
+  sparkline: true
+  values:
+    - { label: Running, source: prom, query: 'count((time() - container_last_seen{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",name!=""}) < 120)', decimals: 0 }
+    - { label: CPU, source: prom, query: '100 * sum(rate(container_cpu_usage_seconds_total{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",name!=""}[5m]))', unit: "%", decimals: 0 }
+    - { label: RAM, source: prom, query: 'sum(container_memory_working_set_bytes{job="{{job}}",instance=~"{{host}}(:[0-9]+)?",name!=""})', unit: bbytes, decimals: 1 }

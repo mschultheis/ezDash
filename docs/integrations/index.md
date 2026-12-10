@@ -75,8 +75,39 @@ error class once, not every poll.
 | [Dozzle](dozzle.md) | `dozzle` | Link tile with a liveness check (no polling API). |
 | [Cockpit](cockpit.md) | `cockpit` | Link tile with a liveness check (no polling API). |
 | [Kubernetes cluster (Prometheus)](kubernetes-cluster-prometheus.md) | `kubernetes-cluster-prometheus` | Nodes ready, running and failed pods, CPU and RAM from kube-state-metrics and node_exporter (a `list` tile). |
-| [Zabbix host](zabbix-host.md) | `zabbix-host` | CPU and RAM utilisation of a host monitored by Zabbix (a `stat` tile). |
-| [Netdata host](netdata-host.md) | `netdata-host` | CPU, RAM and load of a Netdata agent (a `stat` tile). |
+| [Kubernetes cluster (InfluxDB)](kubernetes-cluster-influx.md) | `kubernetes-cluster-influx` | Nodes ready, running pods, restarts, CPU and RAM from Telegraf in InfluxDB (a `list` tile). |
+| [Host (Zabbix)](zabbix-host.md) | `zabbix-host` | CPU, RAM and load of a host monitored by Zabbix (a `stat` tile). |
+| [Host (Netdata)](netdata-host.md) | `netdata-host` | CPU, RAM and load of a Netdata agent (a `stat` tile). |
+| [Host (Prometheus)](host-prometheus.md) | `host-prometheus` | CPU, RAM and load of a host scraped by node_exporter (a `stat` tile). |
+| [Host (InfluxDB)](host-influx.md) | `host-influx` | CPU, RAM and load of a host monitored by Telegraf (a `stat` tile). |
+| [Docker containers (Prometheus)](docker-containers-prometheus.md) | `docker-containers-prometheus` | Running containers, CPU and RAM of a Docker host from cAdvisor (a `list` tile). |
+| [Docker containers (InfluxDB)](docker-containers-influx.md) | `docker-containers-influx` | Running containers, CPU and RAM of a Docker host from Telegraf (a `list` tile). |
+| [Network interface (Prometheus)](interfaces-prometheus.md) | `interfaces-prometheus` | Link, traffic and errors of one interface from snmp_exporter (a `list` tile). |
+| [Network interface (Zabbix)](interfaces-zabbix.md) | `interfaces-zabbix` | Link, traffic and errors of one interface of a Zabbix agent host (a `list` tile). |
+| [Network interface (InfluxDB)](interfaces-influx.md) | `interfaces-influx` | Traffic, errors and drops of one interface from Telegraf (a `list` tile). |
+
+## Monitoring families
+
+Some tiles exist for several monitoring backends. They share one `meta.family`
+and differ in `meta.backend`; the editor shows one card per family with the
+backends as choices. Inside a family the params keep their names: `url`,
+`token` (secret), `host`, `title`, plus `job` (Prometheus, default `node`,
+`cadvisor` or `snmp`) or `database` (InfluxDB, default `telegraf`) where the
+backend needs it. Every variant has `sparkline: true`: the value queries also
+run as range queries for the graph (Prometheus `query_range`, InfluxQL
+`GROUP BY time($interval)`, Zabbix history).
+
+| Family | Prometheus | InfluxDB (Telegraf) | Zabbix | Netdata |
+| --- | --- | --- | --- | --- |
+| Host: CPU, RAM, load | [`host-prometheus`](host-prometheus.md) | [`host-influx`](host-influx.md) | [`zabbix-host`](zabbix-host.md) | [`netdata-host`](netdata-host.md) |
+| Kubernetes cluster | [`kubernetes-cluster-prometheus`](kubernetes-cluster-prometheus.md) | [`kubernetes-cluster-influx`](kubernetes-cluster-influx.md) | | |
+| Docker containers | [`docker-containers-prometheus`](docker-containers-prometheus.md) | [`docker-containers-influx`](docker-containers-influx.md) | | |
+| Network interface | [`interfaces-prometheus`](interfaces-prometheus.md) | [`interfaces-influx`](interfaces-influx.md) | [`interfaces-zabbix`](interfaces-zabbix.md) | |
+
+Exceptions: `zabbix-host` and `interfaces-zabbix` require `token` (the Zabbix
+API always does); `netdata-host` has no `host` (the agent is the host);
+`kubernetes-cluster-*` have no `host`. `mikrotik-mktxp` is vendor specific
+and belongs to no family.
 
 Each page lists the parameters, the least-privilege token to create, the
 API request ezDash sends and a ready-to-copy tile.

@@ -108,8 +108,16 @@ nav:
       - Dozzle: integrations/dozzle.md
       - Cockpit: integrations/cockpit.md
       - Kubernetes cluster (Prometheus): integrations/kubernetes-cluster-prometheus.md
-      - Zabbix host: integrations/zabbix-host.md
-      - Netdata host: integrations/netdata-host.md
+      - Kubernetes cluster (InfluxDB): integrations/kubernetes-cluster-influx.md
+      - Host (Zabbix): integrations/zabbix-host.md
+      - Host (Netdata): integrations/netdata-host.md
+      - Host (Prometheus): integrations/host-prometheus.md
+      - Host (InfluxDB): integrations/host-influx.md
+      - Docker containers (Prometheus): integrations/docker-containers-prometheus.md
+      - Docker containers (InfluxDB): integrations/docker-containers-influx.md
+      - Network interface (Prometheus): integrations/interfaces-prometheus.md
+      - Network interface (Zabbix): integrations/interfaces-zabbix.md
+      - Network interface (InfluxDB): integrations/interfaces-influx.md
   - Discovery: discovery.md
   - Operations: operations.md
   - Development: development.md
