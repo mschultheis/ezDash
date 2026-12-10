@@ -457,6 +457,7 @@ var familyExceptions = map[string][]string{
 	"zabbix-host":       {"token"}, // the Zabbix API always needs a token
 	"interfaces-zabbix": {"token"},
 	"netdata-host":      {"host"}, // a Netdata agent is the host
+	"host-glances":      {"host"}, // a Glances server is the host
 }
 
 // TestFamilyParamsConsistent requires that all variants of a family share the
@@ -475,6 +476,10 @@ func TestFamilyParamsConsistent(t *testing.T) {
 		testutil.Require(t, len(families[f]) >= 2, "family", f, "has fewer than two variants")
 	}
 	for fam, vs := range families {
+		// The reference set comes from a variant without exceptions.
+		slices.SortStableFunc(vs, func(a, b config.TemplateInfo) int {
+			return len(familyExceptions[a.Name]) - len(familyExceptions[b.Name])
+		})
 		t.Run(fam, func(t *testing.T) {
 			var ref []string
 			for _, v := range vs {

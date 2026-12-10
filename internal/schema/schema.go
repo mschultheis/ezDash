@@ -623,7 +623,7 @@ func templateMeta() obj {
 			"service_version": str("Service version"),
 			"verified":        enum("Verification", []string{"live", "source", "docs"}),
 			"family":          str("Family"),
-			"backend":         enum("Backend", []string{"prometheus", "zabbix", "netdata", "influx"}),
+			"backend":         enum("Backend", []string{"prometheus", "zabbix", "netdata", "influx", "glances"}),
 			"check":           checkSchema(false),
 			"hints": obj{
 				"type":                 "object",

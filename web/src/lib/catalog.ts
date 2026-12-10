@@ -51,7 +51,7 @@ export const CATEGORIES = [
 ]
 
 /** Backend order of the variants of a family. */
-export const BACKENDS = ['prometheus', 'zabbix', 'netdata', 'influx']
+export const BACKENDS = ['prometheus', 'zabbix', 'netdata', 'influx', 'glances']
 
 /** Secret params only accept a reference (see docs/widget-templates.md). */
 export const SECRET_PATTERN = '^\\$\\{(EZDASH_SECRET_[A-Z0-9_]+|file:/.+)\\}$'
@@ -66,7 +66,7 @@ function backendRank(b: string | undefined): number {
   return i < 0 ? BACKENDS.length : i
 }
 
-const BACKEND_WORDS = 'prometheus|zabbix|netdata|influx(?:db)?'
+const BACKEND_WORDS = 'prometheus|zabbix|netdata|influx(?:db)?|glances'
 const suffixRe = new RegExp(`\\s*(?:\\(\\s*(?:${BACKEND_WORDS})\\s*\\)|[-–—:]\\s*(?:${BACKEND_WORDS}))\\s*$`, 'i')
 
 /** Display title of a family card: the variant's title without its backend suffix. */

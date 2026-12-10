@@ -1,0 +1,30 @@
+[
+ {
+  "added_on": 1765440000,
+  "amount_left": 1048576,
+  "category": "linux",
+  "dlspeed": 2000000,
+  "eta": 8640000,
+  "hash": "00000000000000000000000022e550def1a626a9",
+  "name": "debian-13.iso",
+  "num_seeds": 12,
+  "progress": 0.5,
+  "size": 2147483648,
+  "state": "downloading",
+  "upspeed": 0
+ },
+ {
+  "added_on": 1765440000,
+  "amount_left": 1048576,
+  "category": "linux",
+  "dlspeed": 500000,
+  "eta": 8640000,
+  "hash": "0000000000000000000000004e6146fbd9ad0cae",
+  "name": "ubuntu-26.04.iso",
+  "num_seeds": 12,
+  "progress": 0.5,
+  "size": 2147483648,
+  "state": "downloading",
+  "upspeed": 0
+ }
+]

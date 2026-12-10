@@ -6,11 +6,15 @@ All files in this directory are taken from [homarr-labs/dashboard-icons](https:/
 | --- | --- | --- |
 | `adguard-home.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/adguard-home.svg | Apache-2.0 |
 | `argo-cd.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/argo-cd.svg | Apache-2.0 |
+| `authentik.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/authentik.svg | Apache-2.0 (fetched 2026-12-11) |
 | `cockpit.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/cockpit.svg | Apache-2.0 |
 | `docker.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/docker.svg | Apache-2.0 |
 | `dozzle.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/dozzle.svg | Apache-2.0 |
 | `fritzbox.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/fritzbox.svg | Apache-2.0 |
+| `gitea.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/gitea.svg | Apache-2.0 (fetched 2026-12-11) |
+| `glances.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/glances.svg | Apache-2.0 (fetched 2026-12-11) |
 | `grafana.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/grafana.svg | Apache-2.0 |
+| `healthchecks.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/healthchecks.svg | Apache-2.0 (fetched 2026-12-11) |
 | `home-assistant.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/home-assistant.svg | Apache-2.0 |
 | `idrac.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/idrac.svg | Apache-2.0 |
 | `immich.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/immich.svg | Apache-2.0 |
@@ -27,11 +31,16 @@ All files in this directory are taken from [homarr-labs/dashboard-icons](https:/
 | `plex.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/plex.svg | Apache-2.0 |
 | `portainer.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/portainer.svg | Apache-2.0 |
 | `prometheus.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/prometheus.svg | Apache-2.0 |
+| `prowlarr.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/prowlarr.svg | Apache-2.0 (fetched 2026-12-11) |
 | `proxmox.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/proxmox.svg | Apache-2.0 |
+| `qbittorrent.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/qbittorrent.svg | Apache-2.0 (fetched 2026-12-11) |
 | `radarr.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/radarr.svg | Apache-2.0 |
+| `sabnzbd.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/sabnzbd.svg | Apache-2.0 (fetched 2026-12-11) |
+| `seerr.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/seerr.svg | Apache-2.0 (fetched 2026-12-11) |
 | `sonarr.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/sonarr.svg | Apache-2.0 |
 | `synology.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/synology.svg | Apache-2.0 |
 | `tailscale.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/tailscale.svg | Apache-2.0 |
+| `tautulli.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/tautulli.svg | Apache-2.0 (fetched 2026-12-11) |
 | `technitium.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/technitium.svg | Apache-2.0 |
 | `traefik.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/traefik.svg | Apache-2.0 |
 | `truenas.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/truenas.svg | Apache-2.0 |

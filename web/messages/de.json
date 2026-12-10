@@ -337,6 +337,7 @@
   "catalog_backend_zabbix": "Zabbix",
   "catalog_backend_netdata": "Netdata",
   "catalog_backend_influx": "InfluxDB",
+  "catalog_backend_glances": "Glances",
   "catalog_secret_hint": "Geheimnis: eine Referenz eintragen, {env} (Umgebungsvariable) oder {file} (Datei), nie den Wert selbst.",
   "catalog_required": "Pflichtfeld.",
   "catalog_secret_invalid": "Eine Referenz wie {env} oder {file} verwenden.",

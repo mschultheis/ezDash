@@ -1,0 +1,30 @@
+ezdash_template: 1
+description: Version and unread notifications of a Gitea or Forgejo server
+meta:
+  name: Gitea / Forgejo
+  category: productivity
+  icon: gitea
+  docs: https://docs.gitea.com/development/api-usage
+  service_version: "Gitea 28.4, Forgejo 17.0"
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "The token was rejected: create an access token (Settings > Applications) with the read:notification scope and check the secret."
+    forbidden: "The token needs the read:notification scope."
+    not_found: "Use the Gitea or Forgejo base URL (with a sub-path if you serve it under one); the API lives at /api/v1."
+params:
+  url:   { required: true, description: "Gitea or Forgejo base URL, e.g. https://git.home.example" }
+  token: { required: true, secret: true, description: "access token with the read:notification scope as a secret reference" }
+  title: { default: "Gitea", description: tile title }
+sources:
+  gitea:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "token {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x1
+  values:
+    - { label: Notifications, source: gitea, query: "/api/v1/notifications/new $.new", decimals: 0, warn: 0 }
+    - { label: Version, source: gitea, query: "/api/v1/version $.version" }

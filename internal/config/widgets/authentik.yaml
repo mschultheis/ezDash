@@ -1,0 +1,32 @@
+ezdash_template: 1
+description: Version, update status, connected workers and failed tasks of authentik
+meta:
+  name: authentik
+  category: security
+  icon: authentik
+  docs: https://docs.goauthentik.io/developer-docs/api/
+  service_version: "2026.11"
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "The token was rejected: create an API token for a service account (Directory > Tokens and App passwords, intent API) and check the secret."
+    forbidden: "The token's user needs a role with the permission 'Can view system info' (authentik_rbac.view_system_info) for the worker count."
+    not_found: "authentik before 2026.5 serves the worker list at another path (/api/v3/tasks/workers without the slash, /api/v3/admin/workers/ before 2025.8); the task status needs 2025.8 or later."
+params:
+  url:   { required: true, description: "authentik base URL, e.g. https://auth.home.example" }
+  token: { required: true, secret: true, description: "API token of a service account as a secret reference" }
+  title: { default: "authentik", description: tile title }
+sources:
+  ak:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Version, source: ak, query: "/api/v3/admin/version/ $.version_current" }
+    - { label: Update available, source: ak, query: "/api/v3/admin/version/ $.outdated", warn: 0 }
+    - { label: Workers, source: ak, query: "/api/v3/tasks/workers/ $[*] | count", decimals: 0, crit: 1, below: true }
+    - { label: Failed tasks, source: ak, query: "/api/v3/tasks/tasks/status/ $.error", decimals: 0, warn: 0 }

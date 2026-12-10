@@ -1,0 +1,31 @@
+ezdash_template: 1
+description: Plex streams, direct plays and transcodes, and the Plex connection, from Tautulli
+meta:
+  name: Tautulli
+  category: media
+  icon: tautulli
+  docs: https://docs.tautulli.com/api-reference
+  service_version: "2.18"
+  verified: docs
+  href: "{{url}}"
+  hints:
+    no_value: "Tautulli answered without the expected fields: check the api_key secret (Settings > Web Interface > API key, with the API enabled)."
+    not_found: "Use the Tautulli base URL including the HTTP root if set; the API lives at /api/v2."
+params:
+  url:     { required: true, description: "Tautulli base URL including an HTTP root if set, e.g. http://tautulli.home.example:8181" }
+  api_key: { required: true, secret: true, description: "Tautulli API key as a secret reference" }
+  title:   { default: "Tautulli", description: tile title }
+sources:
+  taut:
+    type: http
+    url: "{{url}}"
+    headers: { X-Api-Key: "{{api_key}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Streams, source: taut, query: "/api/v2?cmd=get_activity $.response.data.stream_count", decimals: 0 }
+    - { label: Direct play, source: taut, query: "/api/v2?cmd=get_activity $.response.data.stream_count_direct_play", decimals: 0 }
+    - { label: Transcodes, source: taut, query: "/api/v2?cmd=get_activity $.response.data.stream_count_transcode", decimals: 0 }
+    - { label: Plex connected, source: taut, query: "/api/v2?cmd=server_status $.response.data.connected", crit: 1, below: true }

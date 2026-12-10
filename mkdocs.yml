@@ -104,6 +104,15 @@ nav:
       - Immich: integrations/immich.md
       - Sonarr: integrations/sonarr.md
       - Radarr: integrations/radarr.md
+      - Prowlarr: integrations/prowlarr.md
+      - qBittorrent: integrations/qbittorrent.md
+      - SABnzbd: integrations/sabnzbd.md
+      - Seerr: integrations/seerr.md
+      - Tautulli: integrations/tautulli.md
+      - Healthchecks: integrations/healthchecks.md
+      - Speedtest Tracker: integrations/speedtest-tracker.md
+      - Gitea / Forgejo: integrations/gitea.md
+      - authentik: integrations/authentik.md
       - Paperless-ngx: integrations/paperless.md
       - TrueNAS: integrations/truenas.md
       - MikroTik RouterOS: integrations/mikrotik-routeros.md
@@ -118,6 +127,7 @@ nav:
       - Kubernetes cluster (InfluxDB): integrations/kubernetes-cluster-influx.md
       - Host (Zabbix): integrations/zabbix-host.md
       - Host (Netdata): integrations/netdata-host.md
+      - Host (Glances): integrations/host-glances.md
       - Host (Prometheus): integrations/host-prometheus.md
       - Host (InfluxDB): integrations/host-influx.md
       - Docker containers (Prometheus): integrations/docker-containers-prometheus.md

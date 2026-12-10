@@ -1,0 +1,35 @@
+ezdash_template: 1
+description: CPU, RAM and load of a host running the Glances REST API
+meta:
+  name: Host (Glances)
+  category: infrastructure
+  icon: glances
+  docs: https://glances.readthedocs.io/en/latest/api/restful.html
+  service_version: "5.0 (API 5; API 4 with api: \"4\")"
+  verified: docs
+  family: host
+  backend: glances
+  href: "{{url}}"
+  hints:
+    auth: "Glances has a password set: put it into the token secret (and the user param if it is not 'glances')."
+    not_found: "Glances 4.x serves /api/4: set the api param to 4. Glances 3 (/api/3) is not supported."
+params:
+  url:   { required: true, description: "Glances web server URL, e.g. http://nas.home.example:61208" }
+  token: { secret: true, default: "", description: "Glances password as a secret reference (empty for an open Glances)" }
+  user:  { default: "glances", description: "Glances user name (only used with a password)" }
+  api:   { default: "5", description: "REST API version: 5 for Glances 5.x, 4 for Glances 4.x" }
+  title: { default: "Glances", description: tile title }
+sources:
+  gl:
+    type: http
+    url: "{{url}}"
+    basic_auth: { user: "{{user}}", password: "{{token}}" }
+tile:
+  title: "{{title}}"
+  widget: stat
+  size: l
+  sparkline: true
+  values:
+    - { label: CPU, source: gl, query: "/api/{{api}}/cpu $.total", unit: "%", decimals: 0 }
+    - { label: RAM, source: gl, query: "/api/{{api}}/mem $.percent", unit: "%", decimals: 0 }
+    - { label: Load, source: gl, query: "/api/{{api}}/load $.min1", decimals: 2 }

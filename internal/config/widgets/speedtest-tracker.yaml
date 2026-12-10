@@ -1,0 +1,31 @@
+ezdash_template: 1
+description: Download, upload and ping of the latest Speedtest Tracker result
+meta:
+  name: Speedtest Tracker
+  category: network
+  docs: https://docs.speedtest-tracker.dev/api/authorization
+  service_version: "1.15"
+  verified: docs
+  href: "{{url}}"
+  hints:
+    auth: "The token was rejected: create an API token (Admin > API Tokens) with the 'Read Results' ability and check the secret."
+    forbidden: "The API token needs the 'Read Results' ability."
+    not_found: "No result yet, or Speedtest Tracker before 1.1 (no /api/v1)."
+params:
+  url:   { required: true, description: "Speedtest Tracker base URL, e.g. http://speedtest.home.example:8080" }
+  token: { required: true, secret: true, description: "API token with the Read Results ability as a secret reference" }
+  title: { default: "Speedtest", description: tile title }
+sources:
+  st:
+    type: http
+    url: "{{url}}"
+    headers: { Authorization: "Bearer {{token}}", Accept: application/json }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Download, source: st, query: "/api/v1/results/latest $.data.download_bits", unit: "bit/s", decimals: 1 }
+    - { label: Upload, source: st, query: "/api/v1/results/latest $.data.upload_bits", unit: "bit/s", decimals: 1 }
+    - { label: Ping, source: st, query: "/api/v1/results/latest $.data.ping", unit: ms, decimals: 1 }
+    - { label: Healthy, source: st, query: "/api/v1/results/latest $.data.healthy", crit: 1, below: true }

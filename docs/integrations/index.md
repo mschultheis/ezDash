@@ -66,6 +66,15 @@ error class once, not every poll.
 | [Immich](immich.md) | `immich` | Photos, videos and storage used from the server statistics, admin API key needed (a `list` tile). |
 | [Sonarr](sonarr.md) | `sonarr` | Download queue, missing episodes, series and health issues (a `list` tile). |
 | [Radarr](radarr.md) | `radarr` | Download queue, missing movies, movies and health issues (a `list` tile). |
+| [Prowlarr](prowlarr.md) | `prowlarr` | Enabled indexers, indexers with a failure status, health issues and version (a `list` tile). |
+| [qBittorrent](qbittorrent.md) | `qbittorrent` | Download and upload speed, downloading and active torrents (a `list` tile). |
+| [SABnzbd](sabnzbd.md) | `sabnzbd` | Download speed, queue, data left and downloaded today (a `list` tile). |
+| [Seerr (Jellyseerr, Overseerr)](seerr.md) | `seerr` | Pending and processing requests, open issues and version (a `list` tile). |
+| [Tautulli](tautulli.md) | `tautulli` | Plex streams, direct plays, transcodes and the Plex connection (a `list` tile). |
+| [Healthchecks](healthchecks.md) | `healthchecks` | Checks up, down and in grace, with a read-only API key (a `list` tile). |
+| [Speedtest Tracker](speedtest-tracker.md) | `speedtest-tracker` | Download, upload, ping and health of the latest result (a `list` tile). |
+| [Gitea / Forgejo](gitea.md) | `gitea` | Unread notifications and server version (a `list` tile). |
+| [authentik](authentik.md) | `authentik` | Version, update available, connected workers and failed tasks (a `list` tile). |
 | [Paperless-ngx](paperless.md) | `paperless` | Documents, inbox, tags and correspondents (a `list` tile). |
 | [TrueNAS](truenas.md) | `truenas` | Version, uptime, pools, unhealthy pools and open alerts from the REST API v2.0 (a `list` tile; REST is deprecated since 25.04 and removed in 27). |
 | [MikroTik RouterOS](mikrotik-routeros.md) | `mikrotik-routeros` | Version, CPU load, free RAM, uptime and running interfaces from the RouterOS v7 REST API (a `list` tile). |
@@ -79,6 +88,7 @@ error class once, not every poll.
 | [Kubernetes cluster (Prometheus)](kubernetes-cluster-prometheus.md) | `kubernetes-cluster-prometheus` | Nodes ready, running and failed pods, CPU and RAM from kube-state-metrics and node_exporter (a `list` tile). |
 | [Kubernetes cluster (InfluxDB)](kubernetes-cluster-influx.md) | `kubernetes-cluster-influx` | Nodes ready, running pods, restarts, CPU and RAM from Telegraf in InfluxDB (a `list` tile). |
 | [Host (Zabbix)](zabbix-host.md) | `zabbix-host` | CPU, RAM and load of a host monitored by Zabbix (a `stat` tile). |
+| [Host (Glances)](host-glances.md) | `host-glances` | CPU, RAM and load of a Glances server, REST API 5 or 4 (a `stat` tile). |
 | [Host (Netdata)](netdata-host.md) | `netdata-host` | CPU, RAM and load of a Netdata agent (a `stat` tile). |
 | [Host (Prometheus)](host-prometheus.md) | `host-prometheus` | CPU, RAM and load of a host scraped by node_exporter (a `stat` tile). |
 | [Host (InfluxDB)](host-influx.md) | `host-influx` | CPU, RAM and load of a host monitored by Telegraf (a `stat` tile). |
@@ -99,15 +109,16 @@ backend needs it. Every variant has `sparkline: true`: the value queries also
 run as range queries for the graph (Prometheus `query_range`, InfluxQL
 `GROUP BY time($interval)`, Zabbix history).
 
-| Family | Prometheus | InfluxDB (Telegraf) | Zabbix | Netdata |
-| --- | --- | --- | --- | --- |
-| Host: CPU, RAM, load | [`host-prometheus`](host-prometheus.md) | [`host-influx`](host-influx.md) | [`zabbix-host`](zabbix-host.md) | [`netdata-host`](netdata-host.md) |
-| Kubernetes cluster | [`kubernetes-cluster-prometheus`](kubernetes-cluster-prometheus.md) | [`kubernetes-cluster-influx`](kubernetes-cluster-influx.md) | | |
-| Docker containers | [`docker-containers-prometheus`](docker-containers-prometheus.md) | [`docker-containers-influx`](docker-containers-influx.md) | | |
-| Network interface | [`interfaces-prometheus`](interfaces-prometheus.md) | [`interfaces-influx`](interfaces-influx.md) | [`interfaces-zabbix`](interfaces-zabbix.md) | |
+| Family | Prometheus | InfluxDB (Telegraf) | Zabbix | Netdata | Glances |
+| --- | --- | --- | --- | --- | --- |
+| Host: CPU, RAM, load | [`host-prometheus`](host-prometheus.md) | [`host-influx`](host-influx.md) | [`zabbix-host`](zabbix-host.md) | [`netdata-host`](netdata-host.md) | [`host-glances`](host-glances.md) |
+| Kubernetes cluster | [`kubernetes-cluster-prometheus`](kubernetes-cluster-prometheus.md) | [`kubernetes-cluster-influx`](kubernetes-cluster-influx.md) | | | |
+| Docker containers | [`docker-containers-prometheus`](docker-containers-prometheus.md) | [`docker-containers-influx`](docker-containers-influx.md) | | | |
+| Network interface | [`interfaces-prometheus`](interfaces-prometheus.md) | [`interfaces-influx`](interfaces-influx.md) | [`interfaces-zabbix`](interfaces-zabbix.md) | | |
 
 Exceptions: `zabbix-host` and `interfaces-zabbix` require `token` (the Zabbix
-API always does); `netdata-host` has no `host` (the agent is the host);
+API always does); `netdata-host` and `host-glances` have no `host` (the agent is the host),
+`host-glances` has `user` and `api` and sparklines from ezDash's own history;
 `kubernetes-cluster-*` have no `host`. `mikrotik-mktxp` is vendor specific
 and belongs to no family.
 

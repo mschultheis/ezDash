@@ -1,0 +1,30 @@
+ezdash_template: 1
+description: Download speed, queue, data left and downloaded today of SABnzbd
+meta:
+  name: SABnzbd
+  category: downloads
+  icon: sabnzbd
+  docs: https://sabnzbd.org/wiki/configuration/5.1/api
+  service_version: "5.1"
+  verified: docs
+  href: "{{url}}"
+  hints:
+    no_value: "SABnzbd answered without the expected fields: check the api_key secret (the full API key from Config > General; the NZB key cannot read the queue)."
+    not_found: "Use the SABnzbd base URL including a URL base if set (e.g. http://sabnzbd.home.example:8080/sabnzbd); the API lives at /api."
+params:
+  url:     { required: true, description: "SABnzbd base URL, e.g. http://sabnzbd.home.example:8080" }
+  api_key: { required: true, secret: true, description: "SABnzbd API key (not the NZB key) as a secret reference" }
+  title:   { default: "SABnzbd", description: tile title }
+sources:
+  sab:
+    type: http
+    url: "{{url}}?output=json&apikey={{api_key}}"
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Speed, source: sab, query: "/api?mode=queue&limit=1 $.queue.kbpersec", unit: "KB/s", decimals: 0 }
+    - { label: Queue, source: sab, query: "/api?mode=queue&limit=1 $.queue.noofslots_total", decimals: 0 }
+    - { label: Left, source: sab, query: "/api?mode=queue&limit=1 $.queue.mbleft", unit: MB, decimals: 0 }
+    - { label: Today, source: sab, query: "/api?mode=server_stats $.day", unit: bbytes, decimals: 1 }

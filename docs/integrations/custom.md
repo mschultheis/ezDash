@@ -96,7 +96,7 @@ Unknown keys are an error. The full format is in
 | `docs` | link to the service's own API documentation |
 | `service_version` | the service version you wrote it against |
 | `verified` | how you checked the queries: `live` (against a running service), `source` (from its source code), `docs` (from its documentation only) |
-| `family`, `backend` | only together; groups the same view on different backends (`prometheus`, `zabbix`, `netdata`, `influx`). Built-in use, you rarely need it |
+| `family`, `backend` | only together; groups the same view on different backends (`prometheus`, `zabbix`, `netdata`, `influx`, `glances`). Built-in use, you rarely need it |
 | `href` | default link of the tile (a tile's own `href` wins) |
 | `check` | default status check of the tile (a tile's own `check` wins; platform health from Docker or Kubernetes wins over it, see [Discovery](../discovery.md#discovered-tiles)) |
 | `hints` | your own help text per [error class](#errors-and-hints), shown next to a failing tile |
