@@ -6,6 +6,10 @@ All notable changes to ezDash are listed here. The format follows
 
 ## [0.2.2](https://github.com/mschultheis/ezDash/releases/tag/v0.2.2) - 2026-12-10
 
+### Documentation
+
+- Product home page for the docs site (#13)
+
 ### CI
 
 - **release:** Log in to GHCR with Docker for the chart attestation
