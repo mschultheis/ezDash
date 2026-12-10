@@ -270,7 +270,7 @@ banner. Never expose an instance without authentication to the internet. See
 
 ## Documentation
 
-All documentation lives in [`docs/`](docs/README.md) and is published at
+All documentation lives in [`docs/`](docs/overview.md) and is published at
 <https://mschultheis.github.io/ezDash/>:
 
 | Topic | Page |

@@ -110,7 +110,7 @@ Requires Go 1.27, Node 26 and [just](https://github.com/casey/just). See
 
 1. Add your data sources in `sources.yaml`. See
    [Configuration](configuration.md#sourcesyaml) and the
-   [source pages](README.md#data).
+   [source pages](overview.md#data).
 2. Build pages and tiles in `dashboard.yaml`, or use a
    [widget template](widget-templates.md) for a common service.
 3. Validate before you deploy:
