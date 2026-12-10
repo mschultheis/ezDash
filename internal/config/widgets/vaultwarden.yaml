@@ -5,7 +5,8 @@ meta:
   category: security
   icon: vaultwarden
   docs: https://github.com/dani-garcia/vaultwarden/wiki
-  verified: source
+  service_version: "1.37"
+  verified: live
   href: "{{url}}"
   check: { http: "{{url}}/alive" }
   hints:

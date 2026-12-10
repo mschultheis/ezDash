@@ -18,9 +18,7 @@ errors (a `list` tile). Error counts above zero turn red.
   value as a secret, for example `Basic <base64 of user:password>`. Traefik's
   own `basicAuth` middleware is the usual case. Without the param no
   `Authorization` header is sent.
-- Verification: `source`. The response structure is taken from Traefik's
-  `pkg/api/handler_overview.go` (v3.6), checked 2026-12-10; API docs:
-  https://doc.traefik.io/traefik/operations/api/.
+- Verification: `live` (`meta.verified`), against Traefik 3.8.1, 2026-12-10.
 
 ```yaml
 - template: traefik

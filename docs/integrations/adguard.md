@@ -16,10 +16,7 @@ the average processing time of AdGuard Home (a `list` tile).
   `avg_processing_time` in seconds). The API does not return a blocked
   percentage and jsonpath has no arithmetic, so the tile shows counts. The
   statistics cover the interval set in AdGuard Home (24 hours by default).
-- Verification: `source`. Field names and basic auth come from the project's
-  OpenAPI spec
-  (https://github.com/AdguardTeam/AdGuardHome/blob/master/openapi/openapi.yaml),
-  checked 2026-12-10. The fixtures are written from that spec.
+- Verification: `live` (`meta.verified`), against AdGuard Home v1.0.2, 2026-12-10.
 
 ```yaml
 - template: adguard

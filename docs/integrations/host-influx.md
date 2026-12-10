@@ -14,9 +14,7 @@ Family `host`, backend `influx`. CPU, RAM and 1-minute load of a host monitored 
   - `SELECT mean("load1") FROM "system" WHERE "host" = '<host>' AND $timeFilter GROUP BY time($interval)`
 - Sparkline: the tile has `sparkline: true`, so the same queries run as range
   queries for the graph (no separate `series`).
-- Verification: `docs`. Measurement and field names come from the Telegraf cpu, mem and system input plugin READMEs. Checked 2026-12-10. The tests serve fixtures and
-  compare the exact queries sent, including one range query; no live server was
-  queried.
+- Verification: `live` (`meta.verified`), against Telegraf 1.40.4 into InfluxDB 1.8.10 and 2.10.3, 2026-12-10.
 
 ```yaml
 - template: host-influx

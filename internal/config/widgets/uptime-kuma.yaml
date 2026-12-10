@@ -5,7 +5,8 @@ meta:
   category: monitoring
   icon: uptime-kuma
   docs: https://github.com/louislam/uptime-kuma/wiki/Prometheus-Integration
-  verified: docs
+  service_version: "2.5"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "Create an API key (Settings, API Keys) and enable it; /metrics takes it as the basic-auth password with an empty user name."

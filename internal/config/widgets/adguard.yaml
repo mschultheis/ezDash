@@ -5,7 +5,8 @@ meta:
   category: network
   icon: adguard-home
   docs: https://github.com/AdguardTeam/AdGuardHome/blob/master/openapi/openapi.yaml
-  verified: source
+  service_version: "1.0"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "Check the AdGuard Home user name and password (Settings, or users in AdGuardHome.yaml)."

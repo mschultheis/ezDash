@@ -14,9 +14,7 @@ Family `docker-containers`, backend `influx`. Running containers, CPU and RAM of
   - `SELECT sum("m") FROM (SELECT mean("usage") AS "m" FROM "docker_container_mem" WHERE "host" = '<host>' AND ... GROUP BY "container_name", time($interval)) ...`
 - Sparkline: the tile has `sparkline: true`, so the same queries run as range
   queries for the graph (no separate `series`).
-- Verification: `docs`. Measurements, tags and fields come from the Telegraf docker input README. Checked 2026-12-10. The tests serve fixtures and
-  compare the exact queries sent, including one range query; no live server was
-  queried.
+- Verification: `live` (`meta.verified`), against Telegraf 1.40.4 into InfluxDB 1.8.10 and 2.10.3, 2026-12-10.
 
 ```yaml
 - template: docker-containers-influx

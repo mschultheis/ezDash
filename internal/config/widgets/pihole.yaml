@@ -5,7 +5,8 @@ meta:
   category: network
   icon: pi-hole
   docs: https://ftl.pi-hole.net/master/docs/
-  verified: docs
+  service_version: "6.6"
+  verified: live
   href: "{{url}}/admin"
   hints:
     login: "Check the web interface password (or an app password). With 2FA enabled use an app password. Only Pi-hole v6 is supported; v5 (api.php) is not."

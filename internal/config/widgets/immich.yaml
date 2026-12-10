@@ -5,7 +5,8 @@ meta:
   category: media
   icon: immich
   docs: https://api.immich.app/endpoints/server/getServerStatistics
-  verified: source
+  service_version: "3.4"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "The API key was rejected or lacks rights: create it as an administrator (Account Settings > API Keys) with the server.statistics permission."

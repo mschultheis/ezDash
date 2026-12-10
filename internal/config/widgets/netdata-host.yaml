@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: netdata
   docs: https://learn.netdata.cloud/docs/developer-and-contributor-corner/rest-api/queries/
-  verified: docs
+  service_version: "2.13"
+  verified: live
   family: host
   backend: netdata
   href: "{{url}}"

@@ -12,10 +12,7 @@ no token and never uses the admin token.
   database is unreachable; its body is a JSON string holding the server time.
 - Nothing about vaults, users or organizations is read: that needs the admin
   token or a user session, which this template deliberately does not use.
-- Verification: `source`. The routes and their answers come from
-  `src/api/web.rs` (`/alive`) and `src/api/core/mod.rs` (`/api/version`) in
-  https://github.com/dani-garcia/vaultwarden, checked 2026-12-10. The fixtures
-  are written from that source, not from a server.
+- Verification: `live` (`meta.verified`), against Vaultwarden 1.37.5, 2026-12-10.
 
 ```yaml
 - template: vaultwarden

@@ -15,12 +15,7 @@ movies and the number of health issues of Radarr (a `list` tile).
   transferred), `/api/v3/movie` (the number of entries; the full movie list
   is transferred) and `/api/v3/health` (the number of entries). The health
   value turns to warning at 1.
-- Verification: `docs`. Endpoints, header and the shared `/api/v3` paging
-  answer (`totalRecords`, as in Sonarr; the Radarr web UI uses the same
-  queue and wanted lists) follow the Radarr API documentation
-  (https://radarr.video/docs/api/); the Homepage project's Radarr widget
-  confirms the `/api/v3/movie` list. Checked 2026-12-10. The fixtures are
-  written from those sources, not from a server.
+- Verification: `live` (`meta.verified`), against Radarr 7.0.3, 2026-12-10.
 
 ```yaml
 - template: radarr

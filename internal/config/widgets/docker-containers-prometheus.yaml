@@ -5,7 +5,8 @@ meta:
   category: infrastructure
   icon: docker
   docs: https://github.com/google/cadvisor/blob/master/docs/storage/prometheus.md
-  verified: docs
+  service_version: "0.55"
+  verified: live
   family: docker-containers
   backend: prometheus
   hints:

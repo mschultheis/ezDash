@@ -13,9 +13,7 @@ Family `interfaces`, backend `influx`. Traffic, input errors and input drops of 
   - `the same with "bytes_sent", "err_in" and "drop_in" (the last two without * 8)`
 - Sparkline: the tile has `sparkline: true`, so the same queries run as range
   queries for the graph (no separate `series`).
-- Verification: `docs`. Measurement, tags and fields come from the Telegraf net input README. Checked 2026-12-10. The tests serve fixtures and
-  compare the exact queries sent, including one range query; no live server was
-  queried.
+- Verification: `live` (`meta.verified`), against Telegraf 1.40.4 into InfluxDB 1.8.10 and 2.10.3, 2026-12-10.
 
 ```yaml
 - template: interfaces-influx

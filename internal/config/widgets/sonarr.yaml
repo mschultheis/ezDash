@@ -5,7 +5,8 @@ meta:
   category: downloads
   icon: sonarr
   docs: https://sonarr.tv/docs/api/
-  verified: docs
+  service_version: "4.0"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "The API key was rejected: copy it from Settings > General > Security > API Key into the api_key secret."

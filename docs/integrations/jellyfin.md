@@ -15,11 +15,7 @@ a Jellyfin server (a `list` tile).
 - Requests (all `GET`): `/Sessions` (the number of sessions with a
   `NowPlayingItem` is the number of active streams) and `/Items/Counts`
   (`MovieCount`, `SeriesCount`, `EpisodeCount`).
-- Verification: `docs`. Endpoints and the auth scheme follow the Jellyfin API
-  reference (https://api.jellyfin.org/), and the field names the response
-  shapes used by the Homepage project's Jellyfin widget
-  (`src/widgets/jellyfin`), checked 2026-12-10. The fixtures are written from
-  those sources, not from a server.
+- Verification: `live` (`meta.verified`), against Jellyfin 12.4.0, 2026-12-10.
 
 ```yaml
 - template: jellyfin

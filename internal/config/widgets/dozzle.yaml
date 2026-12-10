@@ -5,7 +5,8 @@ meta:
   category: monitoring
   icon: dozzle
   docs: https://dozzle.dev/guide/healthcheck
-  verified: docs
+  service_version: "11.6"
+  verified: live
   href: "{{url}}"
   check: { http: "{{url}}/healthcheck" }
 params:

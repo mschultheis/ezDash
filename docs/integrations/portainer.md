@@ -19,11 +19,7 @@ of one Docker environment of Portainer (a `list` tile).
   engine's info document proxied by Portainer: `Containers`,
   `ContainersRunning`, `ContainersStopped`, `ContainersPaused`). Stopped covers
   every non-running, non-paused container (exited, created, dead).
-- Verification: `docs`. The header and the token procedure follow
-  https://docs.portainer.io/api/access, the proxy path the Homepage project's
-  Portainer widget (`src/widgets/portainer`, which proxies `/api/endpoints/<id>/docker/...`) and the Docker Engine API
-  `/info` fields, checked 2026-12-10. The fixtures are written from those
-  sources, not from a server.
+- Verification: `live` (`meta.verified`), against Portainer CE 2.45.5, 2026-12-10.
 
 ```yaml
 - template: portainer

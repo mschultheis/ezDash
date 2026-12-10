@@ -5,7 +5,8 @@ meta:
   category: media
   icon: jellyfin
   docs: https://api.jellyfin.org/
-  verified: docs
+  service_version: "12.4"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "Check the API key (Dashboard, Advanced, API Keys)."

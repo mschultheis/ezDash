@@ -12,9 +12,12 @@ Family `docker-containers`, backend `prometheus`. Running containers, CPU and RA
   - `sum(container_memory_working_set_bytes{...})`
 - Sparkline: the tile has `sparkline: true`, so the same queries run as range
   queries for the graph (no separate `series`).
-- Verification: `docs`. Metric names come from the cAdvisor Prometheus metrics documentation. Checked 2026-12-10. The tests serve fixtures and
-  compare the exact queries sent, including one range query; no live server was
-  queried.
+- cAdvisor needs access to the container runtime to label series with `name`.
+  Recent cAdvisor versions look up Docker containers through containerd, so
+  mount `/run/containerd` (next to `/var/run/docker.sock`) into the cAdvisor
+  container; without it every series lacks `name` and the tile shows
+  `no_value`.
+- Verification: `live` (`meta.verified`), against cAdvisor v0.55.1 in Prometheus 3.16.0, 2026-12-10.
 
 ```yaml
 - template: docker-containers-prometheus

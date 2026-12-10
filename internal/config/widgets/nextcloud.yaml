@@ -5,7 +5,8 @@ meta:
   category: storage
   icon: nextcloud
   docs: https://github.com/nextcloud/serverinfo
-  verified: source
+  service_version: "35.0"
+  verified: live
   href: "{{url}}"
   hints:
     auth: "The monitoring token was rejected: set one with occ config:app:set serverinfo token --value <token> (or Administration settings > System) and put it into the token secret."
