@@ -152,7 +152,9 @@ func basePath(redirect string) string {
 		return "/"
 	}
 	p := strings.TrimSuffix(u.Path, config.OIDCCallbackPath)
-	if p == "" || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") {
+	// Only a plain absolute path: "//host" and "/\host" are protocol-relative
+	// URLs in browsers, and backslashes have no business in a base path.
+	if p == "" || p[0] != '/' || (len(p) > 1 && (p[1] == '/' || p[1] == '\\')) || strings.ContainsRune(p, '\\') {
 		return "/"
 	}
 	return strings.TrimSuffix(p, "/") + "/"

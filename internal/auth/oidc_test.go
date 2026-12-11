@@ -545,4 +545,6 @@ func TestBasePath(t *testing.T) {
 	Eq(t, basePath("https://d.example.com/api/auth/oidc/callback"), "/")
 	Eq(t, basePath("https://d.example.com/dash/api/auth/oidc/callback"), "/dash/")
 	Eq(t, basePath("https://d.example.com//evil.example.com/api/auth/oidc/callback"), "/")
+	Eq(t, basePath(`https://d.example.com/\evil.example.com/api/auth/oidc/callback`), "/")
+	Eq(t, basePath("https://d.example.com/%5Cevil.example.com/api/auth/oidc/callback"), "/")
 }
