@@ -180,7 +180,11 @@ func (s *Service) LogoutHandler() http.Handler {
 		// browser, which would otherwise sign it in again after logout.
 		s.ClearCookie(w, r)
 		s.ClearKioskCookie(w, r)
-		if u := s.endSessionURL(r, FromContext(r.Context())); u != "" {
+		u := s.endSessionURL(r, FromContext(r.Context()))
+		if _, err := r.Cookie(oidcHintCookie); err == nil {
+			clearHint(w, r)
+		}
+		if u != "" {
 			writeJSON(w, http.StatusOK, map[string]string{"redirect": u})
 			return
 		}

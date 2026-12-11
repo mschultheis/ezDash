@@ -131,7 +131,7 @@
           </button>
         {/if}
         {#if showUser && me}
-          <UserMenu name={me.user} canLogout={me.method === 'login'} onlogout={() => onlogout?.()} />
+          <UserMenu name={me.user} canLogout={me.method === 'login' || me.method === 'oidc'} onlogout={() => onlogout?.()} />
         {/if}
         {#if showLogin}
           <button type="button" class="login" onclick={() => onlogin?.()}>{S4.loginButton}</button>

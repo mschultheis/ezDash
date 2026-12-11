@@ -448,27 +448,66 @@ func TestOIDCManyGroupsFitCookie(t *testing.T) {
 }
 
 func TestOIDCLogout(t *testing.T) {
-	f, idp, h := oidcFixture(t)
+	_, idp, h := oidcFixture(t)
 	sc, code, state := startLogin(t, h, idp)
-	c := sessionCookie(t, callback(h, sc, code, state))
+	cw := callback(h, sc, code, state)
+	c := sessionCookie(t, cw)
+	Require(t, cookieNamed(cw, oidcHintCookie) == nil, "hint cookie without provider_logout")
 	csrf := me(t, h, c).CSRF
+
 	w := do(h, "POST", "/api/auth/logout", "192.168.1.5:5000", "{}", c, "X-CSRF-Token", csrf)
 	Eq(t, w.Code, http.StatusNoContent)
 	cl := cookieNamed(w, cookieName)
 	Require(t, cl != nil && cl.MaxAge < 0, "session cookie not cleared")
+}
 
+func TestOIDCProviderLogout(t *testing.T) {
+	f, idp, h := oidcFixture(t)
 	f.mu.Lock()
 	f.cfg.OIDC.ProviderLogout = true
 	f.mu.Unlock()
-	w = do(h, "POST", "/api/auth/logout", "192.168.1.5:5000", "{}", c, "X-CSRF-Token", csrf)
-	Eq(t, w.Code, http.StatusOK)
-	var body struct{ Redirect string }
-	_ = json.Unmarshal(w.Body.Bytes(), &body)
-	u, err := url.Parse(body.Redirect)
-	Require(t, err == nil, err)
-	Eq(t, u.Scheme+"://"+u.Host+u.Path, idp.srv.URL+"/logout")
-	Eq(t, u.Query().Get("client_id"), "ezdash")
-	Eq(t, u.Query().Get("post_logout_redirect_uri"), "https://dash.example.com/")
+	sc, code, state := startLogin(t, h, idp)
+	cw := callback(h, sc, code, state)
+	c := sessionCookie(t, cw)
+	hint := cookieNamed(cw, oidcHintCookie)
+	Require(t, hint != nil, "no id_token_hint cookie")
+	Require(t, hint.HttpOnly && hint.Secure && hint.SameSite == http.SameSiteStrictMode && hint.Path == "/api/auth/logout",
+		"hint cookie flags: ", hint)
+	csrf := me(t, h, c).CSRF
+
+	logout := func(cookies ...*http.Cookie) (*httptest.ResponseRecorder, url.Values) {
+		r := httptest.NewRequest("POST", "/api/auth/logout", strings.NewReader("{}"))
+		r.RemoteAddr = "192.168.1.5:5000"
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-CSRF-Token", csrf)
+		for _, ck := range cookies {
+			r.AddCookie(ck)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		Eq(t, w.Code, http.StatusOK)
+		var body struct{ Redirect string }
+		_ = json.Unmarshal(w.Body.Bytes(), &body)
+		u, err := url.Parse(body.Redirect)
+		Require(t, err == nil, err)
+		Eq(t, u.Scheme+"://"+u.Host+u.Path, idp.srv.URL+"/logout")
+		return w, u.Query()
+	}
+
+	w, q := logout(c, hint)
+	Eq(t, q.Get("client_id"), "ezdash")
+	Eq(t, q.Get("id_token_hint"), hint.Value)
+	Eq(t, q.Get("post_logout_redirect_uri"), "https://dash.example.com/")
+	cleared := cookieNamed(w, oidcHintCookie)
+	Require(t, cleared != nil && cleared.MaxAge < 0, "hint cookie not cleared")
+
+	// Without a hint (or with garbage) the post-logout redirect is left out:
+	// providers such as authentik refuse it without id_token_hint.
+	_, q = logout(c)
+	Eq(t, q.Get("id_token_hint"), "")
+	Eq(t, q.Get("post_logout_redirect_uri"), "")
+	_, q = logout(c, &http.Cookie{Name: oidcHintCookie, Value: "not a jwt"})
+	Eq(t, q.Get("id_token_hint"), "")
 }
 
 func TestOIDCNotConfigured(t *testing.T) {

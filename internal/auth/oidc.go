@@ -33,7 +33,11 @@ const (
 	OIDCLoginPath = "/api/auth/oidc/login"
 
 	oidcStateCookie = "ezdash_oidc"
-	oidcStateTTL    = 10 * time.Minute
+	// oidcHintCookie keeps the raw ID token for RP-initiated logout
+	// (id_token_hint); it is only sent to the logout endpoint.
+	oidcHintCookie = "ezdash_oidc_hint"
+	logoutPath     = "/api/auth/logout"
+	oidcStateTTL   = 10 * time.Minute
 	// oidcRetryAfter is how long a failed discovery is remembered, so a
 	// flood of login requests cannot make ezDash hammer an unreachable IdP.
 	oidcRetryAfter = 10 * time.Second
@@ -313,7 +317,7 @@ func (s *Service) OIDCCallbackHandler() http.Handler {
 			oidcPage(w, http.StatusTooManyRequests, "Too many sign-in attempts. Please wait and try again.", back)
 			return
 		}
-		user, groups, err := s.completeOIDC(r.Context(), o, st, code)
+		user, groups, rawID, err := s.completeOIDC(r.Context(), o, st, code)
 		if err != nil {
 			metrics.LoginFailures.Inc("oidc_invalid_token")
 			oidcPage(w, http.StatusUnauthorized, "Sign-in failed: "+err.Error()+".", back)
@@ -335,6 +339,17 @@ func (s *Service) OIDCCallbackHandler() http.Handler {
 			oidcPage(w, http.StatusInternalServerError, "Sign-in failed: the session would be too large.", back)
 			return
 		}
+		if cfg.OIDC.ProviderLogout && len(rawID) <= maxCookieLen {
+			http.SetCookie(w, &http.Cookie{
+				Name:     oidcHintCookie,
+				Value:    rawID,
+				Path:     logoutPath,
+				MaxAge:   int(cfg.OIDC.Session / time.Second),
+				HttpOnly: true,
+				Secure:   secure,
+				SameSite: http.SameSiteStrictMode, // only the app's own logout request
+			})
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		http.Redirect(w, r, back, http.StatusFound)
@@ -343,35 +358,36 @@ func (s *Service) OIDCCallbackHandler() http.Handler {
 
 // completeOIDC exchanges code and returns the verified identity. Its errors
 // are shown to the user and therefore never contain tokens or secrets.
-func (s *Service) completeOIDC(ctx context.Context, o *config.OIDCAuth, st oidcState, code string) (string, []string, error) {
+// The raw ID token is returned for a later id_token_hint.
+func (s *Service) completeOIDC(ctx context.Context, o *config.OIDCAuth, st oidcState, code string) (user string, groups []string, rawID string, err error) {
 	p, err := s.provider(o)
 	if err != nil {
-		return "", nil, errors.New("identity provider unreachable")
+		return "", nil, "", errors.New("identity provider unreachable")
 	}
 	conf, err := s.oauthConfig(o, p, st.Redirect)
 	if err != nil {
-		return "", nil, errors.New("client secret unavailable")
+		return "", nil, "", errors.New("client secret unavailable")
 	}
 	ctx, cancel := context.WithTimeout(oidc.ClientContext(ctx, s.client()), oidcTimeout)
 	defer cancel()
 	tok, err := conf.Exchange(ctx, code, oauth2.VerifierOption(st.Verifier))
 	if err != nil {
-		return "", nil, errors.New("code exchange rejected")
+		return "", nil, "", errors.New("code exchange rejected")
 	}
-	rawID, _ := tok.Extra("id_token").(string)
+	rawID, _ = tok.Extra("id_token").(string)
 	if rawID == "" {
-		return "", nil, errors.New("no ID token returned")
+		return "", nil, "", errors.New("no ID token returned")
 	}
 	idt, err := p.provider.VerifierContext(ctx, &oidc.Config{ClientID: o.ClientID, Now: s.now}).Verify(ctx, rawID)
 	if err != nil {
-		return "", nil, errors.New("invalid ID token")
+		return "", nil, "", errors.New("invalid ID token")
 	}
 	if subtle.ConstantTimeCompare([]byte(idt.Nonce), []byte(st.Nonce)) != 1 {
-		return "", nil, errors.New("ID token nonce mismatch")
+		return "", nil, "", errors.New("ID token nonce mismatch")
 	}
 	var cl map[string]any
 	if err := idt.Claims(&cl); err != nil {
-		return "", nil, errors.New("unreadable ID token claims")
+		return "", nil, "", errors.New("unreadable ID token claims")
 	}
 	_, hasUser := lookupClaim(cl, o.UsernameClaim)
 	_, hasGroups := lookupClaim(cl, o.GroupsClaim)
@@ -390,13 +406,13 @@ func (s *Service) completeOIDC(ctx context.Context, o *config.OIDCAuth, st oidcS
 		}
 	}
 	userVal, _ := lookupClaim(cl, o.UsernameClaim)
-	user, _ := userVal.(string)
+	user, _ = userVal.(string)
 	user = strings.TrimSpace(user)
 	if user == "" || len(user) > maxClaimLen {
-		return "", nil, fmt.Errorf("claim %q missing or invalid", truncate(o.UsernameClaim, 64))
+		return "", nil, "", fmt.Errorf("claim %q missing or invalid", truncate(o.UsernameClaim, 64))
 	}
 	gv, _ := lookupClaim(cl, o.GroupsClaim)
-	return user, groupList(gv), nil
+	return user, groupList(gv), rawID, nil
 }
 
 // lookupClaim returns claim name, first as a top-level key, then as a
@@ -439,6 +455,34 @@ func groupList(v any) []string {
 		}
 	}
 	return out
+}
+
+// looksLikeJWT reports whether v has the shape of a compact JWS.
+func looksLikeJWT(v string) bool {
+	parts := strings.Split(v, ".")
+	if len(parts) != 3 || len(v) > maxCookieLen {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" || strings.Trim(p, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// clearHint deletes the id_token_hint cookie.
+func clearHint(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     oidcHintCookie,
+		Value:    "",
+		Path:     logoutPath,
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0),
+		HttpOnly: true,
+		Secure:   secureRequest(r),
+		SameSite: http.SameSiteStrictMode,
+	})
 }
 
 func truncate(v string, n int) string {
@@ -509,6 +553,11 @@ func (s *Service) endSessionURL(r *http.Request, p Principal) string {
 	}
 	q := u.Query()
 	q.Set("client_id", o.ClientID)
+	hint := ""
+	if c, err := r.Cookie(oidcHintCookie); err == nil && looksLikeJWT(c.Value) {
+		hint = c.Value
+		q.Set("id_token_hint", hint)
+	}
 	post := o.PostLogoutRedirectURL
 	if post == "" {
 		ru, err := url.Parse(redirectURL(o, r))
@@ -516,7 +565,10 @@ func (s *Service) endSessionURL(r *http.Request, p Principal) string {
 			post = ru.Scheme + "://" + ru.Host + basePath(ru.String())
 		}
 	}
-	if post != "" {
+	// Providers may refuse post_logout_redirect_uri without id_token_hint
+	// (authentik does, following the OIDC certification rules); without a
+	// hint the provider shows its own signed-out page instead.
+	if post != "" && hint != "" {
 		q.Set("post_logout_redirect_uri", post)
 	}
 	u.RawQuery = q.Encode()

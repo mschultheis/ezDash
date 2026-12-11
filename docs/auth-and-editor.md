@@ -92,7 +92,7 @@ https://dash.example.com/api/auth/oidc/callback
 - **Identity:** the user name comes from `username_claim`, the groups from `groups_claim` (a JSON array of strings, or one comma-separated string). If the ID token lacks either claim, ezDash asks the provider's userinfo endpoint and merges what is missing (the userinfo `sub` must match). Without a user name the sign-in fails.
 - **Roles:** `editors.users` and `editors.groups` decide per request, like for proxy identities, so changing `editors` applies to existing sessions. Changing groups at the provider applies at the next sign-in.
 - **Session:** after the callback ezDash sets the usual `ezdash_session` cookie (see [Built-in login](#built-in-login) for flags, `Secure` and the session key). It carries user, groups and expiry under the signature, so groups cannot be edited in the browser. It is not renewed: after `session` the user signs in again (usually one click, as the provider still has a session). Changing `issuer` or `client_id` signs every OIDC user out. When the groups do not fit into one cookie (about 3.8 KB), only the groups named in `editors.groups` are kept.
-- **Sign-out** deletes the session cookie. With `provider_logout: true` the browser is then sent to the provider's `end_session_endpoint` with `client_id` and `post_logout_redirect_uri` (default: the dashboard URL), which must be registered at the provider as a post-logout redirect URI.
+- **Sign-out** deletes the session cookie. With `provider_logout: true` the browser is then sent to the provider's `end_session_endpoint` with `client_id`, `id_token_hint` and `post_logout_redirect_uri` (default: the dashboard URL), which must be registered at the provider as a post-logout redirect URI. For the hint, ezDash keeps the ID token from the sign-in in a second cookie `ezdash_oidc_hint` (`HttpOnly`, `SameSite=Strict`, sent only to `/api/auth/logout`, set only with `provider_logout: true`). Without it (for example an ID token too large for a cookie) the post-logout redirect is left out, because providers such as authentik refuse it without a hint; the provider then shows its own signed-out page.
 - **Redirect URL:** without `redirect_url` it is built from the request: `https` when the request came in over TLS or with `X-Forwarded-Proto: https`, the `Host` header and `/api/auth/oidc/callback`. Set `redirect_url` if the dashboard is served under a path prefix or the proxy rewrites `Host`; after sign-in the browser goes to the part of `redirect_url` before `/api/auth/oidc/callback`.
 - **Transport:** `issuer` must use `https` (plain `http` only for `localhost`/loopback, for testing). A provider with a private CA needs that CA in the container's trust store (for example `SSL_CERT_FILE`).
 - **Rate limit and errors:** a callback with a valid `state` counts against the login rate limit until it succeeds. Failures are counted in `ezdash_login_failures_total` (`oidc_denied`, `oidc_invalid_state`, `oidc_invalid_token`) and shown as a short error page with a link back to the dashboard. Discovery happens on the first sign-in; a failed discovery is retried after 10 seconds at the earliest.
@@ -101,8 +101,9 @@ https://dash.example.com/api/auth/oidc/callback
 
 Create a provider of type **OAuth2/OpenID Provider** and an application for it (slug `ezdash`):
 
-- Client type *Confidential*, redirect URI (strict) `https://dash.example.com/api/auth/oidc/callback`.
-- The default `openid`, `email` and `profile` scope mappings are enough; the `profile` mapping already includes the `groups` claim.
+- Client type *Confidential*, redirect URI (strict, type *Authorization*) `https://dash.example.com/api/auth/oidc/callback`, and the *Authorization code* grant allowed (the UI default; a provider created through the API needs `grant_types: [authorization_code]`).
+- The default `openid`, `email` and `profile` scope mappings are enough; the `profile` mapping already includes the `groups` claim. authentik ignores scopes it does not know, so the default `scopes` (with `groups`) work too.
+- For `provider_logout: true`, add `https://dash.example.com/` as a redirect URI of type *Logout*; authentik's invalidation flow then ends its session and returns to the dashboard.
 
 ```yaml
 auth:
@@ -112,6 +113,7 @@ auth:
     client_secret: ${EZDASH_SECRET_OIDC_CLIENT}
     scopes: [openid, profile, email]
     button_label: authentik
+    provider_logout: true   # optional
   editors:
     groups: [ezdash-admins]
 ```
