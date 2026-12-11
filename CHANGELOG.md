@@ -4,6 +4,23 @@ All notable changes to ezDash are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0](https://github.com/mschultheis/ezDash/releases/tag/v0.3.0) - 2026-12-11
+
+### Features
+
+- **integrations:** Add ten templates written from API documentation (#19)
+- **integrations:** Add eight templates and a bearer prefix for session login (#20)
+- **sources:** Oauth2 client credentials, token exchange and keyless workload identity (#21)
+- **auth:** Native OpenID Connect sign-in (#23)
+
+### Documentation
+
+- **auth:** Combine sign-in methods and add an authentik OIDC example (#24)
+
+### CI
+
+- **docs:** Render the release version into the docs header (#22)
+
 ## [0.2.3](https://github.com/mschultheis/ezDash/releases/tag/v0.2.3) - 2026-12-10
 
 ### Bug fixes
@@ -22,9 +39,6 @@ All notable changes to ezDash are listed here. The format follows
 - **release:** Log in to GHCR with Docker for the chart attestation (#15)
 
 ## [0.2.1](https://github.com/mschultheis/ezDash/releases/tag/v0.2.1) - 2026-12-10
-
-The container image and the Helm chart 0.2.1 were published, but the
-GitHub release with binaries failed; use 0.2.2.
 
 ### Bug fixes
 
