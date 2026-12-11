@@ -172,3 +172,17 @@ jobs:
           body: ${{ steps.notes.outputs.content }}
           files: dist/*
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+  docs:
+    name: Rebuild docs
+    needs: [release]
+    # Pages only deploys from main, so rebuild there; the Docs workflow takes
+    # the version for the header from the tag just released.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main

@@ -1,0 +1,25 @@
+{#-
+  Override of the theme's source partial (repository widget, top right).
+
+  The theme fetches the version shown there in the browser from the GitHub
+  API (releases/latest) and caches it in sessionStorage, so it lags behind
+  new releases and disappears when the API rate limit is hit. When the docs
+  build sets EZDASH_DOCS_VERSION (the Docs workflow does, from the newest
+  v* tag), the version is rendered into the page instead and the browser
+  makes no GitHub API request. Without it the theme's default applies.
+-#}
+{% set version = config.extra.version %}
+<a href="{{ config.repo_url }}" title="{{ lang.t('source') }}" class="md-source"{% if not version %} data-md-component="source"{% endif %}>
+  <div class="md-source__icon md-icon">
+    {% set icon = config.theme.icon.repo or "fontawesome/brands/git-alt" %}
+    {% include ".icons/" ~ icon ~ ".svg" %}
+  </div>
+  <div class="md-source__repository">
+    {{ config.repo_name }}
+    {%- if version %}
+    <ul class="md-source__facts">
+      <li class="md-source__fact md-source__fact--version">{{ version }}</li>
+    </ul>
+    {%- endif %}
+  </div>
+</a>
