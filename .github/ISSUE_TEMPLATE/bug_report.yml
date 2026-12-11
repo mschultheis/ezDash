@@ -12,7 +12,7 @@ body:
     attributes:
       label: ezDash version
       description: Output of `ezdash version`, or the image tag.
-      placeholder: 0.2.3
+      placeholder: 0.3.0
     validations:
       required: true
   - type: dropdown

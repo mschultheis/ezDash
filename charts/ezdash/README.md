@@ -9,7 +9,7 @@ kubectl -n ezdash port-forward svc/ezdash 8080:8080   # http://localhost:8080/
 ```
 
 Without any config, ezDash starts with its commented example configuration.
-The chart version equals the ezDash version; `--version 0.2.3` pins both.
+The chart version equals the ezDash version; `--version 0.3.0` pins both.
 
 ## What you get
 
