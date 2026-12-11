@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,6 +28,7 @@ type rawAuth struct {
 		PasswordHash string `yaml:"password_hash"`
 		Session      string `yaml:"session"`
 	} `yaml:"login"`
+	OIDC    *rawOIDC `yaml:"oidc"`
 	Editors struct {
 		Users  []string `yaml:"users"`
 		Groups []string `yaml:"groups"`
@@ -34,7 +36,26 @@ type rawAuth struct {
 	PublicView bool `yaml:"public_view"`
 }
 
+type rawOIDC struct {
+	Issuer                string    `yaml:"issuer"`
+	ClientID              string    `yaml:"client_id"`
+	ClientSecret          string    `yaml:"client_secret"`
+	RedirectURL           string    `yaml:"redirect_url"`
+	Scopes                *[]string `yaml:"scopes"`
+	UsernameClaim         string    `yaml:"username_claim"`
+	GroupsClaim           string    `yaml:"groups_claim"`
+	ButtonLabel           string    `yaml:"button_label"`
+	Session               string    `yaml:"session"`
+	ProviderLogout        bool      `yaml:"provider_logout"`
+	PostLogoutRedirectURL string    `yaml:"post_logout_redirect_url"`
+}
+
 var secretRef = regexp.MustCompile(`\$\{[^}]*\}`)
+
+// isSecretRef reports whether v consists of secret references only.
+func isSecretRef(v string) bool {
+	return strings.Contains(v, "${") && strings.TrimSpace(secretRef.ReplaceAllString(v, "")) == ""
+}
 
 // buildAuth validates the auth section. Errors never contain the
 // password_hash value.
@@ -43,8 +64,8 @@ func buildAuth(raw rawAuth, r secrets.Resolver) (AuthConfig, error) {
 	switch raw.Mode {
 	case "":
 	case "none":
-		if raw.Proxy != nil || raw.Login != nil {
-			return a, errors.New("ezdash.yaml: auth.mode: none cannot be combined with proxy or login")
+		if raw.Proxy != nil || raw.Login != nil || raw.OIDC != nil {
+			return a, errors.New("ezdash.yaml: auth.mode: none cannot be combined with proxy, login or oidc")
 		}
 		a.Mode = "none"
 	default:
@@ -84,7 +105,7 @@ func buildAuth(raw rawAuth, r secrets.Resolver) (AuthConfig, error) {
 		if la.Username == "" {
 			la.Username = "admin"
 		}
-		if !strings.Contains(la.PasswordHash, "${") || strings.TrimSpace(secretRef.ReplaceAllString(la.PasswordHash, "")) != "" {
+		if !isSecretRef(la.PasswordHash) {
 			return a, errors.New("ezdash.yaml: auth.login.password_hash must be a secret reference (${EZDASH_SECRET_...} or ${file:...})")
 		}
 		if err := r.Check(la.PasswordHash); err != nil {
@@ -97,6 +118,13 @@ func buildAuth(raw rawAuth, r secrets.Resolver) (AuthConfig, error) {
 		la.Session = d
 		a.Login = la
 	}
+	if raw.OIDC != nil {
+		o, err := buildOIDC(*raw.OIDC, r)
+		if err != nil {
+			return a, err
+		}
+		a.OIDC = o
+	}
 	var err error
 	if a.Editors.Users, err = cleanList(raw.Editors.Users); err != nil {
 		return a, fmt.Errorf("ezdash.yaml: auth.editors.users: %w", err)
@@ -105,6 +133,104 @@ func buildAuth(raw rawAuth, r secrets.Resolver) (AuthConfig, error) {
 		return a, fmt.Errorf("ezdash.yaml: auth.editors.groups: %w", err)
 	}
 	return a, nil
+}
+
+// buildOIDC validates auth.oidc. Errors never contain the client_secret value.
+func buildOIDC(raw rawOIDC, r secrets.Resolver) (*OIDCAuth, error) {
+	o := &OIDCAuth{
+		Issuer:                strings.TrimSpace(raw.Issuer),
+		ClientID:              strings.TrimSpace(raw.ClientID),
+		ClientSecret:          raw.ClientSecret,
+		RedirectURL:           strings.TrimSpace(raw.RedirectURL),
+		UsernameClaim:         strings.TrimSpace(raw.UsernameClaim),
+		GroupsClaim:           strings.TrimSpace(raw.GroupsClaim),
+		ButtonLabel:           strings.TrimSpace(raw.ButtonLabel),
+		ProviderLogout:        raw.ProviderLogout,
+		PostLogoutRedirectURL: strings.TrimSpace(raw.PostLogoutRedirectURL),
+	}
+	if err := checkOIDCURL(o.Issuer, true); err != nil {
+		return nil, fmt.Errorf("ezdash.yaml: auth.oidc.issuer: %w", err)
+	}
+	if o.ClientID == "" {
+		return nil, errors.New("ezdash.yaml: auth.oidc.client_id is required")
+	}
+	if o.ClientSecret != "" {
+		if !isSecretRef(o.ClientSecret) {
+			return nil, errors.New("ezdash.yaml: auth.oidc.client_secret must be a secret reference (${EZDASH_SECRET_...} or ${file:...})")
+		}
+		if err := r.Check(o.ClientSecret); err != nil {
+			return nil, fmt.Errorf("ezdash.yaml: auth.oidc.client_secret: %w", err)
+		}
+	}
+	if o.RedirectURL != "" {
+		if err := checkOIDCURL(o.RedirectURL, false); err != nil {
+			return nil, fmt.Errorf("ezdash.yaml: auth.oidc.redirect_url: %w", err)
+		}
+		if !strings.HasSuffix(o.RedirectURL, OIDCCallbackPath) {
+			return nil, fmt.Errorf("ezdash.yaml: auth.oidc.redirect_url must end in %s", OIDCCallbackPath)
+		}
+	}
+	if o.PostLogoutRedirectURL != "" {
+		if err := checkOIDCURL(o.PostLogoutRedirectURL, false); err != nil {
+			return nil, fmt.Errorf("ezdash.yaml: auth.oidc.post_logout_redirect_url: %w", err)
+		}
+	}
+	o.Scopes = []string{"openid", "profile", "email", "groups"}
+	if raw.Scopes != nil {
+		sc, err := cleanList(*raw.Scopes)
+		if err != nil {
+			return nil, fmt.Errorf("ezdash.yaml: auth.oidc.scopes: %w", err)
+		}
+		if !slices.Contains(sc, "openid") {
+			return nil, errors.New("ezdash.yaml: auth.oidc.scopes must contain \"openid\"")
+		}
+		o.Scopes = sc
+	}
+	if o.UsernameClaim == "" {
+		o.UsernameClaim = "preferred_username"
+	}
+	if o.GroupsClaim == "" {
+		o.GroupsClaim = "groups"
+	}
+	if len(o.ButtonLabel) > 64 {
+		return nil, errors.New("ezdash.yaml: auth.oidc.button_label: at most 64 bytes")
+	}
+	d, err := parseDur(raw.Session, 24*time.Hour)
+	if err != nil {
+		return nil, fmt.Errorf("ezdash.yaml: auth.oidc.session: %w", err)
+	}
+	o.Session = d
+	return o, nil
+}
+
+// OIDCCallbackPath is the path of the OIDC redirect (callback) endpoint.
+const OIDCCallbackPath = "/api/auth/oidc/callback"
+
+// checkOIDCURL accepts absolute https URLs, and http URLs whose host is a
+// loopback address or localhost (local testing). An issuer may not carry a
+// query or fragment.
+func checkOIDCURL(v string, issuer bool) error {
+	if v == "" {
+		return errors.New("is required")
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Host == "" || u.User != nil {
+		return errors.New("must be an absolute URL")
+	}
+	switch u.Scheme {
+	case "https":
+	case "http":
+		h := u.Hostname()
+		if ip, err := netip.ParseAddr(h); !(h == "localhost" || err == nil && ip.IsLoopback()) {
+			return errors.New("must use https (http only for localhost)")
+		}
+	default:
+		return errors.New("must use https")
+	}
+	if issuer && (u.RawQuery != "" || u.Fragment != "") {
+		return errors.New("must not contain a query or fragment")
+	}
+	return nil
 }
 
 // parseCIDRs parses CIDRs, masks them and rewrites IPv4-mapped IPv6 prefixes

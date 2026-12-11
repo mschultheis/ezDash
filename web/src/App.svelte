@@ -190,7 +190,11 @@
 
   async function doLogout() {
     try {
-      await logout()
+      const redirect = await logout()
+      if (redirect) {
+        location.assign(redirect) // end the session at the identity provider too
+        return
+      }
     } catch {
       authError = S4.logoutFailed
       return
@@ -462,6 +466,8 @@
   {#if needsLogin && me}
     <Login
       loginEnabled={me.loginEnabled}
+      oidcEnabled={me.oidcEnabled ?? false}
+      oidcLabel={me.oidcLabel ?? ''}
       onsuccess={onAuthChange}
       onback={me.role !== 'none' ? () => (showLogin = false) : undefined}
     />

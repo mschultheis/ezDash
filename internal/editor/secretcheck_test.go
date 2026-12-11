@@ -29,6 +29,7 @@ func TestCheckSecrets(t *testing.T) {
 		{"sources.yaml", "sources.vm.url", "pw", src("    url: https://u:pw@h\n")},
 		{"sources.yaml", "sources.vm.url", "pw2", src("    url: https://u:pw2${EZDASH_SECRET_P}@h/x\n")},
 		{"ezdash.yaml", "auth.login.password_hash", "$2a$10$abcdef", []byte("auth:\n  login:\n    username: a\n    password_hash: $2a$10$abcdef\n")},
+		{"ezdash.yaml", "auth.oidc.client_secret", "plain-oidc-secret", []byte("auth:\n  oidc:\n    issuer: https://auth.example.com\n    client_id: x\n    client_secret: plain-oidc-secret\n")},
 	}
 	for _, c := range bad {
 		err := CheckSecrets("", c.name, c.content)
@@ -56,6 +57,7 @@ func TestCheckSecrets(t *testing.T) {
 		{"sources.yaml", []byte("sources: [\n")}, // syntax error: reported by validation
 		{"ezdash.yaml", []byte("auth:\n  login:\n    username: a\n    password_hash: ${EZDASH_SECRET_H}\n")},
 		{"ezdash.yaml", []byte("auth:\n  login:\n    username: a\n    password_hash: null\n")},
+		{"ezdash.yaml", []byte("auth:\n  oidc:\n    issuer: https://auth.example.com\n    client_id: x\n    client_secret: ${file:/secrets/oidc}\n")},
 		{"ezdash.yaml", []byte("title: x\n")},
 		{"dashboard.yaml", []byte("token: plain\n")},
 	}

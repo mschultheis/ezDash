@@ -28,7 +28,7 @@ const (
 )
 
 // Principal is the identity behind a request. Method is "proxy", "login",
-// "kiosk" or "" (anonymous). Nonce is the per-login random value bound into CSRF tokens.
+// "oidc", "kiosk" or "" (anonymous). Nonce is the per-login random value bound into CSRF tokens.
 type Principal struct {
 	User   string
 	Groups []string
@@ -45,6 +45,14 @@ type Service struct {
 	now      func() time.Time
 	lim      *limiter
 	kiosk    atomic.Pointer[kioskStore] // nil until EnableKiosk
+
+	httpClient *http.Client // OIDC requests; nil means a default client with timeout
+
+	oidcMu     sync.Mutex // guards the discovered OIDC provider
+	oidcProv   *oidcProvider
+	oidcErr    error
+	oidcErrKey string
+	oidcErrAt  time.Time
 
 	mu        sync.Mutex // guards the password hash cache
 	hashRef   string

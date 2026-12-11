@@ -77,8 +77,8 @@ func TestAuthModeNone(t *testing.T) {
 
 func TestAuthModeRejects(t *testing.T) {
 	cases := map[string]string{
-		"auth-mode-proxy": "ezdash.yaml: auth.mode: none cannot be combined with proxy or login",
-		"auth-mode-login": "ezdash.yaml: auth.mode: none cannot be combined with proxy or login",
+		"auth-mode-proxy": "ezdash.yaml: auth.mode: none cannot be combined with proxy, login or oidc",
+		"auth-mode-login": "ezdash.yaml: auth.mode: none cannot be combined with proxy, login or oidc",
 		"auth-mode-bad":   "ezdash.yaml: auth.mode: ",
 	}
 	for dir, want := range cases {

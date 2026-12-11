@@ -29,6 +29,13 @@ default_interval: 30s
 #     username: admin                       # default: admin
 #     password_hash: ${EZDASH_SECRET_ADMIN_HASH}   # or ${file:/secrets/admin_hash}
 #     session: 720h                         # default: 720h
+#   # Native OpenID Connect sign-in (authentik, Keycloak, Authelia, WSO2, ...).
+#   # Redirect URI to register: https://dash.example.com/api/auth/oidc/callback
+#   oidc:
+#     issuer: https://auth.example.com/application/o/ezdash/
+#     client_id: ezdash
+#     client_secret: ${EZDASH_SECRET_OIDC_CLIENT}  # or ${file:/secrets/oidc_client}
+#     # groups_claim: groups                # default; editors.groups match these
 #   # Who may edit; everybody else signed in only views.
 #   editors:
 #     users: [alice]

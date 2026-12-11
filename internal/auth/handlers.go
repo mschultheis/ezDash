@@ -86,6 +86,8 @@ type meBody struct {
 	CSRF           string `json:"csrf"`
 	AuthConfigured bool   `json:"authConfigured"`
 	LoginEnabled   bool   `json:"loginEnabled"`
+	OIDCEnabled    bool   `json:"oidcEnabled"`
+	OIDCLabel      string `json:"oidcLabel,omitempty"`
 }
 
 // loginEnabled reports whether the built-in login is configured.
@@ -105,6 +107,11 @@ func (s *Service) MeHandler() http.Handler {
 		if p.Role == RoleNone {
 			role = "none"
 		}
+		o, oidcOK := s.oidcEnabled()
+		label := ""
+		if oidcOK {
+			label = o.ButtonLabel
+		}
 		writeJSON(w, http.StatusOK, meBody{
 			User:           p.User,
 			Role:           role,
@@ -112,6 +119,8 @@ func (s *Service) MeHandler() http.Handler {
 			CSRF:           s.CSRFToken(p),
 			AuthConfigured: s.Configured(),
 			LoginEnabled:   s.loginEnabled(),
+			OIDCEnabled:    oidcOK,
+			OIDCLabel:      label,
 		})
 	})
 }
@@ -163,13 +172,18 @@ func (s *Service) LoginHandler() http.Handler {
 
 // LogoutHandler serves POST /api/auth/logout: deletes the session cookie
 // and the kiosk cookie. It needs an authenticated caller and the
-// CSRF token.
+// CSRF token. It answers 204, or 200 with {"redirect": url} when an OIDC
+// session should also end at the provider (auth.oidc.provider_logout).
 func (s *Service) LogoutHandler() http.Handler {
 	return s.Require(RoleViewer, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Always both: a session cookie hides a kiosk cookie of the same
 		// browser, which would otherwise sign it in again after logout.
 		s.ClearCookie(w, r)
 		s.ClearKioskCookie(w, r)
+		if u := s.endSessionURL(r, FromContext(r.Context())); u != "" {
+			writeJSON(w, http.StatusOK, map[string]string{"redirect": u})
+			return
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	}))

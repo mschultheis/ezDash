@@ -58,6 +58,70 @@
           "type": "string",
           "x-ezdash-label": "Mode"
         },
+        "oidc": {
+          "additionalProperties": false,
+          "properties": {
+            "button_label": {
+              "maxLength": 64,
+              "type": "string",
+              "x-ezdash-label": "Button label"
+            },
+            "client_id": {
+              "type": "string",
+              "x-ezdash-label": "Client ID"
+            },
+            "client_secret": {
+              "type": "string",
+              "x-ezdash-label": "Client secret (secret reference)",
+              "x-ezdash-secret": true
+            },
+            "groups_claim": {
+              "type": "string",
+              "x-ezdash-label": "Groups claim"
+            },
+            "issuer": {
+              "pattern": "^https?://",
+              "type": "string",
+              "x-ezdash-label": "Issuer URL"
+            },
+            "post_logout_redirect_url": {
+              "pattern": "^https?://",
+              "type": "string",
+              "x-ezdash-label": "Post-logout redirect URL"
+            },
+            "provider_logout": {
+              "type": "boolean",
+              "x-ezdash-label": "Also sign out at the provider"
+            },
+            "redirect_url": {
+              "pattern": "^https?://",
+              "type": "string",
+              "x-ezdash-label": "Redirect URL (optional)"
+            },
+            "scopes": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-ezdash-label": "Scopes"
+            },
+            "session": {
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "type": "string",
+              "x-ezdash-label": "Session length"
+            },
+            "username_claim": {
+              "type": "string",
+              "x-ezdash-label": "Username claim"
+            }
+          },
+          "required": [
+            "issuer",
+            "client_id"
+          ],
+          "type": "object",
+          "x-ezdash-label": "OpenID Connect sign-in"
+        },
         "proxy": {
           "additionalProperties": false,
           "properties": {

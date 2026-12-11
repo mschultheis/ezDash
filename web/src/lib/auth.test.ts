@@ -231,3 +231,18 @@ test('needsLoad: live stream reloads while the view is from the offline cache', 
   expect(needsLoad(true)).toBe(true)
   offline.value = false
 })
+
+test('logout returns the provider end-session URL, ignoring non-http values', async () => {
+  const end = 'https://auth.example.com/logout?client_id=ezdash'
+  const f = vi
+    .fn()
+    .mockResolvedValueOnce(json(200, me))
+    .mockResolvedValueOnce(json(200, { redirect: end }))
+    .mockResolvedValueOnce(json(200, me))
+    .mockResolvedValueOnce(json(200, { redirect: 'javascript:alert(1)' }))
+  vi.stubGlobal('fetch', f)
+  await getMe()
+  expect(await logout()).toBe(end)
+  await getMe()
+  expect(await logout()).toBeNull()
+})

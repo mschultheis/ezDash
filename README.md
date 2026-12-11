@@ -109,7 +109,8 @@ by the fake sources that `just dev` starts.
 - **Discovery:** tiles from Docker labels and Kubernetes annotations
   (Ingress, Traefik IngressRoute, Service), with the container's or
   Service's own health as status. See [Discovery](docs/discovery.md).
-- **Authentication:** trusted reverse-proxy headers (oauth2-proxy, Authelia,
+- **Authentication:** native OpenID Connect sign-in (authentik, Keycloak,
+  Authelia, WSO2, …), trusted reverse-proxy headers (oauth2-proxy, Authelia,
   Authentik), a built-in login, or deliberately none (`auth: { mode: none }`).
   Viewers and editors are separate roles.
 - **Editor in the browser:** edit tiles, sources and files with validation,
@@ -192,8 +193,8 @@ Then work through these steps and ask me whenever a choice is mine:
      Netdata or JSON APIs. Use the ready-made widget templates from
      integrations/index.md for known apps (Argo CD, Home Assistant, UniFi, ...).
 4. Ask how people sign in: auth: { mode: none } only for a trusted home
-   network, otherwise the built-in login (hash via `ezdash hash-password`)
-   or reverse-proxy headers.
+   network, otherwise the built-in login (hash via `ezdash hash-password`),
+   OpenID Connect (auth.oidc) or reverse-proxy headers.
 5. Write ezdash.yaml, sources.yaml and dashboard.yaml into a config folder.
    Start each file with
    # yaml-language-server: $schema=https://raw.githubusercontent.com/mschultheis/ezDash/main/schema/<file>.schema.json
