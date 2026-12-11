@@ -1,0 +1,8 @@
+{"success":true,"errors":[],"messages":[],
+ "result":[
+  {"id":"f70ff985-a4ef-4643-bbbc-4a0ed4fc8415","account_tag":"00000000000000000000000000000001","name":"homelab","status":"healthy","tun_type":"cfd_tunnel","config_src":"cloudflare","remote_config":true,"created_at":"2025-01-25T18:22:34Z","deleted_at":null,"conns_active_at":"2026-12-01T10:00:00Z","conns_inactive_at":null,"metadata":{},"connections":[]},
+  {"id":"0a3b6c51-2f1e-4f5a-9d2e-1b7c8d9e0f12","account_tag":"00000000000000000000000000000001","name":"nas","status":"degraded","tun_type":"cfd_tunnel","config_src":"local","remote_config":false,"created_at":"2025-03-02T08:00:00Z","deleted_at":null,"conns_active_at":"2026-12-10T07:00:00Z","conns_inactive_at":null,"metadata":{},"connections":[]},
+  {"id":"5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f","account_tag":"00000000000000000000000000000001","name":"lab","status":"down","tun_type":"cfd_tunnel","config_src":"cloudflare","remote_config":true,"created_at":"2025-06-11T12:00:00Z","deleted_at":null,"conns_active_at":null,"conns_inactive_at":"2026-12-09T22:00:00Z","metadata":{},"connections":[]},
+  {"id":"9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b","account_tag":"00000000000000000000000000000001","name":"new","status":"inactive","tun_type":"cfd_tunnel","config_src":"cloudflare","remote_config":true,"created_at":"2026-12-10T12:00:00Z","deleted_at":null,"conns_active_at":null,"conns_inactive_at":null,"metadata":{},"connections":[]}
+ ],
+ "result_info":{"count":4,"page":1,"per_page":1000,"total_count":4}}

@@ -1,0 +1,33 @@
+ezdash_template: 1
+description: Healthy and unhealthy reverse-proxy upstreams and the last config reload of Caddy, from its Prometheus metrics
+meta:
+  name: Caddy
+  category: infrastructure
+  icon: caddy
+  docs: https://caddyserver.com/docs/metrics
+  service_version: "2.11"
+  verified: source
+  hints:
+    auth: "The metrics endpoint is protected: set the authorization param to the full header value, e.g. Basic <base64 of user:password>."
+    forbidden: "Caddy's admin API only answers requests whose Host is one of its listen addresses: bind admin to the address ezDash uses, or serve the metrics with the metrics handler on a site."
+    not_found: "No metrics at this path: use the admin API (port 2019) or a site with the metrics handler, and set the path param if it is not /metrics."
+    format: "The URL does not serve Prometheus metrics: use the admin API or a site with the metrics handler."
+params:
+  url:           { required: true, description: "URL of the Caddy admin API or of a site with the metrics handler, e.g. http://caddy.home.example:2019" }
+  path:          { default: "/metrics", description: "path of the metrics endpoint" }
+  authorization: { secret: true, default: "", description: "optional complete Authorization header value (e.g. Basic <base64 user:password>) as a secret reference" }
+  title:         { default: "Caddy", description: tile title }
+sources:
+  caddy:
+    type: http
+    url: "{{url}}"
+    format: prometheus
+    headers: { Authorization: "{{authorization}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Upstreams healthy, source: caddy, query: "{{path}} $.caddy_reverse_proxy_upstreams_healthy[?(@.value == 1)] | count", decimals: 0 }
+    - { label: Upstreams unhealthy, source: caddy, query: "{{path}} $.caddy_reverse_proxy_upstreams_healthy[?(@.value == 0)] | count", decimals: 0, crit: 0 }
+    - { label: Last reload OK, source: caddy, query: "{{path}} $.caddy_config_last_reload_successful[0].value", crit: 1, below: true }

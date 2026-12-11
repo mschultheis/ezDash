@@ -1,0 +1,33 @@
+ezdash_template: 1
+description: Server health and stack states of Komodo, from its summary read calls
+meta:
+  name: Komodo
+  category: infrastructure
+  docs: https://komo.do/docs/ecosystem/api
+  service_version: "2.3"
+  verified: source
+  href: "{{url}}"
+  hints:
+    auth: "The API key or secret was rejected: create an API key (Settings, or for a service user via the admin) and check both secrets."
+    not_found: "Use the Komodo Core URL (without /read); the read calls are POST /read/<Request>."
+params:
+  url:        { required: true, description: "Komodo Core URL, e.g. https://komodo.home.example" }
+  api_key:    { required: true, secret: true, description: "API key (X-Api-Key) as a secret reference" }
+  api_secret: { required: true, secret: true, description: "API secret (X-Api-Secret) as a secret reference" }
+  title:      { default: "Komodo", description: tile title }
+sources:
+  komodo:
+    type: http
+    url: "{{url}}"
+    method: POST
+    body: "{}"
+    headers: { X-Api-Key: "{{api_key}}", X-Api-Secret: "{{api_secret}}" }
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Servers healthy, source: komodo, query: "/read/GetServersSummary $.healthy", decimals: 0 }
+    - { label: Servers unhealthy, source: komodo, query: "/read/GetServersSummary $.unhealthy", decimals: 0, crit: 0 }
+    - { label: Stacks running, source: komodo, query: "/read/GetStacksSummary $.running", decimals: 0 }
+    - { label: Stacks unhealthy, source: komodo, query: "/read/GetStacksSummary $.unhealthy", decimals: 0, warn: 0 }

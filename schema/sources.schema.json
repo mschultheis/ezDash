@@ -114,6 +114,10 @@
                       "type": "string",
                       "x-ezdash-label": "Header"
                     },
+                    "prefix": {
+                      "type": "string",
+                      "x-ezdash-label": "Header value prefix"
+                    },
                     "query": {
                       "type": "string",
                       "x-ezdash-label": "Query parameter"

@@ -159,6 +159,23 @@ func TestLoginQueryParamVariant(t *testing.T) {
 	testutil.Eq(t, f.loginBody, "")
 }
 
+func TestLoginHeaderPrefix(t *testing.T) {
+	// Homebridge and Nginx Proxy Manager want "Authorization: Bearer <token>".
+	f := &fakeAuth{sidOf: func(r *http.Request) string {
+		v, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			return ""
+		}
+		return v
+	}}
+	lo := piholeLogin()
+	lo.SendAs = config.LoginSendAs{Header: "Authorization", Prefix: "Bearer "}
+	c, _ := loginClient(t, f, lo)
+	res, err := c.Query(context.Background(), "/api/a $.n")
+	testutil.Require(t, err == nil, err)
+	testutil.Eq(t, *res.Samples[0].Value, 1.0)
+}
+
 func TestLoginSingleFlightOnExpiry(t *testing.T) {
 	f := &fakeAuth{}
 	c, _ := loginClient(t, f, piholeLogin())

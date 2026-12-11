@@ -1,0 +1,28 @@
+ezdash_template: 1
+description: Health, published messages and message rate of an ntfy server, from its public endpoints
+meta:
+  name: ntfy
+  category: productivity
+  icon: ntfy
+  docs: https://docs.ntfy.sh/config/#health-check
+  service_version: "2.38"
+  verified: source
+  href: "{{url}}"
+  hints:
+    not_found: "Use the ntfy base URL (base-url); /v1/stats exists since ntfy 2.4."
+    auth: "ntfy rejected credentials that a proxy in front of it added: these endpoints need none."
+params:
+  url:   { required: true, description: "ntfy base URL, e.g. https://ntfy.home.example" }
+  title: { default: "ntfy", description: tile title }
+sources:
+  ntfy:
+    type: http
+    url: "{{url}}"
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Healthy, source: ntfy, query: "/v1/health $.healthy", crit: 1, below: true }
+    - { label: Messages, source: ntfy, query: "/v1/stats $.messages", decimals: 0 }
+    - { label: Rate, source: ntfy, query: "/v1/stats $.messages_rate", unit: "msg/s", decimals: 2 }

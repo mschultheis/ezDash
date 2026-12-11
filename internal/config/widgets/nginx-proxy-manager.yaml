@@ -1,0 +1,40 @@
+ezdash_template: 1
+description: Proxy hosts, hosts whose nginx config failed, version and update status of Nginx Proxy Manager
+meta:
+  name: Nginx Proxy Manager
+  category: infrastructure
+  icon: nginx-proxy-manager
+  docs: https://github.com/NginxProxyManager/nginx-proxy-manager/tree/develop/backend/schema
+  service_version: "2.17"
+  verified: source
+  href: "{{url}}"
+  check: { http: "{{url}}/api/" }
+  hints:
+    login: "Login failed: check the e-mail address and password (Nginx Proxy Manager answers 400 for both). Turn off two-factor authentication for this user: the login cannot send a code."
+    forbidden: "The user lacks a permission: give it Proxy Hosts 'View' (and visibility 'All Items' to count every host)."
+    not_found: "Use the admin UI URL of Nginx Proxy Manager (port 81 by default); the version check needs 2.13.5 or later."
+params:
+  url:      { required: true, description: "Nginx Proxy Manager admin URL, e.g. http://npm.home.example:81" }
+  email:    { required: true, description: "e-mail address of the user (a non-admin user with Proxy Hosts 'View' is enough)" }
+  password: { required: true, secret: true, description: "password of that user as a secret reference" }
+  title:    { default: "Nginx Proxy Manager", description: tile title }
+sources:
+  npm:
+    type: http
+    url: "{{url}}"
+    login:
+      path: /api/tokens
+      method: POST
+      body: '{"identity":"{{email}}","secret":"{{password}}"}'
+      session: "$.token"
+      send_as: { header: Authorization, prefix: "Bearer " }
+      ttl: 23h
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Proxy hosts, source: npm, query: "/api/reports/hosts $.proxy", decimals: 0 }
+    - { label: Hosts offline, source: npm, query: "/api/nginx/proxy-hosts $[?(@.meta.nginx_online == false)] | count", decimals: 0, crit: 0 }
+    - { label: Version, source: npm, query: "/api/version/check $.current" }
+    - { label: Update available, source: npm, query: "/api/version/check $.update_available", warn: 0 }

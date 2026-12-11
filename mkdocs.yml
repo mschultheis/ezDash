@@ -113,6 +113,14 @@ nav:
       - Speedtest Tracker: integrations/speedtest-tracker.md
       - Gitea / Forgejo: integrations/gitea.md
       - authentik: integrations/authentik.md
+      - Headscale: integrations/headscale.md
+      - Komodo: integrations/komodo.md
+      - Caddy: integrations/caddy.md
+      - Cloudflare Tunnel (cloudflared): integrations/cloudflared.md
+      - Cloudflare Tunnels (API): integrations/cloudflare-tunnels.md
+      - Nginx Proxy Manager: integrations/nginx-proxy-manager.md
+      - Homebridge: integrations/homebridge.md
+      - ntfy: integrations/ntfy.md
       - Paperless-ngx: integrations/paperless.md
       - TrueNAS: integrations/truenas.md
       - MikroTik RouterOS: integrations/mikrotik-routeros.md

@@ -1,0 +1,2 @@
+[{"status":"ok","paired":true,"username":"0E:00:00:00:00:01","port":51830,"name":"Homebridge Hue","plugin":"homebridge-hue","identifier":"0E0000000001","pid":412,"manuallyStopped":false},
+ {"status":"down","paired":true,"username":"0E:00:00:00:00:02","port":51831,"name":"Homebridge Ring","plugin":"homebridge-ring","identifier":"0E0000000002","pid":null,"manuallyStopped":false}]

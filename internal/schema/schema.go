@@ -212,6 +212,7 @@ func login(ttl obj) obj {
 				"properties": obj{
 					"header": str("Header"),
 					"query":  str("Query parameter"),
+					"prefix": str("Header value prefix"),
 				},
 				// exactly one of header or query
 				"oneOf": []any{obj{"required": []any{"header"}}, obj{"required": []any{"query"}}},

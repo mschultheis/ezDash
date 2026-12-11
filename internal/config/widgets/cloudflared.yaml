@@ -1,0 +1,30 @@
+ezdash_template: 1
+description: Edge connections, proxied requests, errors and version of a cloudflared tunnel connector, from its metrics server
+meta:
+  name: Cloudflare Tunnel (cloudflared)
+  category: network
+  icon: cloudflared
+  docs: https://developers.cloudflare.com/tunnel/observability/
+  service_version: "2026.12"
+  verified: source
+  check: { http: "{{url}}/ready" }
+  hints:
+    unreachable: "cloudflared serves metrics on localhost only by default: start it with --metrics 0.0.0.0:20241 (or set metrics: in its config) and use that address."
+    not_found: "Use the metrics server address of cloudflared (the 'Starting metrics server on ...' log line), without /metrics."
+params:
+  url:   { required: true, description: "cloudflared metrics server URL, e.g. http://tunnel.home.example:20241" }
+  title: { default: "Cloudflare Tunnel", description: tile title }
+sources:
+  cfd:
+    type: http
+    url: "{{url}}"
+    format: prometheus
+tile:
+  title: "{{title}}"
+  widget: list
+  size: 2x2
+  values:
+    - { label: Connections, source: cfd, query: "/metrics $.cloudflared_tunnel_ha_connections[0].value", decimals: 0, crit: 1, below: true }
+    - { label: Requests, source: cfd, query: "/metrics $.cloudflared_tunnel_total_requests[0].value", decimals: 0 }
+    - { label: Request errors, source: cfd, query: "/metrics $.cloudflared_tunnel_request_errors[0].value", decimals: 0 }
+    - { label: Version, source: cfd, query: "/metrics $.build_info[0].labels.version" }

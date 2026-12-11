@@ -1,0 +1,17 @@
+# HELP caddy_admin_http_requests_total Counter of requests made to the Admin API's HTTP endpoints.
+# TYPE caddy_admin_http_requests_total counter
+caddy_admin_http_requests_total{code="200",handler="metrics",method="GET",path="/metrics"} 42
+# HELP caddy_config_last_reload_success_timestamp_seconds Timestamp of the last successful configuration reload.
+# TYPE caddy_config_last_reload_success_timestamp_seconds gauge
+caddy_config_last_reload_success_timestamp_seconds 1.7654112e+09
+# HELP caddy_config_last_reload_successful Whether the last configuration reload attempt was successful.
+# TYPE caddy_config_last_reload_successful gauge
+caddy_config_last_reload_successful 1
+# HELP caddy_reverse_proxy_upstreams_healthy Health status of reverse proxy upstreams.
+# TYPE caddy_reverse_proxy_upstreams_healthy gauge
+caddy_reverse_proxy_upstreams_healthy{upstream="192.0.2.10:8080"} 1
+caddy_reverse_proxy_upstreams_healthy{upstream="192.0.2.11:8080"} 1
+caddy_reverse_proxy_upstreams_healthy{upstream="192.0.2.12:3000"} 0
+# HELP go_build_info Build information about the main Go module.
+# TYPE go_build_info gauge
+go_build_info{checksum="",path="caddy",version="(devel)"} 1

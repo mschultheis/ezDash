@@ -1,0 +1,3 @@
+[{"name":"homebridge-config-ui-x","displayName":"Homebridge UI","installedVersion":"5.30.2","latestVersion":"5.30.2","updateAvailable":false,"disabled":false,"verifiedPlugin":true},
+ {"name":"homebridge-hue","displayName":"Homebridge Hue","installedVersion":"0.13.70","latestVersion":"0.13.71","updateAvailable":true,"disabled":false,"verifiedPlugin":true},
+ {"name":"homebridge-ring","displayName":"Homebridge Ring","installedVersion":"13.2.0","latestVersion":"13.2.0","updateAvailable":false,"disabled":false,"verifiedPlugin":true}]

@@ -7,6 +7,8 @@ All files in this directory are taken from [homarr-labs/dashboard-icons](https:/
 | `adguard-home.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/adguard-home.svg | Apache-2.0 |
 | `argo-cd.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/argo-cd.svg | Apache-2.0 |
 | `authentik.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/authentik.svg | Apache-2.0 (fetched 2026-12-11) |
+| `caddy.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/caddy.svg | Apache-2.0 (fetched 2026-12-11) |
+| `cloudflared.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/cloudflared.svg | Apache-2.0 (fetched 2026-12-11) |
 | `cockpit.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/cockpit.svg | Apache-2.0 |
 | `docker.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/docker.svg | Apache-2.0 |
 | `dozzle.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/dozzle.svg | Apache-2.0 |
@@ -14,6 +16,8 @@ All files in this directory are taken from [homarr-labs/dashboard-icons](https:/
 | `gitea.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/gitea.svg | Apache-2.0 (fetched 2026-12-11) |
 | `glances.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/glances.svg | Apache-2.0 (fetched 2026-12-11) |
 | `grafana.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/grafana.svg | Apache-2.0 |
+| `headscale.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/headscale.svg | Apache-2.0 (fetched 2026-12-11) |
+| `homebridge.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/homebridge.svg | Apache-2.0 (fetched 2026-12-11) |
 | `healthchecks.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/healthchecks.svg | Apache-2.0 (fetched 2026-12-11) |
 | `home-assistant.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/home-assistant.svg | Apache-2.0 |
 | `idrac.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/idrac.svg | Apache-2.0 |
@@ -25,6 +29,8 @@ All files in this directory are taken from [homarr-labs/dashboard-icons](https:/
 | `mikrotik.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/mikrotik.svg | Apache-2.0 |
 | `netdata.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/netdata.svg | Apache-2.0 |
 | `nextcloud.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/nextcloud.svg | Apache-2.0 |
+| `nginx-proxy-manager.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/nginx-proxy-manager.svg | Apache-2.0 (fetched 2026-12-11) |
+| `ntfy.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/ntfy.svg | Apache-2.0 (fetched 2026-12-11) |
 | `opnsense.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/opnsense.svg | Apache-2.0 |
 | `paperless-ngx.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/paperless-ngx.svg | Apache-2.0 |
 | `pi-hole.svg` | https://github.com/homarr-labs/dashboard-icons/blob/main/svg/pi-hole.svg | Apache-2.0 |

@@ -105,10 +105,12 @@ type LoginOptions struct {
 }
 
 // LoginSendAs is where queries carry the session id: exactly one of a
-// header or a query parameter.
+// header or a query parameter. Prefix (header only) goes before the id in the
+// header value, e.g. "Bearer ".
 type LoginSendAs struct {
 	Header string `yaml:"header"`
 	Query  string `yaml:"query"`
+	Prefix string `yaml:"prefix"`
 }
 
 // LoginLogout ends the session when the source is torn down.
@@ -175,8 +177,14 @@ func buildLogin(typ string, l *rawLogin, r secrets.Resolver) (*LoginOptions, err
 	if (l.SendAs.Header == "") == (l.SendAs.Query == "") {
 		return nil, errors.New("login.send_as: set exactly one of header or query")
 	}
-	if strings.Contains(l.SendAs.Header+l.SendAs.Query, "${") {
+	if strings.Contains(l.SendAs.Header+l.SendAs.Query+l.SendAs.Prefix, "${") {
 		return nil, errors.New("login.send_as: secret references are not allowed")
+	}
+	if l.SendAs.Prefix != "" && l.SendAs.Header == "" {
+		return nil, errors.New("login.send_as.prefix: only allowed with header")
+	}
+	if strings.ContainsAny(l.SendAs.Prefix, "\r\n") {
+		return nil, errors.New("login.send_as.prefix: must not contain line breaks")
 	}
 	if out.TTL, err = parseDur(l.TTL, 0); err != nil {
 		return nil, fmt.Errorf("login.ttl: %w", err)

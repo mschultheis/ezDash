@@ -74,7 +74,16 @@ error class once, not every poll.
 | [Healthchecks](healthchecks.md) | `healthchecks` | Checks up, down and in grace, with a read-only API key (a `list` tile). |
 | [Speedtest Tracker](speedtest-tracker.md) | `speedtest-tracker` | Download, upload, ping and health of the latest result (a `list` tile). |
 | [Gitea / Forgejo](gitea.md) | `gitea` | Unread notifications and server version (a `list` tile). |
+| [Forgejo](gitea.md) | `gitea` | Served by the Gitea template: same endpoints, same token scope. |
 | [authentik](authentik.md) | `authentik` | Version, update available, connected workers and failed tasks (a `list` tile). |
+| [Headscale](headscale.md) | `headscale` | Nodes, nodes online, users and version (a `list` tile). |
+| [Komodo](komodo.md) | `komodo` | Healthy and unhealthy servers, running and unhealthy stacks (a `list` tile). |
+| [Caddy](caddy.md) | `caddy` | Healthy and unhealthy reverse-proxy upstreams and the last config reload, from its metrics (a `list` tile). |
+| [Cloudflare Tunnel (cloudflared)](cloudflared.md) | `cloudflared` | Edge connections, requests, request errors and version of one connector, from its metrics server (a `list` tile). |
+| [Cloudflare Tunnels (API)](cloudflare-tunnels.md) | `cloudflare-tunnels` | Healthy, degraded and down tunnels of an account, from the Cloudflare API (a `list` tile). |
+| [Nginx Proxy Manager](nginx-proxy-manager.md) | `nginx-proxy-manager` | Proxy hosts, offline hosts, version and update available (a `list` tile). |
+| [Homebridge](homebridge.md) | `homebridge` | Status, CPU load, plugin updates and child bridges that are down (a `list` tile). |
+| [ntfy](ntfy.md) | `ntfy` | Health, published messages and message rate, from the public endpoints (a `list` tile). |
 | [Paperless-ngx](paperless.md) | `paperless` | Documents, inbox, tags and correspondents (a `list` tile). |
 | [TrueNAS](truenas.md) | `truenas` | Version, uptime, pools, unhealthy pools and open alerts from the REST API v2.0 (a `list` tile; REST is deprecated since 25.04 and removed in 27). |
 | [MikroTik RouterOS](mikrotik-routeros.md) | `mikrotik-routeros` | Version, CPU load, free RAM, uptime and running interfaces from the RouterOS v7 REST API (a `list` tile). |

@@ -39,6 +39,7 @@ type login struct {
 	session            *jsonpath.Expr
 	sessionText        string // the jsonpath as written, for error messages
 	header, query      string // send_as
+	prefix             string // send_as.prefix, before the id in header
 	ttl                time.Duration
 	logout             *config.LoginLogout
 }
@@ -67,7 +68,7 @@ func newLogin(lo *config.LoginOptions, r secrets.Resolver) (*login, []string, er
 		return nil, nil, fmt.Errorf("login.session: %w", err)
 	}
 	l := &login{method: lo.Method, headers: map[string]string{}, session: expr, sessionText: lo.Session,
-		header: lo.SendAs.Header, query: lo.SendAs.Query, ttl: lo.TTL, logout: lo.Logout}
+		header: lo.SendAs.Header, query: lo.SendAs.Query, prefix: lo.SendAs.Prefix, ttl: lo.TTL, logout: lo.Logout}
 	if l.method == "" {
 		l.method = http.MethodPost
 	}
@@ -201,7 +202,7 @@ func (c *Client) withSession(u *url.URL, sid string) {
 
 func (c *Client) setSession(req *http.Request, sid string) {
 	if sid != "" && c.login.header != "" {
-		req.Header.Set(c.login.header, sid)
+		req.Header.Set(c.login.header, c.login.prefix+sid)
 	}
 }
 
