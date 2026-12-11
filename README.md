@@ -111,8 +111,9 @@ by the fake sources that `just dev` starts.
   Service's own health as status. See [Discovery](docs/discovery.md).
 - **Authentication:** native OpenID Connect sign-in (authentik, Keycloak,
   Authelia, WSO2, …), trusted reverse-proxy headers (oauth2-proxy, Authelia,
-  Authentik), a built-in login, or deliberately none (`auth: { mode: none }`).
-  Viewers and editors are separate roles.
+  authentik), a built-in login, or deliberately none (`auth: { mode: none }`).
+  Viewers and editors are separate roles. Sources can fetch OAuth2 tokens
+  themselves, keyless with a Kubernetes service account token.
 - **Editor in the browser:** edit tiles, sources and files with validation,
   secret checks and a version history with rollback. JSON schemas are
   provided for editor completion.
