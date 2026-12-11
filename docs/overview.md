@@ -8,7 +8,7 @@ open when you need it.
 
 - [Getting started](getting-started.md): Docker, Compose, Kubernetes, the first start
 - [Configuration](configuration.md): the three YAML files, pages, groups, tiles, widgets, sizes, secrets
-- [Authentication and editor](auth-and-editor.md): proxy headers, built-in login, roles, editing, rollback, JSON schema
+- [Authentication and editor](auth-and-editor.md): OpenID Connect (authentik, Keycloak, …), proxy headers, built-in login, roles, editing, rollback, JSON schema
 - [Mobile, search and offline](mobile.md): compact phone view, `mobile:` per tile, `keywords:`, PWA
 - [Kiosk](kiosk.md): rack and wall displays, profiles, kiosk tokens, touch operation
 - [Theming](theming.md): built-in themes, theme files, `custom.css`, icons
@@ -19,6 +19,7 @@ open when you need it.
   [Zabbix](sources/zabbix.md), [Netdata](sources/netdata.md),
   [InfluxDB](sources/influxdb.md),
   [HTTP / JSON](sources/http.md), [Script](sources/script.md)
+- [OAuth2 and workload identity](sources/oauth2.md): IdP tokens for `http` and `influxdb` sources, keyless on Kubernetes
 - [JSONPath subset](sources/jsonpath.md) used by the `http` source
 - [`list` widget](widgets/list.md)
 - [Widget templates](widget-templates.md): reusable tiles with parameters

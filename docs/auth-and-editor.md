@@ -35,6 +35,32 @@ auth:
 - `mode: none` cannot be combined with `proxy`, `login` or `oidc`; any other `mode` value is an error.
 - `public_view` and `editors` have no effect without `proxy`, `login` or `oidc`; ezDash logs a warning at start and on reload in that case.
 
+## Choosing and combining methods
+
+| Method | Use it when | Editors from |
+| --- | --- | --- |
+| [`oidc`](#openid-connect) | you run an identity provider (authentik, Keycloak, Authelia, …) and want ezDash to do the sign-in itself | `editors.users` / `editors.groups`, groups from the token |
+| [`proxy`](#reverse-proxy) | an authenticating proxy already gates the host for every request | `editors.users` / `editors.groups`, groups from a header |
+| [`login`](#built-in-login) | one person, no identity provider, or a fallback account | every `login` account is an editor |
+| [`mode: none`](#no-authentication) | the network itself is the access control (home LAN, VPN) | nobody, editing is locked |
+
+ezDash identifies each request in this order and stops at the first match:
+
+1. **Proxy headers:** the request comes from a peer in `proxy.trusted` and carries the user header. The session cookie is not looked at.
+2. **Session cookie** `ezdash_session`, set by `login` or by the OIDC callback.
+3. **Kiosk cookie** (see [Kiosk](kiosk.md)).
+4. **Anonymous:** a viewer with `public_view: true`, otherwise only the login page.
+
+What follows from this:
+
+- **OIDC and a forward-auth gate on the same host** do not add up. Behind the gate every request already carries the proxy's identity, so the **Sign in with …** button is never needed, and signing out of ezDash does not end the proxy's session. Use one of the two per host.
+- **Moving from a forward-auth gate to native OIDC:** add `auth.oidc`, then remove the gate middleware from the route **and** the `auth.proxy` section in the same change. Without the gate, a plain Traefik forwards client-sent `Remote-User` headers unchanged, so a leftover `proxy.trusted` entry would let anyone sign in as any user. If you still need the client IP for the login rate limit, keep the proxy in `auth.trusted_proxies` only.
+- **OIDC plus `login`** is a sensible pair: the identity provider for everyday use, the built-in account as a break-glass editor if the provider is down. The login page then shows both.
+- `editors` is shared: a group name in `editors.groups` matches proxy groups and OIDC groups alike, so the same `ezdash-admins` group works before and after a migration.
+
+!!! info "Sign-in is not source authentication"
+    `auth.oidc` signs **people** into ezDash. The [`oauth2` block of a source](sources/oauth2.md) lets **ezDash itself** fetch an access token (client credentials or keyless workload identity) to query another API. Both can use the same identity provider, but they are separate clients there: one with the *authorization code* grant for the sign-in, one with *client credentials* (or federated service account tokens) for the sources. The signed-in user's token is never passed on to sources.
+
 ## Built-in login
 
 Create the hash (bcrypt, cost 12; the password is read from stdin and not echoed; max 72 bytes):
@@ -62,7 +88,7 @@ The hash contains `$` characters: in a Compose file write them as `$$`, in a she
 
 ## OpenID Connect
 
-ezDash can sign users in directly at an OpenID Connect provider (authentik, Keycloak, Authelia, WSO2 Identity Server, …), without a forward-auth proxy. The login page then shows a **Sign in with …** button; it can sit next to the built-in login form, and a `proxy` section keeps working as well.
+ezDash can sign users in directly at an OpenID Connect provider (authentik, Keycloak, Authelia, WSO2 Identity Server, …), without a forward-auth proxy. The login page then shows a **Sign in with …** button; it can sit next to the built-in login form, and a `proxy` section keeps working as well (see [Choosing and combining methods](#choosing-and-combining-methods) for which one wins).
 
 ```yaml
 auth:
@@ -117,6 +143,100 @@ auth:
   editors:
     groups: [ezdash-admins]
 ```
+
+The provider needs a **signing key** (*Signing Key* in the UI, for example the *authentik Self-signed Certificate*). Without one authentik signs ID tokens with HS256 and the client secret, which ezDash does not accept: it checks signatures only with the public keys from the provider's JWKS.
+
+#### Example: authentik on Kubernetes, configured as a blueprint
+
+A complete setup with authentik at `https://sso.k8s.umka-host.de` and the dashboard at `https://dash.k8s.umka-host.de`, both behind Traefik in the same cluster. The provider and application are an authentik [blueprint](https://docs.goauthentik.io/customize/blueprints/) (mounted into the worker, so nothing is clicked together):
+
+```yaml
+# authentik blueprint, e.g. blueprints/40-ezdash.yaml
+version: 1
+metadata:
+  name: homelab - ezdash
+entries:
+  # authentik's own flows and scope mappings must exist first.
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Provider authorization flow (implicit consent)
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Provider invalidation flow
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: System - OAuth2 Provider - Scopes
+      required: true
+
+  - model: authentik_providers_oauth2.oauth2provider
+    id: provider-ezdash
+    identifiers:
+      name: ezdash
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      client_id: ezdash
+      client_secret: !Env EZDASH_OIDC_CLIENT_SECRET   # env var of the authentik worker
+      grant_types: [authorization_code]
+      # RS256 with a published JWKS (required by ezDash, see above)
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      redirect_uris:
+        - matching_mode: strict
+          url: https://dash.k8s.umka-host.de/api/auth/oidc/callback
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+        # the profile mapping carries the "groups" claim
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+
+  - model: authentik_core.application
+    id: app-ezdash
+    identifiers:
+      slug: ezdash                     # part of the issuer URL
+    attrs:
+      name: ezDash
+      provider: !KeyOf provider-ezdash
+      meta_launch_url: https://dash.k8s.umka-host.de
+      policy_engine_mode: any
+
+  # Optional: only members of these groups may sign in at all
+  # (without a binding every authentik user can, as a viewer).
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app-ezdash
+      group: !Find [authentik_core.group, [name, homelab-admins]]
+    attrs:
+      order: 0
+```
+
+The issuer is `https://sso.k8s.umka-host.de/application/o/ezdash/` (application slug, trailing slash). The same client secret goes to the authentik worker (`EZDASH_OIDC_CLIENT_SECRET`) and to ezDash. With the Helm chart, put it into the Secret named in `secrets.existingSecret` under the key `EZDASH_SECRET_OIDC_CLIENT`, for example with your secret operator, and configure ezDash:
+
+```yaml
+# ezdash.yaml (Helm: config.files."ezdash.yaml")
+auth:
+  oidc:
+    issuer: https://sso.k8s.umka-host.de/application/o/ezdash/
+    client_id: ezdash
+    client_secret: ${EZDASH_SECRET_OIDC_CLIENT}
+    scopes: [openid, profile, email]
+    button_label: authentik
+  editors:
+    groups: [homelab-admins]
+  # Keep the client IP for the login rate limit (Traefik's pod network):
+  # trusted_proxies: [10.244.0.0/16]
+```
+
+- The Traefik route for `dash.k8s.umka-host.de` needs **no** forward-auth middleware: anonymous visitors get ezDash's login page with the **Sign in with authentik** button. Remove an `auth: { mode: none }` that was there before; it cannot be combined with `oidc`.
+- Traefik terminates TLS and sends `X-Forwarded-Proto: https`, so the derived redirect URL is `https://dash.k8s.umka-host.de/api/auth/oidc/callback` and the cookies get `Secure`. `redirect_url` is not needed.
+- ezDash reaches the issuer by its public name. If that name resolves to Traefik from inside the cluster and Traefik serves a certificate from a public CA, nothing else is needed; with a private CA, mount it and set `SSL_CERT_FILE`.
+- Check the result without signing in: `curl -s https://sso.k8s.umka-host.de/application/o/ezdash/.well-known/openid-configuration` must show the issuer above, and after a sign-in `GET /api/auth/me` shows `"method": "oidc"` and `"role": "editor"` for a member of `homelab-admins`.
 
 ### Keycloak
 
@@ -204,7 +324,7 @@ auth:
     groups: [ops]
 ```
 
-Authelia and Authentik send `Remote-User` and `Remote-Groups`, which are the defaults:
+Authelia sends `Remote-User` and `Remote-Groups` (comma separated), which are the defaults:
 
 ```yaml
 auth:
@@ -213,6 +333,19 @@ auth:
   editors:
     users: [alice]
 ```
+
+authentik's proxy outpost (forward auth) sends `X-authentik-username` and `X-authentik-groups`. It separates the groups with `|`, while ezDash splits the groups header at commas, so a user in several groups would arrive with one group named `a|b`. Match editors by user name, or use [native OIDC](#authentik) instead, which reads the groups from the token:
+
+```yaml
+auth:
+  proxy:
+    trusted: [10.244.0.0/16]          # the Traefik pods that run the forward-auth middleware
+    user_header: X-authentik-username
+  editors:
+    users: [alice]
+```
+
+With Traefik, list `X-authentik-username` (and the other headers) in the middleware's `authResponseHeaders`; Traefik then overwrites client-sent values with the outpost's answer.
 
 ## No authentication
 

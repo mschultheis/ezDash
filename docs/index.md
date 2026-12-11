@@ -86,8 +86,9 @@ history with rollback.
 
 <div class="ez-card" markdown>
 ### Secure by default
-Secrets only by reference and never sent to the browser, built-in login or
-proxy headers, non-root container with a read-only root filesystem.
+Secrets only by reference and never sent to the browser. Sign-in with
+OpenID Connect, proxy headers or a built-in login; keyless OAuth2 for
+sources. Non-root container with a read-only root filesystem.
 </div>
 
 </div>
