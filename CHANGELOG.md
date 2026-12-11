@@ -40,6 +40,9 @@ All notable changes to ezDash are listed here. The format follows
 
 ## [0.2.1](https://github.com/mschultheis/ezDash/releases/tag/v0.2.1) - 2026-12-10
 
+The container image and the Helm chart 0.2.1 were published, but the
+GitHub release with binaries failed; use 0.2.2.
+
 ### Bug fixes
 
 - **version:** Report the plain SemVer version without the tag's v (#8)
