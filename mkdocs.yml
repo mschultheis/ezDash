@@ -10,12 +10,19 @@ docs_dir: docs
 exclude_docs: |
   requirements.txt
   requirements.in
+  overrides/
+
+extra:
+  # Shown next to the repository link (top right). The Docs workflow sets it
+  # from the newest v* tag; see docs/overrides/partials/source.html.
+  version: !ENV [EZDASH_DOCS_VERSION, ""]
 
 extra_css:
   - stylesheets/home.css
 
 theme:
   name: material
+  custom_dir: docs/overrides
   logo: images/logo.svg
   favicon: images/logo.svg
   palette:
