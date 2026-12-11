@@ -76,6 +76,16 @@ secretFiles:
   # Existing Secret mounted read-only at /secrets. Reference a key as
   # ${file:/secrets/<key>}.
   existingSecret: ""
+  # Projected service account tokens for keyless OAuth2 (workload identity
+  # federation, see the oauth2 block of http sources). Each token is mounted
+  # at /secrets/tokens/<name>, issued for `audience` (what your identity
+  # provider expects, often its token endpoint or issuer URL) and rotated by
+  # the kubelet; reference it as ${file:/secrets/tokens/<name>}. Works without
+  # automountServiceAccountToken.
+  serviceAccountTokens: []
+  #  - name: idp
+  #    audience: https://idp.example.com/oauth2/token
+  #    expirationSeconds: 3600   # optional, at least 600
 
 # -- Persistence --------------------------------------------------------------
 # The config volume must be writable and persistent: it holds the config,

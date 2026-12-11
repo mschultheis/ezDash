@@ -52,6 +52,7 @@ type rawSources struct {
 		Token       string            `yaml:"token"`
 		BasicAuth   *BasicAuth        `yaml:"basic_auth"`
 		Login       *rawLogin         `yaml:"login"`
+		OAuth2      *rawOAuth2        `yaml:"oauth2"`
 		Database    string            `yaml:"database"`
 		rawSourceM2 `yaml:",inline"`
 	} `yaml:"sources"`
@@ -259,6 +260,10 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 		if err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: %w", name, err)
 		}
+		oauth, err := buildOAuth2(s.Type, s.OAuth2, s.Headers, s.Token, s.BasicAuth, s.Login, r)
+		if err != nil {
+			return fmt.Errorf("sources.yaml: sources.%s: %w", name, err)
+		}
 		if err := checkDatabase(s.Type, s.Database); err != nil {
 			return fmt.Errorf("sources.yaml: sources.%s: %w", name, err)
 		}
@@ -267,7 +272,7 @@ func loadSources(dir string, c *Config, r secrets.Resolver) error {
 			return fmt.Errorf("sources.yaml: sources.%s: timeout: %w", name, err)
 		}
 		sc := SourceConfig{Name: name, Type: s.Type, URL: s.URL, Headers: s.Headers, Timeout: to, Token: s.Token,
-			BasicAuth: s.BasicAuth, Login: login, Database: s.Database}
+			BasicAuth: s.BasicAuth, Login: login, OAuth2: oauth, Database: s.Database}
 		if err := checkSourceM2(dir, name, &sc, s.rawSourceM2, r); err != nil {
 			return err
 		}

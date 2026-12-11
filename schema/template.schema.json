@@ -287,6 +287,87 @@
             "type": "string",
             "x-ezdash-label": "Method"
           },
+          "oauth2": {
+            "additionalProperties": false,
+            "properties": {
+              "allow_http": {
+                "type": "boolean",
+                "x-ezdash-label": "Allow http token endpoint"
+              },
+              "assertion": {
+                "type": "string",
+                "x-ezdash-label": "Assertion"
+              },
+              "audience": {
+                "type": "string",
+                "x-ezdash-label": "Audience"
+              },
+              "client_assertion": {
+                "type": "string",
+                "x-ezdash-label": "Client assertion"
+              },
+              "client_auth": {
+                "type": "string",
+                "x-ezdash-label": "Client authentication"
+              },
+              "client_id": {
+                "type": "string",
+                "x-ezdash-label": "Client ID"
+              },
+              "client_secret": {
+                "type": "string",
+                "x-ezdash-label": "Client secret"
+              },
+              "grant": {
+                "type": "string",
+                "x-ezdash-label": "Grant"
+              },
+              "insecure_tls": {
+                "type": "boolean",
+                "x-ezdash-label": "Skip TLS verification (token endpoint)"
+              },
+              "params": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object",
+                "x-ezdash-label": "Extra token request parameters"
+              },
+              "requested_token_type": {
+                "type": "string",
+                "x-ezdash-label": "Requested token type"
+              },
+              "resource": {
+                "type": "string",
+                "x-ezdash-label": "Resource"
+              },
+              "scope": {
+                "type": "string",
+                "x-ezdash-label": "Scope"
+              },
+              "subject_token": {
+                "type": "string",
+                "x-ezdash-label": "Subject token"
+              },
+              "subject_token_type": {
+                "type": "string",
+                "x-ezdash-label": "Subject token type"
+              },
+              "token_url": {
+                "type": "string",
+                "x-ezdash-label": "Token endpoint URL"
+              },
+              "ttl": {
+                "type": "string",
+                "x-ezdash-label": "Token lifetime"
+              }
+            },
+            "required": [
+              "token_url"
+            ],
+            "type": "object",
+            "x-ezdash-label": "OAuth2 / workload identity"
+          },
           "timeout": {
             "type": "string",
             "x-ezdash-label": "Timeout"

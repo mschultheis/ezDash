@@ -233,9 +233,10 @@ or unit, and for optional entries with `when`, see
 [Conditional values](../widget-templates.md#conditional-values-when).
 
 If the service does not use a plain bearer token, the `http` source has
-[`basic_auth`](../sources/http.md#basic-authentication) and a
+[`basic_auth`](../sources/http.md#basic-authentication), a
 [session `login`](../sources/http.md#session-login) (Pi-hole v6 and Synology
-DSM are templates built on it). Secrets in a JSON body are inserted
+DSM are templates built on it) and [`oauth2`](../sources/http.md#oauth2-workload-identity)
+for tokens from an identity provider. Secrets in a JSON body are inserted
 JSON-escaped, in a form body URL-encoded, so a password with `"` or `&` works
 without you doing anything.
 

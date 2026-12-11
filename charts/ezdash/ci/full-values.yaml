@@ -25,6 +25,9 @@ secrets:
     demo_token: not-a-secret
 secretFiles:
   existingSecret: ezdash-files
+  serviceAccountTokens:
+    - name: idp
+      audience: https://idp.example.com/oauth2/token
 persistence:
   data:
     enabled: true

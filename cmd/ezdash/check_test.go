@@ -213,7 +213,7 @@ func TestCheckProbeOutput(t *testing.T) {
 	testutil.Eq(t, durationRe.ReplaceAllString(out, "Nms"), "ok: 1 pages, 2 tiles, 2 sources\n"+
 		"tile f (fake)\n"+
 		"  login POST /api/auth 401 Nms login: login failed: HTTP 401\n"+
-		"  hint: Check user and password; the login path may differ in this service version.\n"+
+		"  hint: Check the credentials (user and password, or the OAuth2 client and token endpoint); the login path may differ in this service version.\n"+
 		"  value V login: login failed: HTTP 401\n")
 	testutil.Eq(t, code, 1)
 	testutil.Require(t, !strings.Contains(out+errOut, "wrong-pw-value"), "secret printed")

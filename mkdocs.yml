@@ -71,6 +71,7 @@ nav:
       - Zabbix: sources/zabbix.md
       - Netdata: sources/netdata.md
       - HTTP / JSON: sources/http.md
+      - OAuth2 and workload identity: sources/oauth2.md
       - Script: sources/script.md
       - JSONPath subset: sources/jsonpath.md
       - List widget: widgets/list.md

@@ -298,7 +298,7 @@
   "error_class_forbidden": "Berechtigung",
   "error_hint_forbidden": "Dem Token fehlt eine Berechtigung; siehe die benötigten Berechtigungen der Integration.",
   "error_class_login": "Anmeldung",
-  "error_hint_login": "Prüfe Benutzer und Passwort; der Login-Pfad kann in dieser Dienstversion abweichen.",
+  "error_hint_login": "Prüfe die Zugangsdaten (Benutzer und Passwort oder OAuth2-Client und Token-Endpunkt); der Login-Pfad kann in dieser Dienstversion abweichen.",
   "error_class_not_found": "Nicht gefunden",
   "error_hint_not_found": "Diese Version des Dienstes hat diesen Endpunkt möglicherweise nicht.",
   "error_class_format": "Unerwartete Antwort",

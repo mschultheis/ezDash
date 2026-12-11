@@ -38,6 +38,7 @@ type SourceConfig struct {
 	Token           string        // unexpanded secret reference
 	BasicAuth       *BasicAuth    // http only; unexpanded references
 	Login           *LoginOptions // http only; unexpanded references
+	OAuth2          *OAuth2       // http and influxdb; unexpanded references
 	Database        string        // influxdb only: the db query parameter
 }
 

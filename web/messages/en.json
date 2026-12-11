@@ -298,7 +298,7 @@
   "error_class_forbidden": "Permission",
   "error_hint_forbidden": "The token lacks a permission; see the integration's required permissions.",
   "error_class_login": "Login",
-  "error_hint_login": "Check user and password; the login path may differ in this service version.",
+  "error_hint_login": "Check the credentials (user and password, or the OAuth2 client and token endpoint); the login path may differ in this service version.",
   "error_class_not_found": "Not found",
   "error_hint_not_found": "The service version may not have this endpoint.",
   "error_class_format": "Unexpected answer",
