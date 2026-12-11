@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mschultheis/ezdash/internal/auth"
+	"github.com/mschultheis/ezdash/internal/config"
 	"github.com/mschultheis/ezdash/internal/editor"
 	"github.com/mschultheis/ezdash/internal/schema"
 )
@@ -52,6 +53,8 @@ func (s *Server) registerM4(m *http.ServeMux) {
 	m.Handle("GET /api/auth/me", s.auth.MeHandler())
 	m.Handle("POST /api/auth/login", s.auth.LoginHandler())
 	m.Handle("POST /api/auth/logout", s.auth.LogoutHandler())
+	m.Handle("GET "+auth.OIDCLoginPath, s.auth.OIDCLoginHandler())
+	m.Handle("GET "+config.OIDCCallbackPath, s.auth.OIDCCallbackHandler())
 }
 
 // editorLock keeps the editor API closed without a configured sign-in

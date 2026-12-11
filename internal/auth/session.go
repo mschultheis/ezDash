@@ -22,7 +22,7 @@ const (
 	cookieName      = "ezdash_session"
 	keySize         = 32
 	defaultSession  = 30 * 24 * time.Hour
-	maxCookieLen    = 1024
+	maxCookieLen    = 3800 // below the 4096-byte browser limit incl. name and attributes
 	maxClockSkewSec = 60
 )
 
@@ -30,12 +30,18 @@ const (
 // the per-login nonce and whether the cookie was issued with Secure. S keeps
 // a renewal Secure even when the renewing request carries no HTTPS hint
 // (same-origin GETs send no Origin header).
+//
+// M is the sign-in method: "" for the built-in login, "oidc" for OpenID
+// Connect. G holds the OIDC groups; the signature covers them, so they cannot
+// be changed in the browser.
 type claims struct {
-	U   string `json:"u"`
-	Exp int64  `json:"exp"`
-	Iat int64  `json:"iat"`
-	N   string `json:"n"`
-	S   bool   `json:"s,omitempty"`
+	U   string   `json:"u"`
+	M   string   `json:"m,omitempty"`
+	G   []string `json:"g,omitempty"`
+	Exp int64    `json:"exp"`
+	Iat int64    `json:"iat"`
+	N   string   `json:"n"`
+	S   bool     `json:"s,omitempty"`
 }
 
 // loadKey reads the session key, creating it (dir 0700, file 0600) if absent.
@@ -128,10 +134,10 @@ func (s *Service) sign(payload, passwordHash, username string) []byte {
 	return m.Sum(nil)
 }
 
-// verifyCookie returns the claims of a valid session cookie for the
-// configured login account.
+// verifyCookie returns the claims of a valid session cookie: one of the
+// configured login account, or one issued by the configured OIDC sign-in.
 func (s *Service) verifyCookie(cfg *config.AuthConfig, r *http.Request) (claims, bool) {
-	if cfg.Login == nil {
+	if cfg.Login == nil && cfg.OIDC == nil {
 		return claims{}, false
 	}
 	c, err := r.Cookie(cookieName)
@@ -146,25 +152,39 @@ func (s *Service) verifyCookie(cfg *config.AuthConfig, r *http.Request) (claims,
 	if err != nil || len(sig) != sha256.Size {
 		return claims{}, false
 	}
-	hash, ok := s.passwordHash(cfg.Login.PasswordHash)
-	if !ok {
-		return claims{}, false
-	}
-	if !hmac.Equal(sig, s.sign(payload, hash, cfg.Login.Username)) {
-		return claims{}, false
-	}
 	raw, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil {
 		return claims{}, false
 	}
+	// The claims are parsed before the signature check only to pick the
+	// signing scheme; nothing from them is used unless the signature matches.
 	var cl claims
-	if json.Unmarshal(raw, &cl) != nil || cl.U != cfg.Login.Username || cl.N == "" {
+	if json.Unmarshal(raw, &cl) != nil || cl.N == "" {
+		return claims{}, false
+	}
+	var life time.Duration
+	switch cl.M {
+	case "":
+		if cfg.Login == nil {
+			return claims{}, false
+		}
+		hash, ok := s.passwordHash(cfg.Login.PasswordHash)
+		if !ok || !hmac.Equal(sig, s.sign(payload, hash, cfg.Login.Username)) || cl.U != cfg.Login.Username {
+			return claims{}, false
+		}
+		life = sessionLength(cfg.Login)
+	case methodOIDC:
+		if cfg.OIDC == nil || !hmac.Equal(sig, s.signOIDC(payload, cfg.OIDC)) || cl.U == "" {
+			return claims{}, false
+		}
+		life = cfg.OIDC.Session
+	default:
 		return claims{}, false
 	}
 	now := s.now().Unix()
-	maxAge := int64(sessionLength(cfg.Login) / time.Second)
+	maxAge := int64(life / time.Second)
 	// Enforce both the cookie's own expiry and the currently configured
-	// lifetime, so shortening auth.login.session applies to old cookies.
+	// lifetime, so shortening the session setting applies to old cookies.
 	if now >= cl.Exp || now >= cl.Iat+maxAge || cl.Iat > now+maxClockSkewSec {
 		return claims{}, false
 	}
@@ -175,6 +195,9 @@ func (s *Service) identifyCookie(cfg *config.AuthConfig, r *http.Request) (Princ
 	cl, ok := s.verifyCookie(cfg, r)
 	if !ok {
 		return Principal{}, false
+	}
+	if cl.M == methodOIDC {
+		return Principal{User: cl.U, Groups: cl.G, Method: methodOIDC, Role: editorRole(cfg, cl.U, cl.G), Nonce: cl.N}, true
 	}
 	return Principal{User: cl.U, Method: "login", Role: RoleEditor, Nonce: cl.N}, true
 }
@@ -243,7 +266,7 @@ func (s *Service) MaybeRenew(w http.ResponseWriter, r *http.Request, p Principal
 		return
 	}
 	cl, ok := s.verifyCookie(cfg, r)
-	if !ok || cl.U != p.User || cl.N != p.Nonce {
+	if !ok || cl.M != "" || cl.U != p.User || cl.N != p.Nonce {
 		return
 	}
 	left := time.Duration(cl.Exp-s.now().Unix()) * time.Second

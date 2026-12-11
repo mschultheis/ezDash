@@ -126,8 +126,12 @@ export type Role = 'none' | 'viewer' | 'editor'
 export interface Me {
   user: string
   role: Role
-  method: 'proxy' | 'login' | 'kiosk' | ''
+  method: 'proxy' | 'login' | 'oidc' | 'kiosk' | ''
   csrf: string
   authConfigured: boolean
   loginEnabled: boolean
+  /** OpenID Connect sign-in is configured (button to /api/auth/oidc/login) */
+  oidcEnabled?: boolean
+  /** provider name for the "Sign in with …" button */
+  oidcLabel?: string
 }

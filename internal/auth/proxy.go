@@ -81,13 +81,18 @@ func (s *Service) identifyProxy(cfg *config.AuthConfig, r *http.Request) (p Prin
 			groups = append(groups, g)
 		}
 	}
-	role := RoleViewer
+	return Principal{User: user, Groups: groups, Method: "proxy", Role: editorRole(cfg, user, groups)}, true
+}
+
+// editorRole returns RoleEditor when user or one of groups is listed in
+// auth.editors, else RoleViewer.
+func editorRole(cfg *config.AuthConfig, user string, groups []string) Role {
 	if slices.Contains(cfg.Editors.Users, user) || slices.ContainsFunc(groups, func(g string) bool {
 		return slices.Contains(cfg.Editors.Groups, g)
 	}) {
-		role = RoleEditor
+		return RoleEditor
 	}
-	return Principal{User: user, Groups: groups, Method: "proxy", Role: role}, true
+	return RoleViewer
 }
 
 // fromForwardingProxy reports whether r comes directly from a peer whose

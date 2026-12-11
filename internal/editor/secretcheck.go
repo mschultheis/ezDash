@@ -29,7 +29,7 @@ var refOnly = regexp.MustCompile(`^(?:[A-Za-z]+ )?(?:\$\{[^{}]+\})+$`)
 //   - sources.yaml: header values with secret-like names, URL userinfo
 //     passwords and tokens (script sources are locked in the editor, so
 //     their env is not checked: that could only block unrelated saves);
-//   - ezdash.yaml: auth.login.password_hash;
+//   - ezdash.yaml: auth.login.password_hash, auth.oidc.client_secret;
 //   - dashboard.yaml: params of template tiles that the template marks
 //     secret: true (templates resolved like the loader: <dir>/widgets, then
 //     the built-ins; dir "" means built-ins only).
@@ -79,6 +79,9 @@ func CheckSecrets(dir, name string, content []byte) error {
 	case "ezdash.yaml":
 		if v := scalar(get(get(root, "auth"), "login"), "password_hash"); v != nil && !refOnly.MatchString(v.Value) {
 			return fail("auth.login.password_hash")
+		}
+		if v := scalar(get(get(root, "auth"), "oidc"), "client_secret"); v != nil && !refOnly.MatchString(v.Value) {
+			return fail("auth.oidc.client_secret")
 		}
 	}
 	return nil

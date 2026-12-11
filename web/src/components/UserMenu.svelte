@@ -3,7 +3,7 @@
 
   interface Props {
     name: string
-    /** show the "Abmelden" entry (built-in login only) */
+    /** show the sign-out entry (built-in login and OIDC sessions) */
     canLogout: boolean
     onlogout: () => void
   }

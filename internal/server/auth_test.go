@@ -261,3 +261,22 @@ func TestConfigErrorRedactsSecrets(t *testing.T) {
 		testutil.Require(t, strings.Contains(w.Body.String(), "invalid duration"), name, ": ", w.Body.String())
 	}
 }
+
+// TestGateOIDCRoutesPublic checks that the OIDC endpoints are reachable
+// without a session (the login gate must not answer 401), while data routes
+// stay closed.
+func TestGateOIDCRoutesPublic(t *testing.T) {
+	cfg := &config.AuthConfig{OIDC: &config.OIDCAuth{
+		Issuer: "http://127.0.0.1:1", ClientID: "ezdash", Session: time.Hour,
+		Scopes: []string{"openid"}, UsernameClaim: "preferred_username", GroupsClaim: "groups",
+	}}
+	h := newAuthServer(t, fakeStore{cfg: testConfig()}, cfg)
+	// The provider is unreachable: the login handler answers, not the gate.
+	testutil.Eq(t, serve(h, "GET", "/api/auth/oidc/login", nil, "").Code, http.StatusBadGateway)
+	testutil.Eq(t, serve(h, "GET", "/api/auth/oidc/callback?state=x&code=y", nil, "").Code, http.StatusBadRequest)
+	testutil.Eq(t, serve(h, "GET", "/api/dashboard", nil, "").Code, http.StatusUnauthorized)
+	var me map[string]any
+	_ = json.Unmarshal(serve(h, "GET", "/api/auth/me", nil, "").Body.Bytes(), &me)
+	testutil.Eq(t, me["oidcEnabled"], true)
+	testutil.Eq(t, me["authConfigured"], true)
+}

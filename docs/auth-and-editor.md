@@ -16,6 +16,10 @@ auth:
     username: admin       # default admin
     password_hash: ${EZDASH_SECRET_ADMIN_HASH}   # required, must be a secret reference
     session: 720h         # default 720h (30 days)
+  oidc:                   # native OpenID Connect sign-in (see below)
+    issuer: https://auth.example.com/application/o/ezdash/
+    client_id: ezdash
+    client_secret: ${EZDASH_SECRET_OIDC_CLIENT}   # secret reference; omit for a public client
   editors:                # who may edit; everybody else signed in is a viewer
     users: [alice]
     groups: [ops]
@@ -25,11 +29,11 @@ auth:
 - **Warning:** a `proxy` section always turns on header login, with the default header names `Remote-User` and `Remote-Groups` if none are set. Every proxy listed in `proxy.trusted` must strip or overwrite these identity headers on incoming client requests (an authenticating proxy such as oauth2-proxy, Authelia or Authentik does; a plain Traefik, Caddy or nginx forwards them unchanged). Otherwise any client can send `Remote-User: <editor>` and is signed in as that user. Only list a proxy there if it does the sign-in.
 - Two separate lists decide what ezDash believes from a peer. `auth.proxy.trusted`: peers whose identity headers sign users in. `auth.trusted_proxies`: peers whose `X-Forwarded-For` is believed, which gives the client IP for the login rate limit. If `trusted_proxies` is not set it defaults to `proxy.trusted` (a proxy that injects identity headers is also trusted to forward the client IP; the reverse is not implied). An explicit `trusted_proxies: []` trusts no forwarded IP. `trusted_proxies` also works without a `proxy` section, so a plain, non-authenticating proxy can be listed there without enabling header login.
 - A prefix of length 0 (`0.0.0.0/0`, `::/0`) in either list means every client is trusted; ezDash logs a warning at start and on reload. IPv4-mapped prefixes (`::ffff:10.0.0.0/104`) are stored as plain IPv4 (`10.0.0.0/8`).
-- `proxy` and `login` can be combined. A request from a trusted proxy with a user header is identified by the proxy; otherwise the session cookie counts.
-- Every account signed in with `login` is an editor. `editors.users` and `editors.groups` only apply to proxy identities.
+- `proxy`, `login` and `oidc` can be combined. A request from a trusted proxy with a user header is identified by the proxy; otherwise the session cookie counts (from `login` or `oidc`).
+- Every account signed in with `login` is an editor. `editors.users` and `editors.groups` apply to proxy and OIDC identities.
 - With a sign-in method set and `public_view: false`, anonymous visitors see only the login page (API calls answer 401).
-- `mode: none` cannot be combined with `proxy` or `login`; any other `mode` value is an error.
-- `public_view` and `editors` have no effect without `proxy` or `login`; ezDash logs a warning at start and on reload in that case.
+- `mode: none` cannot be combined with `proxy`, `login` or `oidc`; any other `mode` value is an error.
+- `public_view` and `editors` have no effect without `proxy`, `login` or `oidc`; ezDash logs a warning at start and on reload in that case.
 
 ## Built-in login
 
@@ -55,6 +59,134 @@ The hash contains `$` characters: in a Compose file write them as `$$`, in a she
 - **Session key:** `<config-dir>/.ezdash/session.key` (32 random bytes, created on first start with mode `0600`). Keep it on the persistent volume, otherwise sessions end at every restart. Deleting it signs everybody out.
 - **Rate limit:** 5 failed logins per client IP in 15 minutes, and 30 login attempts per minute in total; beyond that the login answers 429 with `Retry-After`. The client IP is the last `X-Forwarded-For` entry when the request comes from a peer in `trusted_proxies`, else the peer address (so behind a plain, non-authenticating proxy all clients share the proxy's address until you list it in `auth.trusted_proxies`; do not list it in `proxy.trusted`).
 - **CSRF:** every state-changing `/api/` request must be JSON (`application/json`, at most 1 MiB), must not be cross-origin or `Sec-Fetch-Site: cross-site`, and needs the `X-CSRF-Token` header from `GET /api/auth/me` (the web UI does this).
+
+## OpenID Connect
+
+ezDash can sign users in directly at an OpenID Connect provider (authentik, Keycloak, Authelia, WSO2 Identity Server, …), without a forward-auth proxy. The login page then shows a **Sign in with …** button; it can sit next to the built-in login form, and a `proxy` section keeps working as well.
+
+```yaml
+auth:
+  oidc:
+    issuer: https://auth.example.com/application/o/ezdash/   # required; discovery at <issuer>/.well-known/openid-configuration
+    client_id: ezdash                                       # required
+    client_secret: ${EZDASH_SECRET_OIDC_CLIENT}             # secret reference (or ${file:...}); omit for a public client
+    # redirect_url: https://dash.example.com/api/auth/oidc/callback   # default: derived from the request
+    # scopes: [openid, profile, email, groups]              # default; must contain openid
+    # username_claim: preferred_username                    # default
+    # groups_claim: groups                                  # default; a dotted path reaches nested claims (realm_access.roles)
+    # button_label: authentik                               # "Sign in with authentik"
+    # session: 24h                                          # default 24h
+    # provider_logout: false                                # true: signing out also ends the session at the provider
+    # post_logout_redirect_url: https://dash.example.com/   # where the provider sends the browser after that
+  editors:
+    groups: [ezdash-admins]
+```
+
+Register ezDash at the provider as a confidential (or public) web client with the **authorization code** grant and this redirect URI:
+
+```text
+https://dash.example.com/api/auth/oidc/callback
+```
+
+- **Flow:** authorization code with PKCE (`S256`), `state` and `nonce`. The ID token is checked for its signature (keys from the provider's JWKS), `iss`, `aud` (must contain `client_id`), `exp` and the nonce. State, nonce and PKCE verifier live in a signed cookie `ezdash_oidc` (path `/api/auth/oidc/`, `HttpOnly`, `SameSite=Lax`, 10 minutes, `Secure` like the session cookie), which is deleted on the callback. A callback from another browser or after 10 minutes is refused.
+- **Identity:** the user name comes from `username_claim`, the groups from `groups_claim` (a JSON array of strings, or one comma-separated string). If the ID token lacks either claim, ezDash asks the provider's userinfo endpoint and merges what is missing (the userinfo `sub` must match). Without a user name the sign-in fails.
+- **Roles:** `editors.users` and `editors.groups` decide per request, like for proxy identities, so changing `editors` applies to existing sessions. Changing groups at the provider applies at the next sign-in.
+- **Session:** after the callback ezDash sets the usual `ezdash_session` cookie (see [Built-in login](#built-in-login) for flags, `Secure` and the session key). It carries user, groups and expiry under the signature, so groups cannot be edited in the browser. It is not renewed: after `session` the user signs in again (usually one click, as the provider still has a session). Changing `issuer` or `client_id` signs every OIDC user out. When the groups do not fit into one cookie (about 3.8 KB), only the groups named in `editors.groups` are kept.
+- **Sign-out** deletes the session cookie. With `provider_logout: true` the browser is then sent to the provider's `end_session_endpoint` with `client_id`, `id_token_hint` and `post_logout_redirect_uri` (default: the dashboard URL), which must be registered at the provider as a post-logout redirect URI. For the hint, ezDash keeps the ID token from the sign-in in a second cookie `ezdash_oidc_hint` (`HttpOnly`, `SameSite=Strict`, sent only to `/api/auth/logout`, set only with `provider_logout: true`). Without it (for example an ID token too large for a cookie) the post-logout redirect is left out, because providers such as authentik refuse it without a hint; the provider then shows its own signed-out page.
+- **Redirect URL:** without `redirect_url` it is built from the request: `https` when the request came in over TLS or with `X-Forwarded-Proto: https`, the `Host` header and `/api/auth/oidc/callback`. Set `redirect_url` if the dashboard is served under a path prefix or the proxy rewrites `Host`; after sign-in the browser goes to the part of `redirect_url` before `/api/auth/oidc/callback`.
+- **Transport:** `issuer` must use `https` (plain `http` only for `localhost`/loopback, for testing). A provider with a private CA needs that CA in the container's trust store (for example `SSL_CERT_FILE`).
+- **Rate limit and errors:** a callback with a valid `state` counts against the login rate limit until it succeeds. Failures are counted in `ezdash_login_failures_total` (`oidc_denied`, `oidc_invalid_state`, `oidc_invalid_token`) and shown as a short error page with a link back to the dashboard. Discovery happens on the first sign-in; a failed discovery is retried after 10 seconds at the earliest.
+
+### authentik
+
+Create a provider of type **OAuth2/OpenID Provider** and an application for it (slug `ezdash`):
+
+- Client type *Confidential*, redirect URI (strict, type *Authorization*) `https://dash.example.com/api/auth/oidc/callback`, and the *Authorization code* grant allowed (the UI default; a provider created through the API needs `grant_types: [authorization_code]`).
+- The default `openid`, `email` and `profile` scope mappings are enough; the `profile` mapping already includes the `groups` claim. authentik ignores scopes it does not know, so the default `scopes` (with `groups`) work too.
+- For `provider_logout: true`, add `https://dash.example.com/` as a redirect URI of type *Logout*; authentik's invalidation flow then ends its session and returns to the dashboard.
+
+```yaml
+auth:
+  oidc:
+    issuer: https://authentik.example.com/application/o/ezdash/
+    client_id: <client ID from the provider>
+    client_secret: ${EZDASH_SECRET_OIDC_CLIENT}
+    scopes: [openid, profile, email]
+    button_label: authentik
+    provider_logout: true   # optional
+  editors:
+    groups: [ezdash-admins]
+```
+
+### Keycloak
+
+In the realm, create a client (`ezdash`) with *Client authentication* on and *Standard flow* enabled, valid redirect URI `https://dash.example.com/api/auth/oidc/callback`, and (for `provider_logout`) valid post-logout redirect URI `https://dash.example.com/`. Groups are not in the token by default: add a **Group Membership** mapper to the client's dedicated scope with token claim name `groups`, *Full group path* off and *Add to ID token* on. Alternatively use realm roles with `groups_claim: realm_access.roles`.
+
+```yaml
+auth:
+  oidc:
+    issuer: https://keycloak.example.com/realms/home
+    client_id: ezdash
+    client_secret: ${EZDASH_SECRET_OIDC_CLIENT}
+    scopes: [openid, profile, email]
+    button_label: Keycloak
+  editors:
+    groups: [ezdash-admins]
+```
+
+### Authelia
+
+Authelia stores only a digest of the client secret; give ezDash the plain secret as a secret reference. Authelia returns profile and group claims from the userinfo endpoint by default, which ezDash queries when the ID token lacks them.
+
+```yaml
+# Authelia configuration.yml
+identity_providers:
+  oidc:
+    clients:
+      - client_id: ezdash
+        client_name: ezDash
+        client_secret: '$pbkdf2-sha512$...'   # digest of the secret
+        public: false
+        authorization_policy: two_factor
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://dash.example.com/api/auth/oidc/callback
+        scopes: [openid, profile, email, groups]
+        response_types: [code]
+        grant_types: [authorization_code]
+        token_endpoint_auth_method: client_secret_basic
+```
+
+```yaml
+# ezdash.yaml
+auth:
+  oidc:
+    issuer: https://auth.example.com
+    client_id: ezdash
+    client_secret: ${EZDASH_SECRET_OIDC_CLIENT}
+    button_label: Authelia
+  editors:
+    groups: [ezdash-admins]
+```
+
+### WSO2 Identity Server
+
+Register a *Traditional Web Application* with the OpenID Connect protocol, authorized redirect URL `https://dash.example.com/api/auth/oidc/callback` and the *Code* grant. Under *User Attributes*, request the user name and the groups (or roles) so they appear in the token. The issuer is the token endpoint URL (check `/oauth2/token/.well-known/openid-configuration` on your server). In recent versions `sub` is a user ID, so take the name from the `username` claim (or `email`).
+
+```yaml
+auth:
+  oidc:
+    issuer: https://is.example.com/oauth2/token
+    client_id: <client ID>
+    client_secret: ${EZDASH_SECRET_OIDC_CLIENT}
+    scopes: [openid, profile, email, groups]
+    username_claim: username
+    groups_claim: groups        # or roles
+    button_label: WSO2
+  editors:
+    groups: [ezdash-admins]
+```
 
 ## Reverse proxy
 
@@ -84,7 +216,7 @@ auth:
 
 ## No authentication
 
-Without `auth` (or with an `auth` section that sets neither `proxy` nor `login`) everybody can view and a banner says so. **Editing is always locked then** (403 "editing requires sign-in"), because anyone who can reach the server would otherwise be able to rewrite its configuration. `mode: none` is the same behaviour with the banner switched off, for setups where an outer layer (VPN, network policy) is the access control.
+Without `auth` (or with an `auth` section that sets none of `proxy`, `login` and `oidc`) everybody can view and a banner says so. **Editing is always locked then** (403 "editing requires sign-in"), because anyone who can reach the server would otherwise be able to rewrite its configuration. `mode: none` is the same behaviour with the banner switched off, for setups where an outer layer (VPN, network policy) is the access control.
 
 ## What the editor does
 

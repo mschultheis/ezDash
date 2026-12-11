@@ -19,6 +19,8 @@ export const S4 = {
   get back() { return m.s4_back() },
   get logoutFailed() { return m.s4_logout_failed() },
   get loginButton() { return m.s4_login_button() },
+  oidcButton: (label: string) => m.s4_oidc_button({ label: label || m.s4_oidc_default() }),
+  get or() { return m.s4_or() },
   // edit mode (Task 9)
   get fieldRequired() { return m.s4_field_required() },
   get fieldInvalid() { return m.s4_field_invalid() },

@@ -8,7 +8,7 @@ import (
 )
 
 // warnAuthInactive logs a warning when auth.public_view or auth.editors is
-// set although no sign-in method (proxy or login) is configured: then they
+// set although no sign-in method (proxy, login or oidc) is configured: then they
 // have no effect and the dashboard is open to anyone who can reach it.
 func warnAuthInactive(log *slog.Logger, c *config.Config) {
 	if c == nil {
@@ -19,7 +19,7 @@ func warnAuthInactive(log *slog.Logger, c *config.Config) {
 		return
 	}
 	if a.PublicView || len(a.Editors.Users) > 0 || len(a.Editors.Groups) > 0 {
-		log.Warn("auth is not active: auth.public_view and auth.editors have no effect without auth.proxy or auth.login")
+		log.Warn("auth is not active: auth.public_view and auth.editors have no effect without auth.proxy, auth.login or auth.oidc")
 	}
 }
 

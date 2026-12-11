@@ -63,7 +63,7 @@
   })
 
   // Anonymous viewer = public view; offer sign-in only if the built-in login exists.
-  const showLogin = $derived(!!me && me.role === 'viewer' && !me.user && me.loginEnabled)
+  const showLogin = $derived(!!me && me.role === 'viewer' && !me.user && (me.loginEnabled || !!me.oidcEnabled))
   const showUser = $derived(!!me && me.role !== 'none' && !!me.user)
 
   const clock = useNow(1000)
@@ -131,7 +131,7 @@
           </button>
         {/if}
         {#if showUser && me}
-          <UserMenu name={me.user} canLogout={me.method === 'login'} onlogout={() => onlogout?.()} />
+          <UserMenu name={me.user} canLogout={me.method === 'login' || me.method === 'oidc'} onlogout={() => onlogout?.()} />
         {/if}
         {#if showLogin}
           <button type="button" class="login" onclick={() => onlogin?.()}>{S4.loginButton}</button>

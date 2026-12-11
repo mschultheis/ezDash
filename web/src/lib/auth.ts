@@ -172,8 +172,17 @@ export async function apiSend<T>(method: string, url: string, body?: unknown, re
   return (await readBody(res)) as T
 }
 
-export async function logout(): Promise<void> {
-  await apiSend<void>('POST', '/api/auth/logout')
+/** Where the OIDC sign-in starts (a full-page navigation, not a fetch). */
+export const OIDC_LOGIN_URL = '/api/auth/oidc/login'
+
+/**
+ * Signs out. Returns the provider's end-session URL when an OIDC session should
+ * also end there (auth.oidc.provider_logout); the caller navigates to it.
+ */
+export async function logout(): Promise<string | null> {
+  const res = await apiSend<{ redirect?: unknown } | undefined>('POST', '/api/auth/logout')
   current = null
   await clearOfflineCache()
+  const r = res?.redirect
+  return typeof r === 'string' && /^https?:\/\//i.test(r) ? r : null
 }

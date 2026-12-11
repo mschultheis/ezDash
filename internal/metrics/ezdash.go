@@ -21,7 +21,7 @@ var (
 	ScriptRuns = Default.Counter("ezdash_script_runs_total",
 		"Script runs by result (ok, error, timeout).", "source", "result")
 	LoginFailures = Default.Counter("ezdash_login_failures_total",
-		"Failed login attempts by reason (invalid_credentials, kiosk_invalid, rate_limited).", "reason")
+		"Failed login attempts by reason (invalid_credentials, kiosk_invalid, rate_limited, oidc_denied, oidc_invalid_state, oidc_invalid_token).", "reason")
 	ConfigReloads = Default.Counter("ezdash_config_reloads_total",
 		"Configuration reloads by result (ok, error).", "result")
 )
