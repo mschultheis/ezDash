@@ -49,6 +49,14 @@ search:
   url: https://duckduckgo.com/?q={q}
 ```
 
+## Errors and warnings
+
+When tiles report an error or a warning, the summary in the header (for example "2 failures · 1 warning") is a button. It opens a list of exactly those tiles from all pages, errors first, grouped by page. The list updates live: a tile that recovers leaves it.
+
+- The tile title opens the tile's `href`, so you land in the system that has the problem.
+- A click on the tile body opens its detail view with the error text.
+- `Esc`, the close button, a page tab or the search closes the list.
+
 ## Installing and offline use
 
 ezDash is a progressive web app: use "Add to Home Screen" / "Install" in the browser. A service worker (registered in the production build, needs HTTPS or localhost) provides:

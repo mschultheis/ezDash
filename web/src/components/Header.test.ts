@@ -26,3 +26,40 @@ describe('Header user menu', () => {
     expect(userMenuButton('kiosk')).toBe(false)
   })
 })
+
+describe('Header problem summary', () => {
+  const st = (id: string, status: 'ok' | 'warn' | 'error') => ({ id, status, updated: 0, stale: false, values: [] })
+
+  function render(states: ReturnType<typeof st>[], onproblems?: () => void, problemsOpen = false) {
+    const target = document.createElement('div')
+    const app = mount(Header, { target, props: { title: 'Home', states, conn: 'live', lastEvent: 0, onproblems, problemsOpen } })
+    flushSync()
+    return { target, app }
+  }
+
+  it('is a button with errors or warnings and calls onproblems', () => {
+    const onproblems = vi.fn()
+    const { target, app } = render([st('a', 'error'), st('b', 'warn'), st('c', 'ok')], onproblems)
+    const btn = target.querySelector<HTMLButtonElement>('button.problems')
+    expect(btn).not.toBeNull()
+    expect(btn!.getAttribute('aria-pressed')).toBe('false')
+    btn!.click()
+    expect(onproblems).toHaveBeenCalledOnce()
+    unmount(app)
+  })
+
+  it('stays plain text when all is fine or without a handler', () => {
+    let r = render([st('a', 'ok')], () => {})
+    expect(r.target.querySelector('button.problems')).toBeNull()
+    unmount(r.app)
+    r = render([st('a', 'error')])
+    expect(r.target.querySelector('button.problems')).toBeNull()
+    unmount(r.app)
+  })
+
+  it('stays a pressed button while the list is open, even with no problems left', () => {
+    const { target, app } = render([st('a', 'ok')], () => {}, true)
+    expect(target.querySelector('button.problems')?.getAttribute('aria-pressed')).toBe('true')
+    unmount(app)
+  })
+})
