@@ -27,6 +27,10 @@
     onlogout?: () => void
     /** search icon clicked; without it there is no search icon */
     onsearch?: () => void
+    /** error/warning summary clicked; without it the summary is plain text */
+    onproblems?: () => void
+    /** the problem list is open (summary shown pressed) */
+    problemsOpen?: boolean
     /** page bar; on phones it joins the slim header row when scrolled */
     nav?: Snippet
   }
@@ -42,6 +46,8 @@
     onlogin,
     onlogout,
     onsearch,
+    onproblems,
+    problemsOpen = false,
     nav,
   }: Props = $props()
 
@@ -93,9 +99,23 @@
     <h1>{title}</h1>
     <p class="state" aria-live="polite">
       <span class="dot {conn}" role="img" aria-label={connLabel} title={connLabel}></span>
-      {#each summary as p, i (p.text)}
-        {#if i > 0}<span class="sep"> · </span>{/if}<span class={p.cls}>{p.text}</span>
-      {/each}
+      {#if onproblems && (counts.error || counts.warn || problemsOpen)}
+        <button
+          type="button"
+          class="problems"
+          aria-pressed={problemsOpen}
+          title={S5.problemsOpen}
+          onclick={() => onproblems?.()}
+        >
+          {#each summary as p, i (p.text)}
+            {#if i > 0}<span class="sep"> · </span>{/if}<span class={p.cls}>{p.text}</span>
+          {/each}
+        </button>
+      {:else}
+        {#each summary as p, i (p.text)}
+          {#if i > 0}<span class="sep"> · </span>{/if}<span class={p.cls}>{p.text}</span>
+        {/each}
+      {/if}
       {#if offline}
         <span class="sep"> · </span><span class="warn">{S5.offline}</span>
       {:else if conn === 'reconnecting'}
@@ -267,6 +287,35 @@
   }
   .sep {
     white-space: pre;
+  }
+  /* Summary as a button: looks like the text, dotted underline says "clickable";
+     padding with negative margin gives a larger hit area without moving the row. */
+  .problems {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: var(--ez-radius);
+    padding: 6px 4px;
+    margin: -6px -4px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .problems > span:not(.sep) {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+  .problems:hover > span:not(.sep),
+  .problems[aria-pressed='true'] > span:not(.sep) {
+    text-decoration-style: solid;
+  }
+  @media (pointer: coarse) {
+    .problems {
+      padding: 12px 6px;
+      margin: -12px -6px;
+    }
   }
   .dot {
     width: 7px;

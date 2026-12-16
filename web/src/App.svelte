@@ -3,6 +3,7 @@
   import Banner from './components/Banner.svelte'
   import Grid from './components/Grid.svelte'
   import Header from './components/Header.svelte'
+  import ProblemList from './components/ProblemList.svelte'
   import Login from './components/Login.svelte'
   import PageBar from './components/PageBar.svelte'
   import SearchBox from './components/SearchBox.svelte'
@@ -89,6 +90,7 @@
   function selectPage(i: number) {
     const p = dashboard?.pages[i]
     if (!p) return
+    problemsOpen = false // a page tab leaves the problem list
     pageName = p.name
     try {
       localStorage.setItem(PAGE_KEY, p.name)
@@ -139,6 +141,11 @@
   }
 
   function onGlobalKey(e: KeyboardEvent) {
+    // Esc closes the problem list (the detail view handles its own Esc first).
+    if (e.key === 'Escape' && showProblems && !detailId && !e.defaultPrevented) {
+      problemsOpen = false
+      return
+    }
     // Not while a sheet, dialog or the detail view is open, or on the login view.
     if (e.repeat || e.isComposing || e.defaultPrevented || !isSlashShortcut(e) || editing || sheetOpen || detailId || panels.conflict || needsLogin || !dashboard) return
     e.preventDefault()
@@ -203,6 +210,17 @@
   }
 
   const needsLogin = $derived(me?.role === 'none' || showLogin)
+
+  // Problem list (header summary): view mode only, the search replaces it.
+  let problemsOpen = $state(false)
+  const showProblems = $derived(problemsOpen && !editing && !searchOpen && !needsLogin && !!dashboard)
+  $effect(() => {
+    if (problemsOpen && (editing || searchOpen)) problemsOpen = false
+  })
+  function toggleProblems() {
+    problemsOpen = !problemsOpen
+    if (problemsOpen) window.scrollTo({ top: 0 })
+  }
 
   async function load() {
     const seq = ++loadSeq
@@ -433,6 +451,8 @@
     onsearch={dashboard && !editing && !needsLogin
       ? () => (searchOpen ? searchBox?.focus() : (searchOpen = true))
       : undefined}
+    onproblems={dashboard && !editing && !needsLogin ? toggleProblems : undefined}
+    problemsOpen={showProblems}
   >
     {#snippet nav()}
       {#if dashboard && dashboard.pages.length > 1 && !(needsLogin && me)}
@@ -487,9 +507,12 @@
   {#if searching && dashboard}
     <SearchResults {query} {hits} {states} ondetail={(id) => (detailId = id)} />
   {/if}
+  {#if showProblems && dashboard}
+    <ProblemList {dashboard} {states} ondetail={(id) => (detailId = id)} onclose={() => (problemsOpen = false)} />
+  {/if}
   {#if page}
     {#key pageIdx}
-      {#if !searching}<Grid
+      {#if !searching && !showProblems}<Grid
         {page}
         {states}
         {editing}
