@@ -4,6 +4,12 @@ All notable changes to ezDash are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1](https://github.com/mschultheis/ezDash/releases/tag/v0.3.1) - 2026-12-16
+
+### Features
+
+- **web:** Open a list of failing tiles from the header summary (#29)
+
 ## [0.3.0](https://github.com/mschultheis/ezDash/releases/tag/v0.3.0) - 2026-12-11
 
 ### Features
