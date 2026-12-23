@@ -12,17 +12,17 @@
     "check": "npm run i18n && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
-    "svelte": "5.60.2",
+    "svelte": "5.63.0",
     "uplot": "1.6.32"
   },
   "devDependencies": {
-    "@inlang/paraglide-js": "3.5.0",
+    "@inlang/paraglide-js": "3.5.1",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@tsconfig/svelte": "5.0.9",
-    "jsdom": "31.0.1",
-    "svelte-check": "4.7.9",
+    "jsdom": "31.3.0",
+    "svelte-check": "4.8.1",
     "typescript": "6.0.3",
-    "vite": "8.4.1",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   }
 }
