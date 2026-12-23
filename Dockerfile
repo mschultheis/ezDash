@@ -26,7 +26,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 RUN mkdir -p /out/config
 
 # Stage 3: runtime (Alpine for sh, curl and jq in scripts; tini reaps script children)
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 LABEL org.opencontainers.image.title="ezDash" \
       org.opencontainers.image.description="Homelab dashboard with live tiles from Prometheus/VictoriaMetrics, HTTP/JSON APIs and scripts, and health checks" \
       org.opencontainers.image.source="https://github.com/mschultheis/ezDash" \
